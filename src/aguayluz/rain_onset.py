@@ -5,10 +5,9 @@ A municipality assignment requires an upstream authoritative spatial binding.
 """
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-import hashlib
-import json
 from typing import Any
 
 

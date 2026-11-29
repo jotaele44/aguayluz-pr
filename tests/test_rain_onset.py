@@ -1,6 +1,7 @@
 """Regression gates for isolated rain-onset detection (stdlib unittest)."""
 import unittest
-from aguayluz.rain_onset import RainPolicy, observe
+
+from aguayluz.rain_onset import observe
 
 
 def sample(t, rate, **overrides):
