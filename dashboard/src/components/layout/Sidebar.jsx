@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import {
-  LayoutDashboard, Map, Database, ShieldAlert, Droplets, Leaf, Landmark,
+  LayoutDashboard, Map, Database, ShieldAlert, Droplets, Leaf, Landmark, Activity,
   ClipboardList, BarChart3, ScrollText, SlidersHorizontal, ChevronRight, X,
 } from 'lucide-react'
 import { useSidebar } from '@/contexts/SidebarContext'
@@ -17,6 +17,8 @@ const NAV_GROUPS = [
     items: [
       { to: '/', end: true, icon: LayoutDashboard, label: 'Overview',
         desc: 'Current status across power, water, wastewater and telecom.' },
+      { to: '/grid-status', icon: BarChart3, label: 'Electric Grid',
+        desc: 'Source-backed electricity status and explicit coverage gaps.' },
       { to: '/map', icon: Map, label: 'Map',
         desc: 'Assets and hazard overlays across Puerto Rico.' },
       { to: '/alerts', icon: ShieldAlert, label: 'Alerts',
@@ -34,16 +36,19 @@ const NAV_GROUPS = [
       { to: '/assets', icon: Database, label: 'Assets',
         desc: 'Infrastructure registry with filters and detail.' },
       { to: '/water-disruption', icon: Droplets, label: 'Water & Weather',
-        desc: 'Water service validation and National Weather Service hydromet.',
-        links: [{ to: '/hydromet', label: 'NWS Hydromet' },
-                { to: '/hydro-intelligence', label: 'Hydro Intelligence' }] },
-        desc: 'Water service validation, National Weather Service hydromet, aquifer condition bands, USGS water-use estimates and the reconciled inventory of aquifers and wells.',
+        desc: 'Water service validation, National Weather Service hydromet, drought operations, aquifer condition bands, USGS water-use estimates and the reconciled inventory of aquifers and wells.',
         links: [
           { to: '/hydromet', label: 'NWS Hydromet' },
+          { to: '/drought', label: 'Drought Operations' },
+          // Staged preview (ionosphere-preview capability): listed only when the flag is on.
+          ...(import.meta.env.VITE_IONOSPHERE_PREVIEW === '1' ? [{ to: '/ionosphere', label: 'Space weather / Clima espacial' }] : []),
           { to: '/aquifer-bands', label: 'Aquifer Bands' },
           { to: '/water-use', label: 'Water Use' },
           { to: '/hydro-inventory', label: 'Hydro Inventory' },
+          { to: '/hydro-intelligence', label: 'Hydro Intelligence' },
         ] },
+      { to: '/electricity', icon: Activity, label: 'Electricity Intelligence',
+        desc: 'Audit-only electricity source evidence: candidate reviews, monthly acquisition jobs and the plant and generator registry.' },
       { to: '/environmental-exposure', icon: Leaf, label: 'Environment',
         desc: 'Exposure graph and environmental sources.',
         links: [{ to: '/cave-karst', label: 'Cave & Karst' }] },
@@ -139,7 +144,7 @@ export default function Sidebar() {
   const close = () => setOpen(false)
 
   // Each time the drawer opens, start on the tab that holds the current page.
-  useEffect(() => { if (open) setTab(groupFor(pathname)) }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) setTab(groupFor(pathname)) }, [open, pathname])
 
   useEffect(() => {
     if (!open) return undefined

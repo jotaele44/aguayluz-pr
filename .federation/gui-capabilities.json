@@ -30,7 +30,8 @@
       "dashboard/src/lib/api.js",
       "dashboard/src/lib/cave-karst-api.js",
       "dashboard/src/lib/environmental-exposure-api.js",
-      "dashboard/src/lib/hydromet-api.js"
+      "dashboard/src/lib/hydromet-api.js",
+      "dashboard/src/lib/electricity-api.js"
     ],
     "route_files": [
       "dashboard/src/App.jsx"
@@ -181,10 +182,12 @@
           "dashboard/src/components/SpatialToolsPanel.test.jsx",
           "dashboard/src/lib/api.test.js",
           "dashboard/src/pages/MunicipioDetailPage.test.jsx",
-          "dashboard/src/components/MunicipalOverviewMap.test.jsx"
+          "dashboard/src/components/MunicipalOverviewMap.test.jsx",
+          "dashboard/src/components/AssetMap.webgl.test.jsx"
         ],
         "e2e": [
-          "dashboard/tests/gui-parity.spec.mjs"
+          "dashboard/tests/gui-parity.spec.mjs",
+          "dashboard/tests/map-webgl-fallback.spec.mjs"
         ]
       },
       "analysis": {
@@ -264,12 +267,14 @@
           "tests/test_backend_alerts_api.py",
           "tests/test_backend_events_api.py",
           "tests/test_alerts.py",
-          "tests/test_luma_status_api.py"
+          "tests/test_luma_status_api.py",
+          "tests/test_nws_snapshot_lifecycle.py"
         ],
         "contract": [
           "tests/test_gui_parity.py",
           "tests/test_luma_status.py",
-          "tests/test_luma_status_changes.py"
+          "tests/test_luma_status_changes.py",
+          "tests/test_miluma_schema_evidence.py"
         ],
         "e2e": [
           "dashboard/tests/gui-parity.spec.mjs"
@@ -279,7 +284,8 @@
         "files": [
           "scripts/fetch_luma_live.py",
           "scripts/ingest_luma_status.py",
-          "scripts/derive_luma_status_changes.py"
+          "scripts/derive_luma_status_changes.py",
+          "scripts/validate_miluma_schema_evidence.py"
         ],
         "symbols": [
           "scripts/fetch_luma_live.py:fetch_regions",
@@ -292,9 +298,12 @@
           "scripts/derive_luma_status_changes.py:derive_changes",
           "scripts/derive_luma_status_changes.py:load_rows",
           "scripts/derive_luma_status_changes.py:main",
-          "scripts/derive_luma_status_changes.py:write_rows"
+          "scripts/derive_luma_status_changes.py:write_rows",
+          "scripts/validate_miluma_schema_evidence.py:main",
+          "scripts/validate_miluma_schema_evidence.py:validate"
         ]
-      }
+      },
+      "rationale": " NWS source identities use complete-ID digests; complete snapshots retain retired history and fail closed on malformed or paginated responses. Time-aware alert APIs project expired evidence as closed, preserving source status; the GUI keeps it inspectable without a critical badge."
     },
     {
       "id": "monitoring-analytics-and-system-state",
@@ -1602,14 +1611,17 @@
       "classification": "internal",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "Offline-first Puerto Rico Department of Health annual drinking-water artifact freeze and EPA SDWIS reconciliation feeding the existing Environmental Exposure hazard plane. The source-freeze and downstream immutable-residue adjudication scripts are CI/provenance infrastructure, not an operator feature: it freezes official Salud bytes and a bounded EPA violations-member manifestation, while user consumption remains on the existing Environmental Exposure hazard surface. No duplicate route or terminal workflow is required.",
+      "rationale": "Offline-first Puerto Rico Department of Health annual drinking-water artifact freeze and EPA SDWIS reconciliation feeding the existing Environmental Exposure hazard plane. Source-freeze, PRDOH structural/internal closure, SDWIS sentinel adjudication, and PRDOH↔SDWIS candidate/revision/set-algebra validators are CI/provenance infrastructure rather than operator features. Canonical identity remains stable-ID-only; shorthand and OCR-assisted composites remain discovery-only.",
       "backend": {
         "files": [
           "src/aguayluz/hazard_adapters/sdwa_drinking_water.py"
         ],
         "symbols": [
           "src/aguayluz/hazard_adapters/sdwa_drinking_water.py:row_digest",
+          "src/aguayluz/hazard_adapters/sdwa_drinking_water.py:violation_snapshot_key",
+          "src/aguayluz/hazard_adapters/sdwa_drinking_water.py:collapse_violation_rows",
           "src/aguayluz/hazard_adapters/sdwa_drinking_water.py:canonical_event_id",
+          "src/aguayluz/hazard_adapters/sdwa_drinking_water.py:snapshot_digest",
           "src/aguayluz/hazard_adapters/sdwa_drinking_water.py:stable_record_id",
           "src/aguayluz/hazard_adapters/sdwa_drinking_water.py:normalize"
         ]
@@ -1618,12 +1630,18 @@
         "files": [
           "scripts/ingest_salud_sdwis_water.py",
           "scripts/freeze_salud_sdwis_2025_sources.py",
-          "scripts/adjudicate_salud_sdwis_2025_residue.py"
+          "scripts/adjudicate_salud_sdwis_2025_residue.py",
+          "scripts/freeze_sdwis_pr_pws_inventory.py",
+          "scripts/validate_prdoh_10748_structural.py",
+          "scripts/validate_prdoh_10747_structural.py",
+          "scripts/validate_prdoh_internal_reconciliation.py",
+          "scripts/validate_prdoh_sdwis_reconciliation.py"
         ],
         "symbols": [
           "scripts/ingest_salud_sdwis_water.py:classify_sdwis_row",
           "scripts/ingest_salud_sdwis_water.py:run",
           "scripts/ingest_salud_sdwis_water.py:main",
+          "scripts/freeze_salud_sdwis_2025_sources.py:canonical_json_sha256",
           "scripts/freeze_salud_sdwis_2025_sources.py:sha256_file",
           "scripts/freeze_salud_sdwis_2025_sources.py:request",
           "scripts/freeze_salud_sdwis_2025_sources.py:download",
@@ -1638,14 +1656,57 @@
           "scripts/adjudicate_salud_sdwis_2025_residue.py:sha256_file",
           "scripts/adjudicate_salud_sdwis_2025_residue.py:adjudicate",
           "scripts/adjudicate_salud_sdwis_2025_residue.py:run",
-          "scripts/adjudicate_salud_sdwis_2025_residue.py:main"
+          "scripts/adjudicate_salud_sdwis_2025_residue.py:main",
+          "scripts/freeze_sdwis_pr_pws_inventory.py:archive_identity",
+          "scripts/freeze_sdwis_pr_pws_inventory.py:get_range",
+          "scripts/freeze_sdwis_pr_pws_inventory.py:locate_member",
+          "scripts/freeze_sdwis_pr_pws_inventory.py:select_latest_pr",
+          "scripts/freeze_sdwis_pr_pws_inventory.py:stream_member",
+          "scripts/freeze_sdwis_pr_pws_inventory.py:main",
+          "scripts/freeze_sdwis_pr_pws_inventory.py:request",
+          "scripts/freeze_sdwis_pr_pws_inventory.py:quarter_inventory",
+          "scripts/validate_prdoh_10748_structural.py:same_system",
+          "scripts/validate_prdoh_10748_structural.py:admit_to_violation_denominator",
+          "scripts/validate_prdoh_10748_structural.py:enforce_join_conservation",
+          "scripts/validate_prdoh_10748_structural.py:validate_receipt",
+          "scripts/validate_prdoh_10748_structural.py:main",
+          "scripts/validate_prdoh_10747_structural.py:load_ledger",
+          "scripts/validate_prdoh_10747_structural.py:validate_ledger",
+          "scripts/validate_prdoh_10747_structural.py:main",
+          "scripts/validate_prdoh_10747_structural.py:load_semantic_adjudication",
+          "scripts/validate_prdoh_10747_structural.py:validate_semantic_adjudication",
+          "scripts/validate_prdoh_internal_reconciliation.py:load_json",
+          "scripts/validate_prdoh_internal_reconciliation.py:bind_prdoh_pws_token",
+          "scripts/validate_prdoh_internal_reconciliation.py:validate_receipt",
+          "scripts/validate_prdoh_internal_reconciliation.py:validate_bound_sources",
+          "scripts/validate_prdoh_internal_reconciliation.py:main",
+          "scripts/validate_prdoh_sdwis_reconciliation.py:load_frozen_graph",
+          "scripts/validate_prdoh_sdwis_reconciliation.py:bind_system",
+          "scripts/validate_prdoh_sdwis_reconciliation.py:bind_violation",
+          "scripts/validate_prdoh_sdwis_reconciliation.py:composite_disposition",
+          "scripts/validate_prdoh_sdwis_reconciliation.py:arrow_disposition",
+          "scripts/validate_prdoh_sdwis_reconciliation.py:enforce_join_conservation",
+          "scripts/validate_prdoh_sdwis_reconciliation.py:validate_sentinel",
+          "scripts/validate_prdoh_sdwis_reconciliation.py:validate_system_graph",
+          "scripts/validate_prdoh_sdwis_reconciliation.py:validate_violation_graph",
+          "scripts/validate_prdoh_sdwis_reconciliation.py:validate_revision_graph",
+          "scripts/validate_prdoh_sdwis_reconciliation.py:validate_five_plane",
+          "scripts/validate_prdoh_sdwis_reconciliation.py:validate_candidate",
+          "scripts/validate_prdoh_sdwis_reconciliation.py:main",
+          "scripts/validate_prdoh_sdwis_reconciliation.py:sha256",
+          "scripts/validate_prdoh_sdwis_reconciliation.py:load_json"
         ]
       },
       "tests": {
         "contract": [
           "tests/test_hazard_adapter_sdwa_drinking_water.py",
           "tests/test_ingest_salud_sdwis_water.py",
-          "tests/test_adjudicate_salud_sdwis_2025_residue.py"
+          "tests/test_adjudicate_salud_sdwis_2025_residue.py",
+          "tests/test_freeze_sdwis_pr_pws_inventory.py",
+          "tests/test_prdoh_10748_structural.py",
+          "tests/test_prdoh_10747_structural.py",
+          "tests/test_prdoh_internal_reconciliation.py",
+          "tests/test_prdoh_sdwis_reconciliation.py"
         ]
       }
     },
@@ -2290,76 +2351,424 @@
       }
     },
     {
-      "id": "hydro-intelligence-raw-acquisition-v1",
-      "classification": "internal",
+      "id": "drought-operations-page",
+      "classification": "analysis",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "Internal pre-production source discovery and raw-byte evidence acquisition; no user-facing API or canonical promotion. Exact registered source IDs, pre-fetch adapter rejection, atomic receipt publication and ZIP collision rejection are covered by offline regressions. Tracking HYDRO-RELEASE-A, expiry 2026-12-31. CI, independent review and GUI parity required before user workflow enablement.",
-      "analysis": {
+      "rationale": "Standalone Puerto Rico drought intelligence surface backed by official date-bound USDM vector geometry and cumulative statistics. Weekly USDM state is kept distinct from faster rainfall, gauge, outage and alert layers; unsupported rationing geometry is shown as an explicit gap. No drought shape or causal claim is inferred.",
+      "backend": {
         "files": [
-          "src/aguayluz/hydro_intelligence/acquisition.py",
-          "src/aguayluz/hydro_intelligence/discovery.py",
-          "src/aguayluz/hydro_intelligence/parsers.py",
-          "scripts/ingest_hydro_intelligence.py",
-          "src/aguayluz/hydro_intelligence/contracts.py",
-          "src/aguayluz/hydro_intelligence/manifestations.py"
+          "server/backend/drought_ops_api.py",
+          "server/backend/app.py"
+        ],
+        "endpoints": [
+          "GET /drought/summary",
+          "GET /drought/footprint.geojson"
         ],
         "symbols": [
-          "src/aguayluz/hydro_intelligence/acquisition.py:ArtifactReceipt",
-          "src/aguayluz/hydro_intelligence/acquisition.py:validate_url",
-          "src/aguayluz/hydro_intelligence/acquisition.py:persist_bytes",
-          "src/aguayluz/hydro_intelligence/acquisition.py:fetch_artifact",
-          "src/aguayluz/hydro_intelligence/acquisition.py:acquire",
-          "src/aguayluz/hydro_intelligence/acquisition.py:RejectRedirects",
-          "src/aguayluz/hydro_intelligence/discovery.py:DiscoveryCandidate",
-          "src/aguayluz/hydro_intelligence/discovery.py:acquire_with_retry",
-          "src/aguayluz/hydro_intelligence/discovery.py:classify_failure",
-          "src/aguayluz/hydro_intelligence/discovery.py:discover_links",
-          "src/aguayluz/hydro_intelligence/discovery.py:freeze_result_log",
-          "src/aguayluz/hydro_intelligence/parsers.py:SourceRow",
-          "src/aguayluz/hydro_intelligence/parsers.py:inspect_eia_860m_xlsx",
-          "src/aguayluz/hydro_intelligence/parsers.py:inspect_eia_923_zip",
-          "src/aguayluz/hydro_intelligence/parsers.py:inspect_luma_pdf",
-          "src/aguayluz/hydro_intelligence/parsers.py:parse_eia_facility_fuel_csv",
-          "src/aguayluz/hydro_intelligence/parsers.py:parse_eia_860m_generator_rows",
-          "scripts/ingest_hydro_intelligence.py:source_record",
-          "scripts/ingest_hydro_intelligence.py:main",
-          "src/aguayluz/hydro_intelligence/acquisition.py:reject_nonpublic_dns",
-          "src/aguayluz/hydro_intelligence/parsers.py:parse_eia_923_generation_workbook",
-          "src/aguayluz/hydro_intelligence/contracts.py:validate_source_contract",
-          "src/aguayluz/hydro_intelligence/manifestations.py:classify_manifestations"
+          "server/backend/drought_ops_api.py:drought_summary",
+          "server/backend/drought_ops_api.py:drought_footprint",
+          "server/backend/drought_ops_api.py:drought_summary_document"
+        ]
+      },
+      "analysis": {
+        "files": [
+          "scripts/ingest_drought_usdm_footprint.py"
+        ],
+        "symbols": [
+          "scripts/ingest_drought_usdm_footprint.py:fetch_stats",
+          "scripts/ingest_drought_usdm_footprint.py:extract_pr_footprint",
+          "scripts/ingest_drought_usdm_footprint.py:build_document",
+          "scripts/ingest_drought_usdm_footprint.py:main",
+          "scripts/ingest_drought_usdm_footprint.py:fetch_geo",
+          "scripts/ingest_drought_usdm_footprint.py:parse_stats",
+          "scripts/ingest_drought_usdm_footprint.py:write_document"
+        ]
+      },
+      "frontend": {
+        "routes": [
+          "/drought"
+        ],
+        "e2e_routes": [
+          "/drought"
+        ],
+        "components": [
+          "dashboard/src/pages/DroughtPage.jsx",
+          "dashboard/src/components/DroughtMap.jsx",
+          "dashboard/src/lib/drought-api.js",
+          "dashboard/src/lib/drought-hooks.js",
+          "dashboard/src/components/layout/Sidebar.jsx"
+        ],
+        "discoverability": [
+          "dashboard/src/components/layout/Sidebar.jsx"
         ]
       },
       "tests": {
+        "backend": [
+          "tests/test_drought_ops_api.py"
+        ],
         "contract": [
-          "tests/test_hydro_intelligence_acquisition.py",
-          "tests/test_hydro_intelligence_discovery.py",
-          "tests/test_hydro_intelligence_parsers.py",
-          "tests/test_ingest_hydro_intelligence.py",
-          "tests/test_hydro_intelligence_contracts.py",
-          "tests/test_hydro_intelligence_manifestations.py"
+          "tests/test_ingest_drought_usdm_footprint.py",
+          "tests/test_refresh_plans.py",
+          "tests/test_gui_parity.py"
+        ],
+        "unit": [
+          "dashboard/src/pages/DroughtPage.test.jsx"
+        ],
+        "e2e": [
+          "dashboard/tests/drought-operations.spec.mjs",
+          "dashboard/tests/gui-parity.spec.mjs"
         ]
       }
     },
     {
-      "id": "hydro-intelligence-readiness-v1",
-      "classification": "analysis",
+      "id": "electricity-evidence-workspace-v1",
+      "classification": "user",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "Read-only source readiness inventory; not proof of acquisition, parsing or measured output. The AST-driven GUI capability checker indexes router-relative GET /sources from server/backend/hydro_intelligence_api.py. The FastAPI router mounts the public GET /hydro-intelligence/sources route. Register only the detector-visible endpoint, without creating a duplicate endpoint or weakening parity enforcement.",
+      "rationale": "Native Puerto Rico AUDIT_ONLY electricity evidence workspace. Source receipts, generator claims and separate epistemic states are read-only projections. Explicitly guarded official workbook acquisition and source-schema imports are exposed in the GUI. Unavailable operational data never become zero or live telemetry. This bounded capability does not certify the complete Electricity Intelligence product. Official current and archive workbook paths share the same guarded acquisition workflow; historical URL support does not certify supplied research files.",
       "backend": {
         "files": [
-          "server/backend/hydro_intelligence_api.py",
-          "server/backend/main.py"
+          "server/backend/electricity_api.py",
+          "src/aguayluz/electricity/__init__.py",
+          "src/aguayluz/electricity/evidence.py",
+          "src/aguayluz/electricity/store.py",
+          "src/aguayluz/electricity/eia.py",
+          "src/aguayluz/electricity/workbook.py",
+          "src/aguayluz/electricity/projection.py"
         ],
         "endpoints": [
-          "GET /sources"
+          "GET /electricity/v1/projection",
+          "POST /electricity/v1/acquire",
+          "POST /electricity/v1/import/860m",
+          "POST /electricity/v1/import/workbook"
         ],
         "symbols": [
-          "server/backend/hydro_intelligence_api.py:hydro_sources",
-          "server/backend/hydro_intelligence_api.py:source_readiness",
-          "server/backend/hydro_intelligence_api.py:raw_root",
-          "server/backend/hydro_intelligence_api.py:source_artifact_state"
+          "server/backend/electricity_api.py:AcquisitionRequest",
+          "server/backend/electricity_api.py:ImportRequest",
+          "server/backend/electricity_api.py:acquire",
+          "server/backend/electricity_api.py:import_860m",
+          "server/backend/electricity_api.py:projection",
+          "src/aguayluz/electricity/eia.py:AcquisitionError",
+          "src/aguayluz/electricity/eia.py:EIAClient",
+          "src/aguayluz/electricity/evidence.py:EvidenceClass",
+          "src/aguayluz/electricity/evidence.py:GeneratorClaim",
+          "src/aguayluz/electricity/evidence.py:Measurement",
+          "src/aguayluz/electricity/evidence.py:SourceReceipt",
+          "src/aguayluz/electricity/evidence.py:StrictModel",
+          "src/aguayluz/electricity/evidence.py:reconcile_claims",
+          "src/aguayluz/electricity/projection.py:electricity_projection",
+          "src/aguayluz/electricity/store.py:EvidenceStore",
+          "src/aguayluz/electricity/workbook.py:parse_860m",
+          "server/backend/electricity_api.py:import_workbook",
+          "src/aguayluz/electricity/eia.py:validate_workbook_url"
+        ]
+      },
+      "frontend": {
+        "routes": [
+          "/electricity"
+        ],
+        "e2e_routes": [
+          "/electricity"
+        ],
+        "components": [
+          "dashboard/src/pages/ElectricityPage.jsx",
+          "dashboard/src/lib/electricity-api.js",
+          "dashboard/src/components/layout/Sidebar.jsx",
+          "dashboard/src/contexts/SidebarContext.jsx",
+          "dashboard/src/components/layout/DashboardLayout.jsx"
+        ],
+        "discoverability": [
+          "dashboard/src/components/layout/Sidebar.jsx"
+        ]
+      },
+      "tests": {
+        "backend": [
+          "tests/test_electricity.py"
+        ],
+        "contract": [
+          "tests/test_electricity.py",
+          "tests/test_electricity_capture_recovery.py"
+        ],
+        "unit": [
+          "dashboard/src/pages/ElectricityPage.test.jsx"
+        ],
+        "e2e": [
+          "dashboard/tests/electricity.spec.mjs"
+        ]
+      }
+    },
+    {
+      "id": "electricity-candidate-review-v1",
+      "classification": "user",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "Exact-claim AUDIT_ONLY recommendations, immutable reversal history, role disclosure, conflict refresh and export are exposed in the native electricity evidence inspector. A separate versioned ledger preserves all scientific evidence, contradictions, projection v1 and canonical promotion refusal. Shared operator-key authentication does not establish individual reviewer identity.",
+      "backend": {
+        "files": [
+          "server/backend/electricity_api.py",
+          "src/aguayluz/electricity/review.py"
+        ],
+        "endpoints": [
+          "GET /electricity/v1/reviews",
+          "POST /electricity/v1/reviews"
+        ],
+        "symbols": [
+          "server/backend/electricity_api.py:reviews",
+          "server/backend/electricity_api.py:append_review",
+          "src/aguayluz/electricity/review.py:ReviewError",
+          "src/aguayluz/electricity/review.py:ReviewRequest",
+          "src/aguayluz/electricity/review.py:ReviewEvent",
+          "src/aguayluz/electricity/review.py:StoredReviewEvent",
+          "src/aguayluz/electricity/review.py:ReviewedClaim",
+          "src/aguayluz/electricity/review.py:ReviewProjection",
+          "src/aguayluz/electricity/review.py:claim_identifier",
+          "src/aguayluz/electricity/review.py:ReviewLedger"
+        ]
+      },
+      "frontend": {
+        "routes": [
+          "/electricity"
+        ],
+        "e2e_routes": [
+          "/electricity"
+        ],
+        "components": [
+          "dashboard/src/pages/ElectricityPage.jsx",
+          "dashboard/src/components/electricity/ElectricityReviews.jsx",
+          "dashboard/src/lib/electricity-api.js"
+        ],
+        "discoverability": [
+          "dashboard/src/components/layout/Sidebar.jsx",
+          "dashboard/src/pages/ElectricityPage.jsx"
+        ]
+      },
+      "tests": {
+        "backend": [
+          "tests/test_electricity_reviews.py"
+        ],
+        "contract": [
+          "tests/test_electricity_reviews.py"
+        ],
+        "unit": [
+          "dashboard/src/components/electricity/ElectricityReviews.test.jsx"
+        ],
+        "e2e": [
+          "dashboard/tests/electricity-review.spec.mjs"
+        ]
+      }
+    },
+    {
+      "id": "electricity-monthly-acquisition-jobs-v1",
+      "classification": "user",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "Bounded monthly EIA jobs expose durable discovery/page checkpoints, version conflicts, fenced lease recovery, cancellation, retry, source health and audit export in the native GUI. Explicit source coverage/schema gates precede rows. No live or canonical measurements are admitted; external sources remain unverified. Acquisition outcomes also invalidate the parent scientific projection so source receipts and review revisions stay current.",
+      "backend": {
+        "files": [
+          "src/aguayluz/electricity/jobs.py",
+          "server/backend/electricity_api.py"
+        ],
+        "endpoints": [
+          "GET /electricity/v1/acquisition-jobs",
+          "GET /electricity/v1/acquisition-jobs/{identifier}",
+          "POST /electricity/v1/acquisition-jobs",
+          "POST /electricity/v1/acquisition-jobs/{identifier}/step",
+          "POST /electricity/v1/acquisition-jobs/{identifier}/cancel"
+        ],
+        "symbols": [
+          "src/aguayluz/electricity/jobs.py:JobConflict",
+          "src/aguayluz/electricity/jobs.py:MonthlyJobRequest",
+          "src/aguayluz/electricity/jobs.py:JobCommand",
+          "src/aguayluz/electricity/jobs.py:AcquisitionJob",
+          "src/aguayluz/electricity/jobs.py:AcquisitionJobs",
+          "server/backend/electricity_api.py:acquisition_jobs",
+          "server/backend/electricity_api.py:acquisition_job",
+          "server/backend/electricity_api.py:create_acquisition_job",
+          "server/backend/electricity_api.py:step_acquisition_job",
+          "server/backend/electricity_api.py:cancel_acquisition_job"
+        ]
+      },
+      "frontend": {
+        "routes": [
+          "/electricity"
+        ],
+        "e2e_routes": [
+          "/electricity"
+        ],
+        "components": [
+          "dashboard/src/pages/ElectricityPage.jsx",
+          "dashboard/src/components/electricity/ElectricityJobs.jsx",
+          "dashboard/src/lib/electricity-api.js"
+        ],
+        "discoverability": [
+          "dashboard/src/components/layout/Sidebar.jsx",
+          "dashboard/src/pages/ElectricityPage.jsx"
+        ]
+      },
+      "tests": {
+        "backend": [
+          "tests/test_electricity_jobs.py"
+        ],
+        "contract": [
+          "tests/test_electricity_jobs.py"
+        ],
+        "unit": [
+          "dashboard/src/components/electricity/ElectricityJobs.test.jsx",
+          "dashboard/src/pages/ElectricityPage.test.jsx"
+        ],
+        "e2e": [
+          "dashboard/tests/electricity-jobs.spec.mjs"
+        ]
+      }
+    },
+    {
+      "id": "electricity-temporal-source-registry-v1",
+      "classification": "user",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "Read-only literal source plant references and generator identities, half-open source assertion filtering, pinned deterministic list/history pages, source disclosures and bounded exports are reachable in the native bilingual registry. No names/proximity crosswalks, canonical assets, operating state or capacity aggregation are inferred. Existing scientific and review/acquisition ledgers stay unchanged.",
+      "backend": {
+        "files": [
+          "src/aguayluz/electricity/registry.py",
+          "server/backend/electricity_api.py"
+        ],
+        "endpoints": [
+          "GET /electricity/v1/registry",
+          "GET /electricity/v1/registry/{identifier}"
+        ],
+        "symbols": [
+          "src/aguayluz/electricity/registry.py:RegistryConflict",
+          "src/aguayluz/electricity/registry.py:RegistryQuery",
+          "src/aguayluz/electricity/registry.py:RegistryEntity",
+          "src/aguayluz/electricity/registry.py:RegistryClaim",
+          "src/aguayluz/electricity/registry.py:RegistryPage",
+          "src/aguayluz/electricity/registry.py:RegistryHistory",
+          "src/aguayluz/electricity/registry.py:source_entity_id",
+          "src/aguayluz/electricity/registry.py:SourceRegistry",
+          "server/backend/electricity_api.py:registry",
+          "server/backend/electricity_api.py:registry_history"
+        ]
+      },
+      "frontend": {
+        "routes": [
+          "/electricity"
+        ],
+        "e2e_routes": [
+          "/electricity"
+        ],
+        "components": [
+          "dashboard/src/pages/ElectricityPage.jsx",
+          "dashboard/src/components/electricity/ElectricityRegistry.jsx",
+          "dashboard/src/lib/electricity-api.js"
+        ],
+        "discoverability": [
+          "dashboard/src/components/layout/Sidebar.jsx",
+          "dashboard/src/pages/ElectricityPage.jsx"
+        ]
+      },
+      "tests": {
+        "backend": [
+          "tests/test_electricity_registry.py"
+        ],
+        "contract": [
+          "tests/test_electricity_registry.py"
+        ],
+        "unit": [
+          "dashboard/src/components/electricity/ElectricityRegistry.test.jsx"
+        ],
+        "e2e": [
+          "dashboard/tests/electricity-registry.spec.mjs"
+        ]
+      }
+    },
+    {
+      "id": "archive-manifestation-adjudication",
+      "classification": "internal",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "Fail-closed provenance utility for classifying mutable ZIP source manifestations by outer bytes, member PATH + UNCOMPRESSED_SIZE + SHA256, payload multiset identity, and scoped derived-row/PWS identity when an upstream national payload changes. It is CI/source-governance infrastructure rather than an operator workflow; downstream user-facing evidence remains on the existing Environmental Exposure and source-provenance surfaces.",
+      "analysis": {
+        "files": [
+          "scripts/adjudicate_zip_manifestations.py",
+          "scripts/adjudicate_ucmr5_pr_subset.py"
+        ],
+        "symbols": [
+          "scripts/adjudicate_zip_manifestations.py:sha256_file",
+          "scripts/adjudicate_zip_manifestations.py:member_manifest",
+          "scripts/adjudicate_zip_manifestations.py:classify",
+          "scripts/adjudicate_zip_manifestations.py:main",
+          "scripts/adjudicate_ucmr5_pr_subset.py:sha256_file",
+          "scripts/adjudicate_ucmr5_pr_subset.py:read_tsv",
+          "scripts/adjudicate_ucmr5_pr_subset.py:adjudicate",
+          "scripts/adjudicate_ucmr5_pr_subset.py:main"
+        ]
+      },
+      "tests": {
+        "contract": [
+          "tests/test_adjudicate_zip_manifestations.py",
+          "tests/test_adjudicate_ucmr5_pr_subset.py"
+        ]
+      }
+    },
+    {
+      "id": "ionosphere-preview",
+      "classification": "analysis",
+      "status": "staged",
+      "requires_terminal": false,
+      "feature_flag": "AGUAYLUZ_IONOSPHERE_PREVIEW=1 + VITE_IONOSPHERE_PREVIEW=1",
+      "tracking": "docs/IONOSPHERE_RC0.md",
+      "expires_on": "2027-02-01",
+      "backend": {
+        "files": [
+          "server/backend/ionosphere_api.py",
+          "src/aguayluz/ionosphere.py",
+          "src/aguayluz/ionosphere_snapshot.py",
+          "src/aguayluz/ionosphere_transport.py"
+        ],
+        "endpoints": [
+          "GET /ionosphere/status"
+        ],
+        "symbols": [
+          "server/backend/ionosphere_api.py:ionosphere_status",
+          "src/aguayluz/ionosphere.py:audit_status",
+          "src/aguayluz/ionosphere.py:validate_record",
+          "src/aguayluz/ionosphere.py:validate_batch",
+          "src/aguayluz/ionosphere_snapshot.py:snapshot_context",
+          "src/aguayluz/ionosphere_transport.py:consume_glotec_package",
+          "src/aguayluz/ionosphere_transport.py:load_frozen_transport",
+          "src/aguayluz/ionosphere_transport.py:load_reference_coverage"
+        ]
+      },
+      "frontend": {
+        "routes": [
+          "/ionosphere"
+        ],
+        "e2e_routes": [
+          "/ionosphere"
+        ],
+        "components": [
+          "dashboard/src/pages/IonospherePage.jsx"
+        ],
+        "discoverability": [
+          "dashboard/src/components/layout/Sidebar.jsx"
+        ]
+      },
+      "tests": {
+        "backend": [
+          "tests/test_ionosphere.py",
+          "tests/test_ionosphere_snapshot.py",
+          "tests/test_ionosphere_transport.py"
+        ],
+        "unit": [
+          "dashboard/src/pages/IonospherePage.test.jsx"
+        ],
+        "e2e": [
+          "dashboard/tests/ionosphere.spec.mjs"
+        ]
+      }
+    },
+    {
       "id": "luma-monthly-generation-source-freeze",
       "classification": "internal",
       "status": "active",
@@ -2415,6 +2824,15 @@
           "scripts/luma_monthly_generation_adapter.py:run_replay",
           "scripts/luma_monthly_generation_adapter.py:parser",
           "scripts/luma_monthly_generation_adapter.py:main"
+        ]
+      },
+      "tests": {
+        "contract": [
+          "tests/test_luma_monthly_generation_adapter.py"
+        ]
+      }
+    },
+    {
       "id": "gis-viewer-and-dependency-analysis",
       "classification": "analysis",
       "status": "active",
@@ -2544,6 +2962,32 @@
           "src/aguayluz/gis_network.py:edges_from_rows",
           "src/aguayluz/gis_network.py:scenario_out_of_service",
           "src/aguayluz/gis_network.py:trace"
+        ]
+      }
+    },
+    {
+      "id": "ionosphere-ci-acquisition-evidence",
+      "classification": "internal",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "Development-only CI evidence capture experiment. It freezes fixed NOAA public endpoint responses into isolated build artifacts and inventories schema without ingestion, scheduling, user-facing production operations, or geographic certification. It is not a production acquisition capability.",
+      "analysis": {
+        "files": [
+          "scripts/capture_ionosphere_evidence.py",
+          "scripts/audit_ionosphere_reference_coverage.py"
+        ],
+        "symbols": [
+          "scripts/capture_ionosphere_evidence.py:freeze",
+          "scripts/capture_ionosphere_evidence.py:request_bytes",
+          "scripts/capture_ionosphere_evidence.py:inspect_capture",
+          "scripts/capture_ionosphere_evidence.py:capture",
+          "scripts/audit_ionosphere_reference_coverage.py:classify",
+          "scripts/audit_ionosphere_reference_coverage.py:audit"
+        ]
+      },
+      "tests": {
+        "contract": [
+          "tests/test_capture_ionosphere_evidence.py"
         ]
       }
     },
@@ -2722,15 +3166,6 @@
       },
       "frontend": {
         "routes": [
-          "/hydro-intelligence"
-        ],
-        "e2e_routes": [
-          "/hydro-intelligence"
-        ],
-        "components": [
-          "dashboard/src/pages/HydroIntelligencePage.jsx",
-          "dashboard/src/lib/hydro-intelligence-api.js",
-          "dashboard/src/components/layout/Sidebar.jsx"
           "/source-intelligence"
         ],
         "e2e_routes": [
@@ -2743,16 +3178,6 @@
         "discoverability": [
           "dashboard/src/components/layout/Sidebar.jsx"
         ]
-      },
-      "tests": {
-        "backend": [
-          "tests/test_hydro_intelligence_api.py"
-        ],
-        "contract": [
-          "tests/test_hydro_intelligence_parsers.py"
-        ],
-        "e2e": [
-          "dashboard/tests/hydro-intelligence.spec.mjs"
       }
     },
     {
@@ -2795,6 +3220,76 @@
         "contract": [
           "tests/test_federation_source_monitors.py",
           "tests/test_gui_parity.py"
+        ]
+      }
+    },
+    {
+      "id": "electric-grid-status-monitor-v1",
+      "classification": "operator",
+      "status": "active",
+      "requires_terminal": false,
+      "backend": {
+        "files": [
+          "server/backend/main.py",
+          "server/backend/grid_status_api.py"
+        ],
+        "endpoints": [
+          "GET /grid/status"
+        ],
+        "symbols": [
+          "server/backend/main.py:grid_status",
+          "server/backend/grid_status_api.py:build_grid_status"
+        ]
+      },
+      "frontend": {
+        "routes": [
+          "/grid-status"
+        ],
+        "e2e_routes": [
+          "/grid-status"
+        ],
+        "components": [
+          "dashboard/src/App.jsx",
+          "dashboard/src/pages/GridStatusPage.jsx",
+          "dashboard/src/lib/api.js"
+        ],
+        "discoverability": [
+          "dashboard/src/components/layout/Sidebar.jsx"
+        ]
+      },
+      "tests": {
+        "backend": [
+          "tests/test_grid_status_api.py"
+        ],
+        "contract": [
+          "tests/test_gui_parity.py"
+        ],
+        "e2e": [
+          "dashboard/tests/gui-parity.spec.mjs"
+        ]
+      }
+    },
+    {
+      "id": "frozen-pfas-pr-scope-ci-adjudication",
+      "classification": "internal",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "CI-only evidence gate over a fixed passing artifact, distinguishing national archive payload changes from the exact PR row multiset. It neither acquires a mutable EPA source nor mutates operational/canonical rows. Existing Exposure Graph workflows display the retained PR data; no standalone operator control is introduced.",
+      "analysis": {
+        "files": [
+          "scripts/verify_frozen_pfas_pr_scope.py"
+        ],
+        "symbols": [
+          "scripts/verify_frozen_pfas_pr_scope.py:zip_manifest",
+          "scripts/verify_frozen_pfas_pr_scope.py:compare_archives",
+          "scripts/verify_frozen_pfas_pr_scope.py:table",
+          "scripts/verify_frozen_pfas_pr_scope.py:verify_bundle",
+          "scripts/verify_frozen_pfas_pr_scope.py:select_pr_source"
+        ]
+      },
+      "tests": {
+        "contract": [
+          "tests/test_frozen_pfas_pr_scope.py"
         ]
       }
     },
@@ -2849,12 +3344,136 @@
       },
       "tests": {
         "contract": [
-          "tests/test_luma_monthly_generation_adapter.py"
           "tests/test_outdoor_compose.py",
           "tests/test_ingest_outdoor_sources.py",
           "tests/test_refresh_plans.py",
           "tests/test_federation_export.py",
           "tests/test_schemas.py"
+        ]
+      }
+    },
+    {
+      "id": "centinelas-handoff-intake",
+      "classification": "internal",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "Machine-to-machine receiver for Centinelas repository_dispatch handoffs, run only by the centinelas-handoff workflow: it stores a content-addressed receipt and promotes the signal into data/service_events.jsonl or data/access_conditions.jsonl. Unchanged access conditions are acknowledged without a write except for a daily heartbeat, and an older observation never replaces a newer one. No person invokes it; promoted service events reach users through the existing events and alerts surfaces, and the receipt and promotion outcome are reported in the workflow run.",
+      "analysis": {
+        "files": [
+          "scripts/ingest_centinelas_handoff.py"
+        ],
+        "symbols": [
+          "scripts/ingest_centinelas_handoff.py:main",
+          "scripts/ingest_centinelas_handoff.py:promote_signal",
+          "scripts/ingest_centinelas_handoff.py:receipt_path",
+          "scripts/ingest_centinelas_handoff.py:write_receipt"
+        ]
+      },
+      "tests": {
+        "contract": [
+          "tests/test_ingest_centinelas_handoff.py",
+          "tests/test_centinelas_access_condition.py"
+        ]
+      }
+    },
+    {
+      "id": "hydro-intelligence-raw-acquisition-v1",
+      "classification": "internal",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "Internal pre-production source discovery and raw-byte evidence acquisition; no user-facing API or canonical promotion. Exact registered source IDs, pre-fetch adapter rejection, atomic receipt publication and ZIP collision rejection are covered by offline regressions. Tracking HYDRO-RELEASE-A, expiry 2026-12-31. CI, independent review and GUI parity required before user workflow enablement.",
+      "analysis": {
+        "files": [
+          "src/aguayluz/hydro_intelligence/acquisition.py",
+          "src/aguayluz/hydro_intelligence/discovery.py",
+          "src/aguayluz/hydro_intelligence/parsers.py",
+          "scripts/ingest_hydro_intelligence.py",
+          "src/aguayluz/hydro_intelligence/contracts.py",
+          "src/aguayluz/hydro_intelligence/manifestations.py"
+        ],
+        "symbols": [
+          "src/aguayluz/hydro_intelligence/acquisition.py:ArtifactReceipt",
+          "src/aguayluz/hydro_intelligence/acquisition.py:validate_url",
+          "src/aguayluz/hydro_intelligence/acquisition.py:persist_bytes",
+          "src/aguayluz/hydro_intelligence/acquisition.py:fetch_artifact",
+          "src/aguayluz/hydro_intelligence/acquisition.py:acquire",
+          "src/aguayluz/hydro_intelligence/acquisition.py:RejectRedirects",
+          "src/aguayluz/hydro_intelligence/discovery.py:DiscoveryCandidate",
+          "src/aguayluz/hydro_intelligence/discovery.py:acquire_with_retry",
+          "src/aguayluz/hydro_intelligence/discovery.py:classify_failure",
+          "src/aguayluz/hydro_intelligence/discovery.py:discover_links",
+          "src/aguayluz/hydro_intelligence/discovery.py:freeze_result_log",
+          "src/aguayluz/hydro_intelligence/parsers.py:SourceRow",
+          "src/aguayluz/hydro_intelligence/parsers.py:inspect_eia_860m_xlsx",
+          "src/aguayluz/hydro_intelligence/parsers.py:inspect_eia_923_zip",
+          "src/aguayluz/hydro_intelligence/parsers.py:inspect_luma_pdf",
+          "src/aguayluz/hydro_intelligence/parsers.py:parse_eia_facility_fuel_csv",
+          "src/aguayluz/hydro_intelligence/parsers.py:parse_eia_860m_generator_rows",
+          "scripts/ingest_hydro_intelligence.py:source_record",
+          "scripts/ingest_hydro_intelligence.py:main",
+          "src/aguayluz/hydro_intelligence/acquisition.py:reject_nonpublic_dns",
+          "src/aguayluz/hydro_intelligence/parsers.py:parse_eia_923_generation_workbook",
+          "src/aguayluz/hydro_intelligence/contracts.py:validate_source_contract",
+          "src/aguayluz/hydro_intelligence/manifestations.py:classify_manifestations"
+        ]
+      },
+      "tests": {
+        "contract": [
+          "tests/test_hydro_intelligence_acquisition.py",
+          "tests/test_hydro_intelligence_discovery.py",
+          "tests/test_hydro_intelligence_parsers.py",
+          "tests/test_ingest_hydro_intelligence.py",
+          "tests/test_hydro_intelligence_contracts.py",
+          "tests/test_hydro_intelligence_manifestations.py"
+        ]
+      }
+    },
+    {
+      "id": "hydro-intelligence-readiness-v1",
+      "classification": "analysis",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "Read-only source readiness inventory; not proof of acquisition, parsing or measured output. The AST-driven GUI capability checker indexes router-relative GET /sources from server/backend/hydro_intelligence_api.py. The FastAPI router mounts the public GET /hydro-intelligence/sources route. Register only the detector-visible endpoint, without creating a duplicate endpoint or weakening parity enforcement.",
+      "backend": {
+        "files": [
+          "server/backend/hydro_intelligence_api.py",
+          "server/backend/main.py"
+        ],
+        "endpoints": [
+          "GET /sources"
+        ],
+        "symbols": [
+          "server/backend/hydro_intelligence_api.py:hydro_sources",
+          "server/backend/hydro_intelligence_api.py:source_readiness",
+          "server/backend/hydro_intelligence_api.py:raw_root",
+          "server/backend/hydro_intelligence_api.py:source_artifact_state"
+        ]
+      },
+      "frontend": {
+        "routes": [
+          "/hydro-intelligence"
+        ],
+        "e2e_routes": [
+          "/hydro-intelligence"
+        ],
+        "components": [
+          "dashboard/src/pages/HydroIntelligencePage.jsx",
+          "dashboard/src/lib/hydro-intelligence-api.js",
+          "dashboard/src/components/layout/Sidebar.jsx"
+        ],
+        "discoverability": [
+          "dashboard/src/components/layout/Sidebar.jsx"
+        ]
+      },
+      "tests": {
+        "backend": [
+          "tests/test_hydro_intelligence_api.py"
+        ],
+        "contract": [
+          "tests/test_hydro_intelligence_parsers.py"
+        ],
+        "e2e": [
+          "dashboard/tests/hydro-intelligence.spec.mjs"
         ]
       }
     }

@@ -7,6 +7,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import DashboardLayout from './components/layout/DashboardLayout'
 import ScrollToTop from './components/ScrollToTop'
 
+const IONOSPHERE_PREVIEW = import.meta.env.VITE_IONOSPHERE_PREVIEW === '1'
+const IonospherePage = lazy(() => import('./pages/IonospherePage'))
+
 const OFFLINE = import.meta.env.VITE_OFFLINE === '1'
 const Router = OFFLINE ? HashRouter : BrowserRouter
 
@@ -15,12 +18,14 @@ const Router = OFFLINE ? HashRouter : BrowserRouter
 // single-file export inlines these async chunks back into one index.html.
 const OverviewPage = lazy(() => import('./pages/OverviewPage'))
 const MapPage = lazy(() => import('./pages/MapPage'))
+const DroughtPage = lazy(() => import('./pages/DroughtPage'))
 const AssetsPage = lazy(() => import('./pages/AssetsPage'))
 const AlertsPage = lazy(() => import('./pages/AlertsPage'))
 const AlertDetailPage = lazy(() => import('./pages/AlertDetailPage'))
 const SystemPage = lazy(() => import('./pages/SystemPage'))
 const SourceIntelligencePage = lazy(() => import('./pages/SourceIntelligencePage'))
 const OutagesPage = lazy(() => import('./pages/OutagesPage'))
+const GridStatusPage = lazy(() => import('./pages/GridStatusPage'))
 const MonitoringPage = lazy(() => import('./pages/MonitoringPage'))
 const CaveKarstPage = lazy(() => import('./pages/CaveKarstPage'))
 const RegulatoryPage = lazy(() => import('./pages/RegulatoryPage'))
@@ -28,6 +33,7 @@ const RegulatoryReviewPage = lazy(() => import('./pages/RegulatoryReviewPage'))
 const EnvironmentalExposurePage = lazy(() => import('./pages/EnvironmentalExposurePage'))
 const HydrometPage = lazy(() => import('./pages/HydrometPage'))
 const HydroIntelligencePage = lazy(() => import('./pages/HydroIntelligencePage'))
+const ElectricityPage = lazy(() => import('./pages/ElectricityPage'))
 const AquiferBandsPage = lazy(() => import('./pages/AquiferBandsPage'))
 const WaterUsePage = lazy(() => import('./pages/WaterUsePage'))
 const HydroInventoryPage = lazy(() => import('./pages/HydroInventoryPage'))
@@ -61,10 +67,12 @@ function App() {
             <Route element={<DashboardLayout />}>
               <Route path="/" element={<OverviewPage />} />
               <Route path="/map" element={<MapPage />} />
+              <Route path="/drought" element={<DroughtPage />} />
               <Route path="/assets" element={<AssetsPage />} />
               <Route path="/alerts" element={<AlertsPage />} />
               <Route path="/alerts/:id" element={<AlertDetailPage />} />
               <Route path="/outages" element={<OutagesPage />} />
+              <Route path="/grid-status" element={<GridStatusPage />} />
               <Route path="/monitoring" element={<MonitoringPage />} />
               <Route path="/cave-karst" element={<CaveKarstPage />} />
               <Route path="/regulatory" element={<RegulatoryPage />} />
@@ -72,6 +80,8 @@ function App() {
               <Route path="/environmental-exposure" element={<EnvironmentalExposurePage />} />
               <Route path="/hydromet" element={<HydrometPage />} />
               <Route path="/hydro-intelligence" element={<HydroIntelligencePage />} />
+              <Route path="/electricity" element={<ElectricityPage />} />
+              {IONOSPHERE_PREVIEW && <Route path="/ionosphere" element={<IonospherePage />} />}
               <Route path="/aquifer-bands" element={<AquiferBandsPage />} />
               <Route path="/water-use" element={<WaterUsePage />} />
               <Route path="/hydro-inventory" element={<HydroInventoryPage />} />
