@@ -59,11 +59,12 @@
       "classification": "internal",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "Fail-closed federation contract and migration utility for validating PR_GRID_GEOGRAPHIC_V2 consumer pins, stamping immutable grid identity, generating canonical grid deep links, and exporting NWPS gauge state into the bounded PR_GRID_V2 migration input. These are internal runtime/governance primitives rather than standalone operator workflows; user-facing hydromet/grid results remain surfaced through the existing Hydromet, Map, and consuming Cell_Profile/API surfaces.",
+      "rationale": "Fail-closed federation contract and migration utility for validating PR_GRID_GEOGRAPHIC_V2 consumer pins, stamping immutable grid identity, generating canonical grid deep links, and exporting NWPS gauge state into the bounded PR_GRID_V2 migration input. These are internal runtime/governance primitives rather than standalone operator workflows; user-facing hydromet/grid results remain surfaced through the existing Hydromet, Map, and consuming Cell_Profile/API surfaces. The USGS source-coordinate candidate export likewise only re-emits source-native T1 monitoring-location points as Grid V2 binding candidates for spiderweb-pr; it transforms no coordinates and assigns no Cell_IDs.",
       "analysis": {
         "files": [
           "federation/spatial/pr_grid_v2_runtime.py",
-          "scripts/export_nwps_grid_v2_source_records.py"
+          "scripts/export_nwps_grid_v2_source_records.py",
+          "scripts/export_pr_grid_v2_source_coordinate_candidates.py"
         ],
         "symbols": [
           "federation/spatial/pr_grid_v2_runtime.py:GridV2Pin",
@@ -82,13 +83,19 @@
           "scripts/export_nwps_grid_v2_source_records.py:load_state",
           "scripts/export_nwps_grid_v2_source_records.py:main",
           "scripts/export_nwps_grid_v2_source_records.py:sha256_bytes",
-          "scripts/export_nwps_grid_v2_source_records.py:write_outputs"
+          "scripts/export_nwps_grid_v2_source_records.py:write_outputs",
+          "scripts/export_pr_grid_v2_source_coordinate_candidates.py:CandidateExportError",
+          "scripts/export_pr_grid_v2_source_coordinate_candidates.py:build_candidates",
+          "scripts/export_pr_grid_v2_source_coordinate_candidates.py:export_candidates",
+          "scripts/export_pr_grid_v2_source_coordinate_candidates.py:main"
         ]
       },
       "tests": {
         "contract": [
           "tests/test_pr_grid_v2_runtime.py",
-          "tests/test_export_nwps_grid_v2_source_records.py"
+          "tests/test_export_nwps_grid_v2_source_records.py",
+          "tests/test_grid_v2_source_coordinate_candidates.py",
+          "tests/test_grid_v2_candidate_refresh_plan.py"
         ]
       }
     },
@@ -1237,7 +1244,7 @@
       "classification": "analysis",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "Read-only, fail-closed environmental source\u2192pathway\u2192receptor graph. It preserves existing utility/regulatory identities, exposes provenance and causal state, and prohibits proximity/name-only evidence from becoming causal attribution.",
+      "rationale": "Read-only, fail-closed environmental source→pathway→receptor graph. It preserves existing utility/regulatory identities, exposes provenance and causal state, and prohibits proximity/name-only evidence from becoming causal attribution.",
       "backend": {
         "files": [
           "server/backend/environmental_exposure_api.py",
