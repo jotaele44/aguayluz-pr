@@ -4,7 +4,9 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+
 from scripts.pipelines_rc4_quarantine import verify
+
 
 class QuarantineTests(unittest.TestCase):
     def make_fixture(self, publishable=False, corrupt=False):
@@ -18,7 +20,8 @@ class QuarantineTests(unittest.TestCase):
 
     def test_valid_review_only(self):
         hold, root = self.make_fixture()
-        with hold: self.assertEqual(verify(root,"spiderweb-pr")["canonical_promoted"],0)
+        with hold:
+            self.assertEqual(verify(root, "spiderweb-pr")["canonical_promoted"], 0)
 
     def test_reject_promotion(self):
         hold, root = self.make_fixture(publishable=True)

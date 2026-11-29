@@ -1,5 +1,6 @@
 """RC4 Pipelines quarantine validator. No canonical export or deployment side effects."""
 from __future__ import annotations
+
 import argparse
 import hashlib
 import json
@@ -21,14 +22,13 @@ def verify(folder: Path, lane: str) -> dict:
     data = path.read_bytes()
     if hashlib.sha256(data).hexdigest() != meta.get("sha256") or len(data) != meta.get("size"):
         raise ValueError("Payload integrity mismatch")
-    seen = set()
     count = 0
     for lineno, line in enumerate(data.splitlines(), 1):
         if not line.strip():
             raise ValueError("Blank record line")
         row = json.loads(line)
         if not REQUIRED.issubset(row):
-            raise ValueError("Missing required fields at line %s" % lineno)
+            raise ValueError(f"Missing required fields at line {lineno}")
         if (
             row["canonical_entity_id"] is not None
             or row["geometry"] is not None
@@ -36,7 +36,7 @@ def verify(folder: Path, lane: str) -> dict:
             or row["foia_submitted"] is not False
             or row["classification"] != "CANDIDATE_NOT_IDENTITY"
         ):
-            raise ValueError("Unsafe attempted promotion at line %s" % lineno)
+            raise ValueError(f"Unsafe attempted promotion at line {lineno}")
         if not isinstance(row["asset_id"], str) or not isinstance(row["asset_sha256"], str):
             raise ValueError("Invalid provenance")
         count += 1
