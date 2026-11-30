@@ -126,7 +126,7 @@
       "source_id": "epa_uv"
     },
     "ndbc_buoys": {
-      "last_attempt_utc": "2026-11-30T10:06:19Z",
+      "last_attempt_utc": "2026-11-30T10:20:21Z",
       "last_error": null,
       "last_status": "PASS",
       "last_success": {
@@ -139,7 +139,7 @@
           "state": "PASS",
           "unresolved": 0
         },
-        "byte_sha256": "6bd9dfa9e4741441d6a197e8501dd4aa84e6c161a0a85b63f444284a9e27b8b7",
+        "byte_sha256": "86f09399e46048e31d2fcc9c496ef3ecc60cbe11a4f496e55b5f6c0626238e32",
         "events_pruned": 0,
         "integrity": "PASS",
         "manifestations_added": 1,
@@ -148,9 +148,9 @@
         "relationships_added": 0,
         "responses": [
           {
-            "byte_sha256": "6bd9dfa9e4741441d6a197e8501dd4aa84e6c161a0a85b63f444284a9e27b8b7",
+            "byte_sha256": "86f09399e46048e31d2fcc9c496ef3ecc60cbe11a4f496e55b5f6c0626238e32",
             "key": "ndbc_latest_obs.txt",
-            "manifestation_id": "HYDROMET:ndbc_buoys:6bd9dfa9e4741441d6a197e8501dd4aa"
+            "manifestation_id": "HYDROMET:ndbc_buoys:86f09399e46048e31d2fcc9c496ef3ec"
           }
         ],
         "source_url": "https://www.ndbc.noaa.gov/data/latest_obs/latest_obs.txt",
@@ -168,14 +168,14 @@
           "41121"
         ]
       },
-      "last_success_utc": "2026-11-30T10:06:19Z",
+      "last_success_utc": "2026-11-30T10:20:21Z",
       "referenced_manifestation_ids": [
-        "HYDROMET:ndbc_buoys:6bd9dfa9e4741441d6a197e8501dd4aa"
+        "HYDROMET:ndbc_buoys:86f09399e46048e31d2fcc9c496ef3ec"
       ],
       "source_id": "ndbc_buoys"
     },
     "nwps_gauges": {
-      "last_attempt_utc": "2026-11-30T10:06:02.284549Z",
+      "last_attempt_utc": "2026-11-30T10:20:02.993541Z",
       "last_error": null,
       "last_status": "PASS",
       "last_success": {
@@ -194,8 +194,8 @@
           "POINT_IN_POLYGON_WITH_ALIAS": 102,
           "UNRESOLVED": 12
         },
-        "bulk_manifestation_id": "HYDROMET:nwps_gauges:c4e12c54cc5fc7543965be4fe69ec436",
-        "byte_sha256": "c4e12c54cc5fc7543965be4fe69ec43628d95d541f96658cdd0507c8f9798e42",
+        "bulk_manifestation_id": "HYDROMET:nwps_gauges:da3b705460b80b51e804e6896e29c63e",
+        "byte_sha256": "da3b705460b80b51e804e6896e29c63eb848e9a63132ef0d9470480e4212505f",
         "detail_failures": [],
         "details_fetched": 0,
         "events_pruned": 0,
@@ -219,7 +219,7 @@
         "usgs_matched": 108,
         "usgs_unmatched": 0
       },
-      "last_success_utc": "2026-11-30T10:06:02.284549Z",
+      "last_success_utc": "2026-11-30T10:20:02.993541Z",
       "referenced_manifestation_ids": [
         "HYDROMET:nwps_gauges:06718fa7e60ad671be0ce7ca03b14788",
         "HYDROMET:nwps_gauges:07a384fcfcd3733d0513a75bb3724eb0",
@@ -310,7 +310,6 @@
         "HYDROMET:nwps_gauges:c1afce7bee716b848f4ac974ff2fd055",
         "HYDROMET:nwps_gauges:c267649b16a7429b84bec8514b464eb2",
         "HYDROMET:nwps_gauges:c405653d1ae74da5fda6be502ac775d3",
-        "HYDROMET:nwps_gauges:c4e12c54cc5fc7543965be4fe69ec436",
         "HYDROMET:nwps_gauges:cb90b1e1497c96ea8ee41c9c0e0da0ea",
         "HYDROMET:nwps_gauges:cc19684bc2120f829f3ae14cfca9523e",
         "HYDROMET:nwps_gauges:cd5a86a79d435a5227cf7f7531989fc6",
@@ -321,6 +320,7 @@
         "HYDROMET:nwps_gauges:d7095212deea0e2ffbb9c66bcb846bd0",
         "HYDROMET:nwps_gauges:d975c0c186a997c54d2925dec4797e2e",
         "HYDROMET:nwps_gauges:d978a0ebcc4ea7fffa4f6d3bfb6059ed",
+        "HYDROMET:nwps_gauges:da3b705460b80b51e804e6896e29c63e",
         "HYDROMET:nwps_gauges:da5c3eaac6696edc41c98e9b12cf7cd4",
         "HYDROMET:nwps_gauges:db53dd9c6fd8af12b4d8bdbdf9e9af4f",
         "HYDROMET:nwps_gauges:db67606aac99d70afcddbb8557762773",
@@ -461,21 +461,21 @@
       "source_id": "nws_gridpoint_heat"
     },
     "nws_marine_alerts": {
-      "last_attempt_utc": "2026-11-30T10:06:18Z",
+      "last_attempt_utc": "2026-11-30T10:20:20Z",
       "last_error": null,
       "last_status": "PASS",
       "last_success": {
         "active_pr_marine_events": 0,
         "arithmetic": {
-          "accounted": 20,
+          "accounted": 18,
           "delta": 0,
-          "excluded": 20,
+          "excluded": 18,
           "retained": 0,
-          "source": 20,
+          "source": 18,
           "state": "PASS",
           "unresolved": 0
         },
-        "byte_sha256": "05ff0fd11bdb931aaf8d7017950a7613df1c3613cabf29db67487bf0bba57211",
+        "byte_sha256": "44138fbee3419e797567832fcadfdc3502b798ad0bbb1403854214469bd60782",
         "closed": 0,
         "events_pruned": 0,
         "integrity": "PASS",
@@ -483,26 +483,26 @@
         "manifestations_pruned": 1,
         "new_revisions": 0,
         "outcomes": {
-          "excluded:outside_pr_marine_zones": 20
+          "excluded:outside_pr_marine_zones": 18
         },
         "records_added": 0,
         "relationships_added": 0,
         "responses": [
           {
-            "byte_sha256": "05ff0fd11bdb931aaf8d7017950a7613df1c3613cabf29db67487bf0bba57211",
+            "byte_sha256": "44138fbee3419e797567832fcadfdc3502b798ad0bbb1403854214469bd60782",
             "key": "nws_marine_alerts.json",
-            "manifestation_id": "HYDROMET:nws_marine_alerts:05ff0fd11bdb931aaf8d7017950a7613"
+            "manifestation_id": "HYDROMET:nws_marine_alerts:44138fbee3419e797567832fcadfdc35"
           }
         ],
         "source_url": "https://api.weather.gov/alerts/active?area=AM",
-        "updated": "2026-11-30T10:04:54+00:00"
+        "updated": "2026-11-30T10:17:14+00:00"
       },
-      "last_success_utc": "2026-11-30T10:06:18Z",
+      "last_success_utc": "2026-11-30T10:20:20Z",
       "referenced_manifestation_ids": [],
       "source_id": "nws_marine_alerts"
     },
     "nws_surf_zone": {
-      "last_attempt_utc": "2026-11-30T10:06:17Z",
+      "last_attempt_utc": "2026-11-30T10:20:19Z",
       "last_error": null,
       "last_status": "PASS",
       "last_success": {
@@ -547,7 +547,7 @@
         },
         "source_url": "https://api.weather.gov/products/17d55f21-3307-45a9-8745-967d7f6cfb91"
       },
-      "last_success_utc": "2026-11-30T10:06:17Z",
+      "last_success_utc": "2026-11-30T10:20:19Z",
       "referenced_manifestation_ids": [
         "HYDROMET:nws_surf_zone:58c617774f9f26b67c1b7db009c173c3"
       ],
