@@ -3504,6 +3504,28 @@
           "tests/test_centinelas_access_condition.py"
         ]
       }
+    },
+    {
+      "id": "rain-onset-detector",
+      "classification": "internal",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "Pure, deterministic rainfall-onset detector library with no network, persistence or notification side effects. Nothing calls it yet: per docs/RAIN_ONSET_RELEASE_GATES.md, authoritative feed acquisition, spatial binding, persisted state, opt-in subscriptions and delivery are all OPEN and production release is BLOCKED, so there is no user workflow to surface. Any wiring into notifications must add its GUI capability then.",
+      "backend": {
+        "files": [
+          "src/aguayluz/rain_onset.py"
+        ],
+        "symbols": [
+          "src/aguayluz/rain_onset.py:RainPolicy",
+          "src/aguayluz/rain_onset.py:observe",
+          "src/aguayluz/rain_onset.py:parse_time"
+        ]
+      },
+      "tests": {
+        "contract": [
+          "tests/test_rain_onset.py"
+        ]
+      }
     }
   ],
   "exceptions": []
