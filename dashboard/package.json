@@ -10,6 +10,7 @@
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
     "test": "vitest run",
+    "check:merge-integrity": "node scripts/check-merge-integrity.mjs",
     "test:watch": "vitest",
     "test:gui-parity": "vitest run src/pages/CaveKarstPage.test.jsx && playwright test -c gui-parity.playwright.config.mjs && playwright test -c electricity-review.playwright.config.mjs && playwright test -c electricity-jobs.playwright.config.mjs && playwright test -c electricity-registry.playwright.config.mjs",
     "preview": "vite preview",
