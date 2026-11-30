@@ -58,6 +58,12 @@ def _is_legacy_municipio_summary(route: Any) -> bool:
 
 
 def _is_legacy_source_intelligence(route: Any) -> bool:
+    # FastAPI up to the locked 0.141 flattens an included router into one route
+    # per path; 0.165 keeps it as a single included-router object whose path is
+    # None and whose original_router is the router itself. Match both, or the
+    # legacy copy survives and the router below is mounted twice.
+    if getattr(route, "original_router", None) is source_intelligence_router:
+        return True
     path = getattr(route, "path", None)
     return isinstance(path, str) and path.startswith("/source-intelligence/")
 
