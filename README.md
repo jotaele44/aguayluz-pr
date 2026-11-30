@@ -192,6 +192,12 @@ python scripts/validate_repo.py              # validation gates G01-G08
 python3 scripts/federation_export.py --mode test   # export_canonical
 ```
 
+After resolving a merge conflict, `python tools/check_merge_integrity.py` and
+`npm --prefix dashboard run check:merge-integrity` catch what keeping both sides
+leaves behind: an unparseable or duplicate-key JSON file, duplicate object keys
+or JSX attributes, code after a `return`, or a leftover conflict marker. The
+`merge-integrity` workflow runs both on every push.
+
 ## Native electricity evidence workspace
 
 The diagnostic app includes a discoverable **Electricity Intelligence** workspace
