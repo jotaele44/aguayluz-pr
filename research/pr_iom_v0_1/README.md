@@ -4,9 +4,12 @@ PR-IOM asks which obsolete components in Puerto Rico's electricity and water
 infrastructure can be replaced, refurbished, remanufactured or retrofitted, instead of
 treating obsolescence as irreversible. Execution vector: `PR-IOM-001`.
 
-This package is the evidence baseline captured on 2026-11-25. It classifies nothing as
-obsolete. The narrative, contradictions, confidence and blind spots are in
-[`docs/PR_IOM_OBSOLESCENCE_LEDGER_2026-11-25.md`](../../docs/PR_IOM_OBSOLESCENCE_LEDGER_2026-11-25.md).
+This package is the evidence baseline captured on 2026-11-25 and extended on 2026-12-01
+(v0.2 evidence update). It classifies nothing as obsolete. The narrative, contradictions,
+confidence and blind spots are in
+[`docs/PR_IOM_OBSOLESCENCE_LEDGER_2026-11-25.md`](../../docs/PR_IOM_OBSOLESCENCE_LEDGER_2026-11-25.md)
+and the addendum
+[`docs/PR_IOM_OBSOLESCENCE_LEDGER_2026-12-01.md`](../../docs/PR_IOM_OBSOLESCENCE_LEDGER_2026-12-01.md).
 
 ## Files
 
@@ -14,10 +17,10 @@ obsolete. The narrative, contradictions, confidence and blind spots are in
 |---|---|
 | `taxonomy.json` | Nine infrastructure classes, eight status codes (`O0`–`O6` plus scarcity), strategy codes `R1`–`R7`, six evaluation criteria |
 | `execution_plan.json` | The 30 steps of `PR-IOM-001` in six phases, each with state, dependencies, evidence, exit criteria and blocker |
-| `public_source_receipts.json` | 48 sources: URL, retrieval time, SHA-256 and size for stable files, evidence tier, what each supports, terminal state |
+| `public_source_receipts.json` | 50 sources: URL, retrieval time, SHA-256 and size for stable files, evidence tier, what each supports, terminal state |
 | `source_coverage_matrix.json` | The seven quantities the investigation wants, and how far public sources cover each |
 | `asset_universe_baseline.json` | Counts of the asset rows already in this repository that components will bind to |
-| `component_registry.json` | 15 candidate component records transcribed from one regulatory filing |
+| `component_registry.json` | 43 candidate component records transcribed from two regulatory filings (Genera, December 2024; PREPA, February 2021) |
 
 The record schema is `schemas/pr-iom/v0.1/component_record.schema.json`. The checks are in
 `tests/test_pr_iom.py`.
@@ -29,7 +32,10 @@ The record schema is `schemas/pr-iom/v0.1/component_record.schema.json`. The che
   production status is shown from a primary record. The schema refuses any other status
   without a verified manufacturer.
 - **End of life is not obsolescence.** A worn-out motor may still be in production.
-  Fourteen of the fifteen records say "end of life"; one says "obsolete".
+  Of the 43 records, 32 say "end of life", 10 say "obsolete" and 1 says the manufacturer
+  no longer supports the item.
+- **Disused stock is not obsolescence.** Filings also call surplus warehouse stock
+  "obsolete". That is recorded in the receipts and never becomes a registry record.
 - **A part being needed is not a part being unavailable.** The outage workbooks record that
   a part was needed, not whether it was in stock or still made.
 - **Vendor material is capability reference only** (tier T4) and never supports a record.
@@ -38,8 +44,9 @@ The record schema is `schemas/pr-iom/v0.1/component_record.schema.json`. The che
 
 ## Disclosure
 
-Everything here comes from public regulator dockets and published reports, at plant and
-unit level (`public_approximate`). Records obtained from an operator under restriction
+Everything here comes from public regulator dockets and published reports, at plant,
+unit or substation level (`public_approximate`). Coordinates printed in a filing are not
+copied; a test enforces it. Records obtained from an operator under restriction
 must be marked `operator_restricted`; the schema then prevents them from being accepted
 for publication. Public output is aggregate findings and rehabilitation opportunities.
 

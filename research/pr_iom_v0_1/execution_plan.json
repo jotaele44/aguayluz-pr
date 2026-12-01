@@ -2,7 +2,7 @@
   "schema_version": "aguayluz.pr-iom-execution-plan/v0.1",
   "investigation": "PR-IOM",
   "vector": "PR-IOM-001",
-  "captured_at": "2026-11-25",
+  "captured_at": "2026-12-01",
   "states": [
     "open",
     "partial",
@@ -47,7 +47,7 @@
         "research/pr_iom_v0_1/asset_universe_baseline.json"
       ],
       "exit_criteria": "In-repository inventories counted and hashed; external inventories located or declared unavailable.",
-      "blocker": "Hydroelectric Master and ownership/control investigation are not in this repository."
+      "blocker": "Hydroelectric Master and ownership/control investigation are not in this repository. Hydroelectric assets are managed by PREPA, not Genera (GAO-26-107772 p. 12, 30), so Genera filings cannot cover them."
     },
     {
       "id": "PR-IOM-001-S02",
@@ -73,10 +73,11 @@
       "dependency": [],
       "evidence": [
         "research/pr_iom_v0_1/public_source_receipts.json",
-        "research/pr_iom_v0_1/component_registry.json"
+        "research/pr_iom_v0_1/component_registry.json",
+        "PREB-MI20210002-10YIP-2021"
       ],
       "exit_criteria": "Every public statement that names a component as obsolete, end of life or unobtainable is transcribed with a receipt.",
-      "blocker": "Two of 33 PREB filings unread (879-page PDF, legacy .xls); only spare-parts filings swept; no water-sector claims found."
+      "blocker": "Only spare-parts filings swept on the Genera dockets; PREPA 2021 claims are five years old and their current status is unknown; no water-sector claims found."
     },
     {
       "id": "PR-IOM-001-S04",
@@ -104,7 +105,7 @@
         "PREB-MI20240005-F27"
       ],
       "exit_criteria": "Every spare-parts inventory on the two dockets hashed and read row by row.",
-      "blocker": "June 2023 workbook counted by column, not read row by row."
+      "blocker": "June 2023 workbook counted by column, not read row by row; the November 2025 workbook (F10) is rights-protected and unreadable."
     },
     {
       "id": "PR-IOM-001-S06",
@@ -146,12 +147,15 @@
       "id": "PR-IOM-001-S09",
       "phase": 1,
       "title": "Acquire rehabilitation scopes of work",
-      "state": "open",
+      "state": "partial",
       "owner": "aguayluz-pr",
       "dependency": [],
-      "evidence": [],
+      "evidence": [
+        "PREB-MI20210014-F00",
+        "GAO-26-107772"
+      ],
       "exit_criteria": "COR3 / FEMA scopes of work for equipment replacement hashed.",
-      "blocker": "fema.gov refused automated retrieval; recovery.pr.gov returned an empty body."
+      "blocker": "FEMA PW 10710 located (71 critical components) but its scope document not retrieved; fema.gov refused automated retrieval; recovery.pr.gov returned an empty body."
     },
     {
       "id": "PR-IOM-001-S10",
