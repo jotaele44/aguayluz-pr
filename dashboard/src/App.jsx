@@ -32,6 +32,7 @@ const RegulatoryPage = lazy(() => import('./pages/RegulatoryPage'))
 const RegulatoryReviewPage = lazy(() => import('./pages/RegulatoryReviewPage'))
 const EnvironmentalExposurePage = lazy(() => import('./pages/EnvironmentalExposurePage'))
 const HydrometPage = lazy(() => import('./pages/HydrometPage'))
+const HydroIntelligencePage = lazy(() => import('./pages/HydroIntelligencePage'))
 const ElectricityPage = lazy(() => import('./pages/ElectricityPage'))
 const AquiferBandsPage = lazy(() => import('./pages/AquiferBandsPage'))
 const WaterUsePage = lazy(() => import('./pages/WaterUsePage'))
@@ -78,6 +79,7 @@ function App() {
               <Route path="/regulatory/review" element={<RegulatoryReviewPage />} />
               <Route path="/environmental-exposure" element={<EnvironmentalExposurePage />} />
               <Route path="/hydromet" element={<HydrometPage />} />
+              <Route path="/hydro-intelligence" element={<HydroIntelligencePage />} />
               <Route path="/electricity" element={<ElectricityPage />} />
               {IONOSPHERE_PREVIEW && <Route path="/ionosphere" element={<IonospherePage />} />}
               <Route path="/aquifer-bands" element={<AquiferBandsPage />} />
