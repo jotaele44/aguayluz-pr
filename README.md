@@ -235,6 +235,11 @@ installs dependencies, later runs work offline):
 - `PRII-AGUAYLUZ.bat` (Windows)
 - `PRII-AGUAYLUZ.sh` (Linux)
 
+When setup is needed, or the app fails to start, `PRII-AGUAYLUZ.app` opens
+`PRII-AGUAYLUZ.app/Contents/Resources/first-run-setup.command` in Terminal. It runs
+`desktop/setup.py`, which shows each step, retries on Return and reopens the app
+when it is done.
+
 ## GIS viewer API
 
 The Map page's GIS tools (layer catalog, identify, search, polygon query and export, saved
