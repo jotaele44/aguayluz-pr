@@ -411,9 +411,21 @@ def test_backend_readiness_consumes_certified_eia_receipt() -> None:
 
 
 def test_source_intelligence_router_is_mounted_once_on_canonical_app() -> None:
+    import warnings
+
     from server.backend.app import app
 
-    schema = app.openapi()
+    # Build the schema afresh and fail on FastAPI's duplicate-operation warning:
+    # a route registered twice collapses into one entry of schema["paths"], so
+    # the checks below cannot see it on their own. FastAPI 0.165 keeps an
+    # included router as one object with no path, which slipped past the legacy
+    # route filter in server/backend/app.py and mounted this router twice.
+    app.openapi_schema = None
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        schema = app.openapi()
+    duplicates = [str(w.message) for w in caught if "Duplicate Operation ID" in str(w.message)]
+    assert duplicates == []
     paths = schema["paths"]
     expected = {
         "/source-intelligence/summary",
