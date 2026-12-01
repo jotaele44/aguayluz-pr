@@ -73,6 +73,9 @@ def test_hashes_are_well_formed_and_unreached_sources_claim_nothing():
             assert "hash" in source["quality_note"].lower(), sid
         if source["terminal_state"] == "EXHAUSTED":
             assert source["supports"], sid
+        if source["terminal_state"] in {"UNAVAILABLE", "ZERO"}:
+            # Reached or not, nothing was read from it, so it can support nothing.
+            assert source["supports"] == [], sid
 
 
 def test_vendor_material_is_never_evidence_about_a_component():
@@ -168,6 +171,24 @@ def test_no_record_is_classified_beyond_what_was_verified():
             assert record["identity_verification_status"] == "UNVERIFIED", record["component_id"]
         if record["disclosure"] == "operator_restricted":
             assert record["review_status"] != "accepted", record["component_id"]
+
+
+COORDINATE = re.compile(r"-?\d{1,3}\.\d{3,}\s*,\s*-?\s?\d{1,3}\.\d{3,}")
+
+
+def test_no_record_carries_coordinates():
+    # Some filings print substation coordinates; the registry is public and keeps names only.
+    for record in REGISTRY["records"]:
+        for value in record.values():
+            if isinstance(value, str):
+                assert not COORDINATE.search(value), record["component_id"]
+
+
+def test_stock_obsolescence_never_becomes_a_record():
+    stock_sources = {"PREB-MI20210014-F18"}
+    assert "DISUSED" in " ".join(SOURCES["PREB-MI20210014-F18"]["supports"])
+    assert not {r["source_id"] for r in REGISTRY["records"]} & stock_sources
+    assert "stock_versus_equipment_obsolescence" in TAXONOMY
 
 
 def test_asset_ids_and_baseline_inputs_match_the_repository_data():

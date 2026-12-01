@@ -2,7 +2,7 @@
   "schema_version": "aguayluz.pr-iom-receipts/v0.1",
   "investigation": "PR-IOM",
   "vector": "PR-IOM-001",
-  "captured_at": "2026-11-25",
+  "captured_at": "2026-12-01",
   "origin_main_sha": "79374bd0812f93c610f791cf5fdfd304cad2ae81",
   "scope": "Open-source records on obsolete, end-of-life and hard-to-source components in Puerto Rico's electricity and water infrastructure, swept before any public-records request.",
   "records_requests_sent": false,
@@ -82,9 +82,11 @@
       "evidence_tier": "T2",
       "supports": [
         "Section C3 'Managing Obsolete Parts' (PDF p. 19-21, 26): inventory audit is a continuing cycle-count program; classification of warehouse inventory into critical / major / minor / consumable / capital / obsolete 'remains pending'.",
-        "PDF p. 57: draft procedure for disposition of unusable movable property submitted to P3A on 7 October 2026; P3A review pending; no timeline."
+        "PDF p. 57: draft procedure for disposition of unusable movable property submitted to P3A on 7 October 2026; P3A review pending; no timeline.",
+        "PDF p. 25 (#C3(c)(ii)): Genera 'continues evaluating alternative manufacturers, suppliers, and equivalent replacement parts for critical materials with limited sourcing options'. No part, manufacturer or supplier is named.",
+        "PDF p. 54: Critical Components budget under FEMA PW 10710 Version 8, $127,316,610.00 approved; adjusted $124,916,610.00 pending a Version 10 amendment; 45 of 71 components awarded and 20 under technical or procurement review at 30 September 2026."
       ],
-      "quality_note": "Read by keyword and at the cited pages only (76 pages). 'Obsolete' here means warehouse stock to be disposed of, not equipment whose manufacturer stopped production.",
+      "quality_note": "Read by keyword and at the cited pages only (76 pages: 19-21, 25, 26, 54, 57). 'Obsolete' here means warehouse stock to be disposed of, not equipment whose manufacturer stopped production.",
       "terminal_state": "PARTIAL"
     },
     {
@@ -287,8 +289,8 @@
       "public_machine_readable": true,
       "evidence_tier": "T2",
       "supports": [],
-      "quality_note": "Legacy OLE (.xls) workbook served with an .xlsx extension; hashed, not opened in this pass.",
-      "terminal_state": "PARTIAL"
+      "quality_note": "Hashed. The file is protected with Microsoft Rights Management (a 'Microsoft Rights Label' issued 2025-11-17) and its content is encrypted; it cannot be read without the issuer's authorisation. Served with an .xlsx extension; it is a legacy OLE container.",
+      "terminal_state": "UNAVAILABLE"
     },
     {
       "source_id": "PREB-MI20210014-F11",
@@ -440,9 +442,13 @@
       "pages": 879,
       "public_machine_readable": false,
       "evidence_tier": "T2",
-      "supports": [],
-      "quality_note": "879-page PDF (73.9 MB), hashed and page-counted; not read in this pass.",
-      "terminal_state": "PARTIAL"
+      "supports": [
+        "Title (PDF p. 1): 'Power Plant Warehouse Inventory without Movement in the last 10 years with Certified Obsolete SKU's'; header totals 525,902 units, 40,413 items, $34,348,590.02.",
+        "Definition (PDF p. 879): 'OBSOLETE = DISUSED MATERIAL (Either due to change of technology or change of equipment)'; an 'Evaluated By' column names the certifying engineer.",
+        "Analyst parse: 40,292 rows, 37,990 distinct stock numbers; Palo Seco 12,053, Aguirre 11,649, Costa Sur 8,274, San Juan 8,075; status READY 37,774, NOPURCH 2,275, OBSOLETE 243."
+      ],
+      "quality_note": "879 pages, an Excel export. Read for structure, header, definition and counts; rows not read individually. The analyst parse falls 121 rows short of the 40,413 stated, from wrapped cells. This is a disused-stock register: evidence of surplus, not of parts that cannot be obtained.",
+      "terminal_state": "EXHAUSTED"
     },
     {
       "source_id": "PREB-MI20210014-F19",
@@ -478,9 +484,13 @@
       "pages": 13,
       "public_machine_readable": false,
       "evidence_tier": "T2",
-      "supports": [],
-      "quality_note": "Hashed and keyword-scanned for obsolescence language; not otherwise read in this pass.",
-      "terminal_state": "PARTIAL"
+      "supports": [
+        "'GeneraPR | FY2025 Capital Spare Parts List' (PDF p. 7-8): 55 line items, total $296,346,141.37, filed 30 June 2024 under Section 5.6(a) of the LGA OMA.",
+        "Justification a) 'necessary to allow Operator to continue to operate the respective Legacy Generation Asset': 23 items, $145,271,119.37. Justification b) 'would improve unit availability and/or reduce fuel costs': 32 items, $151,075,022.00.",
+        "Includes condenser circulating water pump motors (Aguirre 5, Costa Sur 5), boiler feed pump motors, a Mayagüez gas generator GG8-3 ($16M) and power turbines PT8-6 ($8M each), and a GE Frame 5000 turbocompressor ($8M)."
+      ],
+      "quality_note": "13 pages; the list at PDF p. 7-8 read in full and tallied by the analyst. Costs are the operator's estimates. The list names equipment, not manufacturer part numbers, except where a model is part of the name.",
+      "terminal_state": "EXHAUSTED"
     },
     {
       "source_id": "PREB-MI20210014-F21",
@@ -743,9 +753,11 @@
       "supports": [
         "PDF p. 32: 'some stakeholders reported that due to the age of the island's generation assets, finding replacement parts may require reverse engineering or long wait times, sometimes up to 2 years.'",
         "PDF p. 32: FEMA officials said about $2.7 billion has been obligated to the FAASt equipment and materials project, designed to mitigate delays in acquiring equipment and materials.",
-        "PDF p. 40: LUMA staff reported the energy management system 'is composed of obsolete hardware and software'; FEMA obligated $44 million to upgrade it, reported 65 percent complete."
+        "PDF p. 40: LUMA staff reported the energy management system 'is composed of obsolete hardware and software'; FEMA obligated $44 million to upgrade it, reported 65 percent complete.",
+        "PDF p. 12, 30: PREPA, not Genera PR, manages dams and the hydroelectric assets, which provide less than 1 percent of the island's electricity.",
+        "PDF p. 22: FEMA's accelerated set includes 23 dams/hydro projects. PDF p. 30: Genera PR estimates completing all repair projects will add 1,000 megawatts."
       ],
-      "quality_note": "Read at the cited pages only (86 pages). The replacement-parts statement is attributed by GAO to 'some stakeholders'; GAO does not name components or verify the two-year figure.",
+      "quality_note": "Read at the cited pages only (86 pages: 12, 22, 30, 32, 40). The replacement-parts statement is attributed by GAO to 'some stakeholders'; GAO does not name components or verify the two-year figure.",
       "terminal_state": "PARTIAL",
       "public_machine_readable": false
     },
@@ -947,6 +959,51 @@
       "terminal_state": "NOT_ATTEMPTED",
       "pages": null,
       "public_machine_readable": false
+    },
+    {
+      "source_id": "PREB-MI20210002-10YIP-2021",
+      "publisher": "Puerto Rico Electric Power Authority (PREPA), filed with the Puerto Rico Energy Bureau (PREB)",
+      "url": "https://energia.pr.gov/wp-content/uploads/sites/7/2021/02/Response-to-Resolution-and-Order-Entered-on-Jan-25-2021-and-Request-for-Approval-of-Revised-10-Year-Infraestructure-Plan-NEPR-MI-2021-0002-1.pdf",
+      "source_family": "NEPR_DOCKETS",
+      "docket": "NEPR-MI-2021-0002",
+      "filing_title": "Response to Resolution and Order of 25 January 2021 and Request for Approval of Revised 10-Year Infrastructure Plan (February 2021 update)",
+      "file_name": "Response-to-Resolution-and-Order-Entered-on-Jan-25-2021-and-Request-for-Approval-of-Revised-10-Year-Infraestructure-Plan-NEPR-MI-2021-0002-1.pdf",
+      "reached": true,
+      "retrieved_utc": "2026-12-01T04:08:42Z",
+      "sha256": "5b922b074830d62ae5853ddb28253f0d044d6d9a6ed1d64735f70d4102c4132e",
+      "bytes": 5782756,
+      "pages": 255,
+      "public_machine_readable": false,
+      "evidence_tier": "T2",
+      "supports": [
+        "PDF p. 112-116: seven substation yards whose oil-circuit breakers (19 in all) 'are now beyond their useful recommend service life and are obsolete. Spare parts are difficult to locate'; replacement with SF6 breakers proposed.",
+        "PDF p. 108-111: sixteen metal-clad switchgear lines where 'end of life has been reached and spare parts are hard to find', plus Victoria TC equipment that 'has reached its end of life (and for which spare parts are hard to find)'.",
+        "PDF p. 75: 'Microwave radios suffered severe damage and are beyond their end-of-life, meaning they are no longer supported by their manufacturers.' PDF p. 124: replacement microwave equipment specified as AVIAT Eclipse radios.",
+        "PDF p. 118: field area network on 'legacy narrowband GE iNET and RAD Airmux' platforms; 'The legacy iNET radio platform has reached end-of-life and has limited availability of' (sentence breaks at a column); estimated $93.6M.",
+        "PDF p. 121: land-mobile radio of EDACS and MotoTrbo equipment is 'obsolete, unrepairable, and incompatible with any modern replacement LMR systems'; estimated $34.3M. PDF p. 124: 'the current obsolete metering system' to be replaced by AMI.",
+        "PDF p. 90: Toro Negro 2 hydroelectric penstock damage (erosion, a failed pipe support); no obsolescence language for hydro equipment anywhere in the plan."
+      ],
+      "quality_note": "Read for every passage containing obsolete, end of life, no longer supported or spare parts (13 pages) and parsed into project lines with estimated cost and COR3/FEMA submission quarter. Statements date from February 2021; whether the equipment has since been replaced was not checked. The filing prints substation coordinates; they are not copied into this package.",
+      "terminal_state": "EXHAUSTED"
+    },
+    {
+      "source_id": "PREB-MI20210002-HYDRO-RO-2023",
+      "publisher": "Puerto Rico Energy Bureau (PREB)",
+      "url": "https://energia.pr.gov/wp-content/uploads/sites/7/2023/10/20231011-MI20210002-Resolution-and-Order.pdf",
+      "source_family": "NEPR_DOCKETS",
+      "docket": "NEPR-MI-2021-0002",
+      "filing_title": "Resolution and Order, 11 October 2023 (hydroelectric fleet application package)",
+      "file_name": "20231011-MI20210002-Resolution-and-Order.pdf",
+      "reached": true,
+      "retrieved_utc": "2026-12-01T04:08:42Z",
+      "sha256": "2f90306ff31c8fd5dd68eb4d6c69ff2465a3ef432480e1c8ba931d45f7a7164f",
+      "bytes": 3803056,
+      "pages": 5,
+      "public_machine_readable": false,
+      "evidence_tier": "T1",
+      "supports": [],
+      "quality_note": "5 pages, scanned for condition language: none. Used by thehub-pr data/htr/authoritative_hydro_registry_v1.json as the hydro fleet denominator; it says nothing about equipment condition.",
+      "terminal_state": "ZERO"
     }
   ]
 }
