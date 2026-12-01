@@ -59,11 +59,12 @@
       "classification": "internal",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "Fail-closed federation contract and migration utility for validating PR_GRID_GEOGRAPHIC_V2 consumer pins, stamping immutable grid identity, generating canonical grid deep links, and exporting NWPS gauge state into the bounded PR_GRID_V2 migration input. These are internal runtime/governance primitives rather than standalone operator workflows; user-facing hydromet/grid results remain surfaced through the existing Hydromet, Map, and consuming Cell_Profile/API surfaces.",
+      "rationale": "Fail-closed federation contract and migration utility for validating PR_GRID_GEOGRAPHIC_V2 consumer pins, stamping immutable grid identity, generating canonical grid deep links, and exporting NWPS gauge state into the bounded PR_GRID_V2 migration input. These are internal runtime/governance primitives rather than standalone operator workflows; user-facing hydromet/grid results remain surfaced through the existing Hydromet, Map, and consuming Cell_Profile/API surfaces. The USGS source-coordinate candidate export likewise only re-emits source-native T1 monitoring-location points as Grid V2 binding candidates for spiderweb-pr; it transforms no coordinates and assigns no Cell_IDs.",
       "analysis": {
         "files": [
           "federation/spatial/pr_grid_v2_runtime.py",
-          "scripts/export_nwps_grid_v2_source_records.py"
+          "scripts/export_nwps_grid_v2_source_records.py",
+          "scripts/export_pr_grid_v2_source_coordinate_candidates.py"
         ],
         "symbols": [
           "federation/spatial/pr_grid_v2_runtime.py:GridV2Pin",
@@ -82,13 +83,47 @@
           "scripts/export_nwps_grid_v2_source_records.py:load_state",
           "scripts/export_nwps_grid_v2_source_records.py:main",
           "scripts/export_nwps_grid_v2_source_records.py:sha256_bytes",
-          "scripts/export_nwps_grid_v2_source_records.py:write_outputs"
+          "scripts/export_nwps_grid_v2_source_records.py:write_outputs",
+          "scripts/export_pr_grid_v2_source_coordinate_candidates.py:CandidateExportError",
+          "scripts/export_pr_grid_v2_source_coordinate_candidates.py:build_candidates",
+          "scripts/export_pr_grid_v2_source_coordinate_candidates.py:export_candidates",
+          "scripts/export_pr_grid_v2_source_coordinate_candidates.py:main"
         ]
       },
       "tests": {
         "contract": [
           "tests/test_pr_grid_v2_runtime.py",
-          "tests/test_export_nwps_grid_v2_source_records.py"
+          "tests/test_export_nwps_grid_v2_source_records.py",
+          "tests/test_grid_v2_source_coordinate_candidates.py",
+          "tests/test_grid_v2_candidate_refresh_plan.py"
+        ]
+      }
+    },
+    {
+      "id": "pr-grid-v2-cell-profile-api",
+      "classification": "internal",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "Read-only, receipt-verified PR Grid V2 Cell_Profile access and immutable grid-identity exposure. It is an internal federation/spatial contract surface, not a separate operator GUI. Canonical cross-domain cell handoff remains TheHub; geometry remains Spiderweb-only.",
+      "backend": {
+        "files": [
+          "server/backend/grid_v2_api.py"
+        ],
+        "endpoints": [
+          "GET /identity/{level}",
+          "GET /profile/{level}/{cell_id}"
+        ],
+        "symbols": [
+          "server/backend/grid_v2_api.py:cell_profile",
+          "server/backend/grid_v2_api.py:grid_identity_response"
+        ]
+      },
+      "tests": {
+        "backend": [
+          "tests/test_pr_grid_v2_api.py"
+        ],
+        "contract": [
+          "tests/test_gui_parity.py"
         ]
       }
     },
@@ -1611,7 +1646,7 @@
       "classification": "internal",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "Offline-first Puerto Rico Department of Health annual drinking-water artifact freeze and EPA SDWIS reconciliation feeding the existing Environmental Exposure hazard plane. Source-freeze, PRDOH structural/internal closure, SDWIS sentinel adjudication, and PRDOH↔SDWIS candidate/revision/set-algebra validators are CI/provenance infrastructure rather than operator features. Canonical identity remains stable-ID-only; shorthand and OCR-assisted composites remain discovery-only.",
+      "rationale": "Offline-first Puerto Rico Department of Health annual drinking-water artifact freeze, immutable page-evidence audit, OCR evidence derivation, and EPA SDWIS reconciliation feeding the existing Environmental Exposure hazard plane. The source-freeze, page-evidence audit, OCR derivation, PRDOH structural/internal closure, SDWIS sentinel adjudication, downstream immutable-residue adjudication, and PRDOH↔SDWIS candidate/revision/set-algebra validators are CI/provenance infrastructure rather than operator features: the freeze captures official Salud bytes (kept separate from derived OCR) and a bounded EPA violations-member manifestation, while user consumption remains on the existing Environmental Exposure hazard surface, so no duplicate route or terminal workflow is required. Unfrozen locators remain explicit BLOCKED/PRESENT states; PRDOH page renders are evidence-only and extraction rows remain CANDIDATE_UNVERIFIED until separate review; federal snapshots preserve PWSID/VIOLATION_ID revision identity and cannot substitute for the state annual-report manifestation. Canonical identity remains stable-ID-only; shorthand and OCR-assisted composites remain discovery-only.",
       "backend": {
         "files": [
           "src/aguayluz/hazard_adapters/sdwa_drinking_water.py"
@@ -1631,6 +1666,8 @@
           "scripts/ingest_salud_sdwis_water.py",
           "scripts/freeze_salud_sdwis_2025_sources.py",
           "scripts/adjudicate_salud_sdwis_2025_residue.py",
+          "scripts/audit_salud_2025_pages.py",
+          "scripts/freeze_salud_2025_ocr.py",
           "scripts/freeze_sdwis_pr_pws_inventory.py",
           "scripts/validate_prdoh_10748_structural.py",
           "scripts/validate_prdoh_10747_structural.py",
@@ -1657,6 +1694,26 @@
           "scripts/adjudicate_salud_sdwis_2025_residue.py:adjudicate",
           "scripts/adjudicate_salud_sdwis_2025_residue.py:run",
           "scripts/adjudicate_salud_sdwis_2025_residue.py:main",
+          "scripts/audit_salud_2025_pages.py:candidate_receipt",
+          "scripts/audit_salud_2025_pages.py:canonical_json_bytes",
+          "scripts/audit_salud_2025_pages.py:download_pdf",
+          "scripts/audit_salud_2025_pages.py:extract_page_text",
+          "scripts/audit_salud_2025_pages.py:main",
+          "scripts/audit_salud_2025_pages.py:pdf_page_count",
+          "scripts/audit_salud_2025_pages.py:png_dimensions",
+          "scripts/audit_salud_2025_pages.py:read_jsonl",
+          "scripts/audit_salud_2025_pages.py:render_page",
+          "scripts/audit_salud_2025_pages.py:run",
+          "scripts/audit_salud_2025_pages.py:sha256_bytes",
+          "scripts/audit_salud_2025_pages.py:sha256_file",
+          "scripts/audit_salud_2025_pages.py:tool_version",
+          "scripts/audit_salud_2025_pages.py:validate_candidate",
+          "scripts/freeze_salud_2025_ocr.py:sha256_file",
+          "scripts/freeze_salud_2025_ocr.py:download",
+          "scripts/freeze_salud_2025_ocr.py:pdfinfo",
+          "scripts/freeze_salud_2025_ocr.py:ocr_pdf",
+          "scripts/freeze_salud_2025_ocr.py:main",
+          "scripts/freeze_salud_2025_ocr.py:canonicalize_bbox",
           "scripts/freeze_sdwis_pr_pws_inventory.py:archive_identity",
           "scripts/freeze_sdwis_pr_pws_inventory.py:get_range",
           "scripts/freeze_sdwis_pr_pws_inventory.py:locate_member",
@@ -1702,6 +1759,7 @@
           "tests/test_hazard_adapter_sdwa_drinking_water.py",
           "tests/test_ingest_salud_sdwis_water.py",
           "tests/test_adjudicate_salud_sdwis_2025_residue.py",
+          "tests/test_audit_salud_2025_pages.py",
           "tests/test_freeze_sdwis_pr_pws_inventory.py",
           "tests/test_prdoh_10748_structural.py",
           "tests/test_prdoh_10747_structural.py",
@@ -1715,7 +1773,7 @@
       "classification": "analysis",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "Puerto Rico NOAA/NWS hydrometeorological observations (NWPS river/reservoir gauge flood status; Stage IV daily rainfall summarised per municipio over HRAP cells) frozen with byte SHA-256 provenance, source arithmetic and evidence-classed bindings to USGS_ assets (stable ID) and municipios (point-in-polygon + source alias; raster cell centres in polygon). The NWS Hydromet page exposes results, freshness, failures and a guarded refresh per source; the map shows gauges by flood category and a Stage IV rainfall municipio fill; gauge flood episodes and heavy-rain days promote into WEATHER_HAZARD alerts. Observations are hazard context, not confirmed impact. The outdoor-condition sources (NWS Surf Zone Forecast, NWS marine-zone alerts for PR waters, NDBC/CARICOOS buoys, EPA UV index per municipio, NWS gridded heat index per municipio, and the key-gated AirNow AQI) are registry entries on the same plane: the NWS Hydromet page lists each with its freshness, arithmetic, failure and a guarded refresh, and rip current risk High and PR marine alerts promote into WEATHER_HAZARD alerts (src/aguayluz/alert_promotion/outdoor.py).",
+      "rationale": "Puerto Rico NOAA/NWS hydrometeorological observations (NWPS river/reservoir gauge flood status; Stage IV daily rainfall summarised per municipio over HRAP cells) frozen with byte SHA-256 provenance, source arithmetic and evidence-classed bindings to USGS_ assets (stable ID) and municipios (point-in-polygon + source alias; raster cell centres in polygon). The NWS Hydromet page exposes results, freshness, failures and a guarded refresh per source; the map shows gauges by flood category and a Stage IV rainfall municipio fill; gauge flood episodes and heavy-rain days promote into WEATHER_HAZARD alerts. Observations are hazard context, not confirmed impact. The outdoor-condition sources (NWS Surf Zone Forecast, NWS marine-zone alerts for PR waters, NDBC/CARICOOS buoys, EPA UV index per municipio, NWS gridded heat index per municipio, and the key-gated AirNow AQI) are registry entries on the same plane: the NWS Hydromet page lists each with its freshness, arithmetic, failure and a guarded refresh, and rip current risk High and PR marine alerts promote into WEATHER_HAZARD alerts (src/aguayluz/alert_promotion/outdoor.py). USGS river stage rate of rise (scripts/ingest_usgs_river_rise.py) grades every stream gauge each refresh; the NWS Hydromet page lists every site's rise, latency, projection and a 6-hour sparkline with the calibration state, and rapid/flash rise episodes promote into WEATHER_HAZARD alerts (src/aguayluz/alert_promotion/river_rise.py) once calibration enables promotion.",
       "backend": {
         "files": [
           "server/backend/hydromet_api.py",
@@ -1733,7 +1791,9 @@
           "src/aguayluz/hazard_adapters/ndbc_buoys.py",
           "src/aguayluz/hazard_adapters/nws_heat.py",
           "src/aguayluz/hazard_adapters/nws_marine.py",
-          "src/aguayluz/hazard_adapters/nws_surf_zone.py"
+          "src/aguayluz/hazard_adapters/nws_surf_zone.py",
+          "src/aguayluz/hazard_adapters/river_rise.py",
+          "src/aguayluz/alert_promotion/river_rise.py"
         ],
         "endpoints": [
           "GET /hydromet/gauges",
@@ -1742,7 +1802,8 @@
           "GET /hydromet/refresh/status",
           "GET /hydromet/sources",
           "GET /hydromet/summary",
-          "POST /hydromet/refresh/{source_id}"
+          "POST /hydromet/refresh/{source_id}",
+          "GET /hydromet/river-rise"
         ],
         "symbols": [
           "server/backend/hydromet_api.py:hydromet_gauges",
@@ -1850,7 +1911,45 @@
           "src/aguayluz/hydromet/store.py:relationship_id",
           "src/aguayluz/hydromet/store.py:revision_chains",
           "src/aguayluz/hydromet/store.py:write_json",
-          "src/aguayluz/hydromet/store.py:write_jsonl"
+          "src/aguayluz/hydromet/store.py:write_jsonl",
+          "src/aguayluz/hazard_adapters/river_rise.py:Collected",
+          "src/aguayluz/hazard_adapters/river_rise.py:EpisodeStep",
+          "src/aguayluz/hazard_adapters/river_rise.py:Observation",
+          "src/aguayluz/hazard_adapters/river_rise.py:SiteContext",
+          "src/aguayluz/hazard_adapters/river_rise.py:advance_episode",
+          "src/aguayluz/hazard_adapters/river_rise.py:analyse_site",
+          "src/aguayluz/hazard_adapters/river_rise.py:applied_thresholds",
+          "src/aguayluz/hazard_adapters/river_rise.py:approval_status",
+          "src/aguayluz/hazard_adapters/river_rise.py:bare_site",
+          "src/aguayluz/hazard_adapters/river_rise.py:canonical_event_id",
+          "src/aguayluz/hazard_adapters/river_rise.py:class_rank",
+          "src/aguayluz/hazard_adapters/river_rise.py:classify_rise",
+          "src/aguayluz/hazard_adapters/river_rise.py:collect",
+          "src/aguayluz/hazard_adapters/river_rise.py:datum_check",
+          "src/aguayluz/hazard_adapters/river_rise.py:episode_record",
+          "src/aguayluz/hazard_adapters/river_rise.py:features_of",
+          "src/aguayluz/hazard_adapters/river_rise.py:grid",
+          "src/aguayluz/hazard_adapters/river_rise.py:iso",
+          "src/aguayluz/hazard_adapters/river_rise.py:load_thresholds",
+          "src/aguayluz/hazard_adapters/river_rise.py:material_digest",
+          "src/aguayluz/hazard_adapters/river_rise.py:material_state",
+          "src/aguayluz/hazard_adapters/river_rise.py:minor_within",
+          "src/aguayluz/hazard_adapters/river_rise.py:parse_time",
+          "src/aguayluz/hazard_adapters/river_rise.py:promotion_classes",
+          "src/aguayluz/hazard_adapters/river_rise.py:remove_spikes",
+          "src/aguayluz/hazard_adapters/river_rise.py:rising_since",
+          "src/aguayluz/hazard_adapters/river_rise.py:site_settings",
+          "src/aguayluz/hazard_adapters/river_rise.py:slope_per_hour",
+          "src/aguayluz/hazard_adapters/river_rise.py:stable_record_id",
+          "src/aguayluz/hazard_adapters/river_rise.py:value_at",
+          "src/aguayluz/hydromet/store.py:load_river_rise_state",
+          "src/aguayluz/alert_promotion/river_rise.py:Corroboration",
+          "src/aguayluz/alert_promotion/river_rise.py:FlashFloodWindow",
+          "src/aguayluz/alert_promotion/river_rise.py:corroborate",
+          "src/aguayluz/alert_promotion/river_rise.py:flash_flood_windows",
+          "src/aguayluz/alert_promotion/river_rise.py:river_rise_alert",
+          "src/aguayluz/alert_promotion/river_rise.py:river_rise_alerts",
+          "server/backend/hydromet_api.py:hydromet_river_rise"
         ]
       },
       "analysis": {
@@ -1862,7 +1961,9 @@
           "scripts/ingest_ndbc_buoys.py",
           "scripts/ingest_nws_gridpoint_heat.py",
           "scripts/ingest_nws_marine_alerts.py",
-          "scripts/ingest_nws_surf_zone.py"
+          "scripts/ingest_nws_surf_zone.py",
+          "scripts/ingest_usgs_river_rise.py",
+          "scripts/calibrate_river_rise.py"
         ],
         "symbols": [
           "scripts/ingest_airnow.py:acquire",
@@ -1899,7 +2000,31 @@
           "scripts/ingest_stage_iv_pr.py:grid_url",
           "scripts/ingest_stage_iv_pr.py:main",
           "scripts/ingest_stage_iv_pr.py:retention_policy",
-          "scripts/ingest_stage_iv_pr.py:summarise_grid"
+          "scripts/ingest_stage_iv_pr.py:summarise_grid",
+          "scripts/ingest_usgs_river_rise.py:acquire",
+          "scripts/ingest_usgs_river_rise.py:build",
+          "scripts/ingest_usgs_river_rise.py:load_assets",
+          "scripts/ingest_usgs_river_rise.py:main",
+          "scripts/ingest_usgs_river_rise.py:prune_snapshots",
+          "scripts/calibrate_river_rise.py:fetch_window",
+          "scripts/calibrate_river_rise.py:Episode",
+          "scripts/calibrate_river_rise.py:Replay",
+          "scripts/calibrate_river_rise.py:replay",
+          "scripts/calibrate_river_rise.py:crossings",
+          "scripts/calibrate_river_rise.py:crossing_kind",
+          "scripts/calibrate_river_rise.py:score_storm",
+          "scripts/calibrate_river_rise.py:score_quiet",
+          "scripts/calibrate_river_rise.py:flash_flood_warnings",
+          "scripts/calibrate_river_rise.py:score_warning",
+          "scripts/calibrate_river_rise.py:load_contexts",
+          "scripts/calibrate_river_rise.py:load_datum",
+          "scripts/calibrate_river_rise.py:evaluate",
+          "scripts/calibrate_river_rise.py:run_event",
+          "scripts/calibrate_river_rise.py:combine",
+          "scripts/calibrate_river_rise.py:write_config",
+          "scripts/calibrate_river_rise.py:main",
+          "scripts/calibrate_river_rise.py:corroborating_product",
+          "scripts/calibrate_river_rise.py:load_nws_products"
         ]
       },
       "frontend": {
@@ -1939,7 +2064,11 @@
           "tests/test_gui_parity.py",
           "tests/test_hazard_adapters_outdoor.py",
           "tests/test_ingest_outdoor_sources.py",
-          "tests/test_alert_promotion_outdoor.py"
+          "tests/test_alert_promotion_outdoor.py",
+          "tests/test_hazard_adapter_river_rise.py",
+          "tests/test_ingest_usgs_river_rise.py",
+          "tests/test_calibrate_river_rise.py",
+          "tests/test_alert_promotion_river_rise.py"
         ],
         "unit": [
           "dashboard/src/pages/HydrometPage.test.jsx",
@@ -3392,12 +3521,170 @@
           "scripts/validate_master_gis_registry.py:validate_registry",
           "scripts/validate_gis_source_candidates.py:main",
           "scripts/validate_gis_source_candidates.py:validate_catalog"
+      "id": "hydro-intelligence-raw-acquisition-v1",
+      "classification": "internal",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "Internal pre-production source discovery and raw-byte evidence acquisition; no user-facing API or canonical promotion. Exact registered source IDs, pre-fetch adapter rejection, atomic receipt publication and ZIP collision rejection are covered by offline regressions. Tracking HYDRO-RELEASE-A, expiry 2026-12-31. CI, independent review and GUI parity required before user workflow enablement.",
+      "analysis": {
+        "files": [
+          "src/aguayluz/hydro_intelligence/acquisition.py",
+          "src/aguayluz/hydro_intelligence/discovery.py",
+          "src/aguayluz/hydro_intelligence/parsers.py",
+          "scripts/ingest_hydro_intelligence.py",
+          "src/aguayluz/hydro_intelligence/contracts.py",
+          "src/aguayluz/hydro_intelligence/manifestations.py"
+        ],
+        "symbols": [
+          "src/aguayluz/hydro_intelligence/acquisition.py:ArtifactReceipt",
+          "src/aguayluz/hydro_intelligence/acquisition.py:validate_url",
+          "src/aguayluz/hydro_intelligence/acquisition.py:persist_bytes",
+          "src/aguayluz/hydro_intelligence/acquisition.py:fetch_artifact",
+          "src/aguayluz/hydro_intelligence/acquisition.py:acquire",
+          "src/aguayluz/hydro_intelligence/acquisition.py:RejectRedirects",
+          "src/aguayluz/hydro_intelligence/discovery.py:DiscoveryCandidate",
+          "src/aguayluz/hydro_intelligence/discovery.py:acquire_with_retry",
+          "src/aguayluz/hydro_intelligence/discovery.py:classify_failure",
+          "src/aguayluz/hydro_intelligence/discovery.py:discover_links",
+          "src/aguayluz/hydro_intelligence/discovery.py:freeze_result_log",
+          "src/aguayluz/hydro_intelligence/parsers.py:SourceRow",
+          "src/aguayluz/hydro_intelligence/parsers.py:inspect_eia_860m_xlsx",
+          "src/aguayluz/hydro_intelligence/parsers.py:inspect_eia_923_zip",
+          "src/aguayluz/hydro_intelligence/parsers.py:inspect_luma_pdf",
+          "src/aguayluz/hydro_intelligence/parsers.py:parse_eia_facility_fuel_csv",
+          "src/aguayluz/hydro_intelligence/parsers.py:parse_eia_860m_generator_rows",
+          "scripts/ingest_hydro_intelligence.py:source_record",
+          "scripts/ingest_hydro_intelligence.py:main",
+          "src/aguayluz/hydro_intelligence/acquisition.py:reject_nonpublic_dns",
+          "src/aguayluz/hydro_intelligence/parsers.py:parse_eia_923_generation_workbook",
+          "src/aguayluz/hydro_intelligence/contracts.py:validate_source_contract",
+          "src/aguayluz/hydro_intelligence/manifestations.py:classify_manifestations"
+      "id": "rain-onset-detector",
+      "classification": "internal",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "Pure, deterministic rainfall-onset detector library with no network, persistence or notification side effects. Nothing calls it yet: per docs/RAIN_ONSET_RELEASE_GATES.md, authoritative feed acquisition, spatial binding, persisted state, opt-in subscriptions and delivery are all OPEN and production release is BLOCKED, so there is no user workflow to surface. Any wiring into notifications must add its GUI capability then.",
+      "backend": {
+        "files": [
+          "src/aguayluz/rain_onset.py"
+        ],
+        "symbols": [
+          "src/aguayluz/rain_onset.py:RainPolicy",
+          "src/aguayluz/rain_onset.py:observe",
+          "src/aguayluz/rain_onset.py:parse_time"
         ]
       },
       "tests": {
         "contract": [
           "tests/test_master_gis_registry.py",
           "tests/test_gis_source_candidates.py"
+          "tests/test_hydro_intelligence_acquisition.py",
+          "tests/test_hydro_intelligence_discovery.py",
+          "tests/test_hydro_intelligence_parsers.py",
+          "tests/test_ingest_hydro_intelligence.py",
+          "tests/test_hydro_intelligence_contracts.py",
+          "tests/test_hydro_intelligence_manifestations.py"
+        ]
+      }
+    },
+    {
+      "id": "hydro-intelligence-readiness-v1",
+      "classification": "analysis",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "Read-only source readiness inventory; not proof of acquisition, parsing or measured output. The AST-driven GUI capability checker indexes router-relative GET /sources from server/backend/hydro_intelligence_api.py. The FastAPI router mounts the public GET /hydro-intelligence/sources route. Register only the detector-visible endpoint, without creating a duplicate endpoint or weakening parity enforcement.",
+      "backend": {
+        "files": [
+          "server/backend/hydro_intelligence_api.py",
+          "server/backend/main.py"
+        ],
+        "endpoints": [
+          "GET /sources"
+        ],
+        "symbols": [
+          "server/backend/hydro_intelligence_api.py:hydro_sources",
+          "server/backend/hydro_intelligence_api.py:source_readiness",
+          "server/backend/hydro_intelligence_api.py:raw_root",
+          "server/backend/hydro_intelligence_api.py:source_artifact_state"
+        ]
+      },
+      "frontend": {
+        "routes": [
+          "/hydro-intelligence"
+        ],
+        "e2e_routes": [
+          "/hydro-intelligence"
+        ],
+        "components": [
+          "dashboard/src/pages/HydroIntelligencePage.jsx",
+          "dashboard/src/lib/hydro-intelligence-api.js",
+          "dashboard/src/components/layout/Sidebar.jsx"
+        ],
+        "discoverability": [
+          "dashboard/src/components/layout/Sidebar.jsx"
+        ]
+      },
+      "tests": {
+        "backend": [
+          "tests/test_hydro_intelligence_api.py"
+        ],
+        "contract": [
+          "tests/test_hydro_intelligence_parsers.py"
+        ],
+        "e2e": [
+          "dashboard/tests/hydro-intelligence.spec.mjs"
+          "tests/test_rain_onset.py"
+        ]
+      }
+    },
+    {
+      "id": "desktop-first-run-setup",
+      "classification": "internal",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "Shared desktop setup and launch step, rendered from thehub-pr/federation-templates/desktop/setup.py. Every launcher (the .app, .command, .sh and .bat, and the app's first-run-setup.command) runs it before the desktop GUI exists: it creates a private .venv and installs the Python requirements, finds or downloads Node.js and builds the dashboard, starts the app, and redoes setup when the requirements change. It is setup infrastructure, not a GUI workflow, so it has no route of its own; its command line is the launchers' entry point, not an operator terminal workflow.",
+      "backend": {
+        "files": [
+          "desktop/setup.py"
+        ],
+        "symbols": [
+          "desktop/setup.py:Console",
+          "desktop/setup.py:PythonTooOld",
+          "desktop/setup.py:SetupError",
+          "desktop/setup.py:build_frontend",
+          "desktop/setup.py:build_parser",
+          "desktop/setup.py:candidate_node_dirs",
+          "desktop/setup.py:choose_language",
+          "desktop/setup.py:explain_failure",
+          "desktop/setup.py:fingerprint",
+          "desktop/setup.py:git_is_usable",
+          "desktop/setup.py:install_private_node",
+          "desktop/setup.py:interactive",
+          "desktop/setup.py:is_current",
+          "desktop/setup.py:launch_once",
+          "desktop/setup.py:load_preferences",
+          "desktop/setup.py:log_dir",
+          "desktop/setup.py:node_archive_name",
+          "desktop/setup.py:node_is_new_enough",
+          "desktop/setup.py:npm_command",
+          "desktop/setup.py:open_url",
+          "desktop/setup.py:peek_language",
+          "desktop/setup.py:prefs_path",
+          "desktop/setup.py:private_node_bin",
+          "desktop/setup.py:requirement_files",
+          "desktop/setup.py:reset",
+          "desktop/setup.py:resolve_npm",
+          "desktop/setup.py:run_hook",
+          "desktop/setup.py:run_setup",
+          "desktop/setup.py:setting",
+          "desktop/setup.py:setup_with_retries",
+          "desktop/setup.py:start_failed",
+          "desktop/setup.py:system_language",
+          "desktop/setup.py:t",
+          "desktop/setup.py:venv_is_usable",
+          "desktop/setup.py:wait_for_retry",
+          "desktop/setup.py:without_git",
+          "desktop/setup.py:write_marker"
         ]
       }
     }

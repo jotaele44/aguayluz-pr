@@ -20,6 +20,7 @@ from server.backend.electricity_api import router as electricity_router
 from server.backend.environmental_exposure_api import router as environmental_exposure_router
 from server.backend.gis_wiring import core_router as gis_core_router
 from server.backend.gis_wiring import domain_router as gis_domain_router
+from server.backend.grid_v2_api import router as grid_v2_router
 from server.backend.hydro_inventory_api import router as hydro_inventory_router
 from server.backend.hydromet_api import router as hydromet_router
 from server.backend.ionosphere_api import router as ionosphere_router
@@ -57,6 +58,12 @@ def _is_legacy_municipio_summary(route: Any) -> bool:
 
 
 def _is_legacy_source_intelligence(route: Any) -> bool:
+    # FastAPI up to the locked 0.141 flattens an included router into one route
+    # per path; 0.165 keeps it as a single included-router object whose path is
+    # None and whose original_router is the router itself. Match both, or the
+    # legacy copy survives and the router below is mounted twice.
+    if getattr(route, "original_router", None) is source_intelligence_router:
+        return True
     path = getattr(route, "path", None)
     return isinstance(path, str) and path.startswith("/source-intelligence/")
 
@@ -79,6 +86,7 @@ app.include_router(regulatory_router)
 app.include_router(source_intelligence_router)
 app.include_router(environmental_exposure_router)
 app.include_router(hydromet_router)
+app.include_router(grid_v2_router)
 app.include_router(drought_ops_router)
 app.include_router(electricity_router)
 app.include_router(ionosphere_router)

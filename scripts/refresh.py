@@ -32,6 +32,14 @@ STEP_NWPS_GAUGES = (
     ["scripts/ingest_nwps_gauges.py"],
     True,
 )
+# USGS river stage rate of rise → hydromet plane. Right after the NWPS gauges, whose
+# state file it reads for flood thresholds and the datum check. Optional: a USGS outage or
+# rate limit writes a FAIL receipt and the run continues.
+STEP_USGS_RIVER_RISE = (
+    "USGS river stage rate of rise → hydromet plane",
+    ["scripts/ingest_usgs_river_rise.py"],
+    True,
+)
 STEP_STAGE_IV = (
     "NWS Stage IV PR rainfall → hydromet plane",
     ["scripts/ingest_stage_iv_pr.py"],
@@ -121,6 +129,11 @@ STEP_USGS_PEAKS = (
 STEP_USGS_METADATA = (
     "USGS monitoring locations + time-series metadata registries",
     ["scripts/ingest_usgs_time_series_metadata.py"],
+    True,
+)
+STEP_GRID_V2_USGS_SOURCE_COORDINATES = (
+    "USGS monitoring locations → Grid V2 source-coordinate candidates",
+    ["scripts/export_pr_grid_v2_source_coordinate_candidates.py"],
     True,
 )
 STEP_USGS_WATER_QUALITY = (
@@ -311,6 +324,7 @@ PLANS: dict[str, list[tuple]] = {
         STEP_NWS,
         STEP_NHC,
         STEP_NWPS_GAUGES,
+        STEP_USGS_RIVER_RISE,
         STEP_USGS_QUAKES,
         STEP_USGS_CONTINUOUS,
         STEP_USGS_RTFI,
@@ -333,6 +347,7 @@ PLANS: dict[str, list[tuple]] = {
         STEP_NWS,
         STEP_NHC,
         STEP_NWPS_GAUGES,
+        STEP_USGS_RIVER_RISE,
         STEP_STAGE_IV,
         STEP_USGS_QUAKES,
         STEP_USGS_LEVELS,
@@ -340,6 +355,7 @@ PLANS: dict[str, list[tuple]] = {
         STEP_USGS_CONTINUOUS,
         STEP_USGS_FIELD_MEASUREMENTS,
         STEP_USGS_METADATA,
+        STEP_GRID_V2_USGS_SOURCE_COORDINATES,
         STEP_USGS_RTFI,
         STEP_USGS_NIMS,
         STEP_NOAA_TIDES,
@@ -354,6 +370,7 @@ PLANS: dict[str, list[tuple]] = {
         STEP_NWS,
         STEP_NHC,
         STEP_NWPS_GAUGES,
+        STEP_USGS_RIVER_RISE,
         STEP_STAGE_IV,
         STEP_USGS_QUAKES,
         STEP_USGS_ASSETS,
@@ -363,6 +380,7 @@ PLANS: dict[str, list[tuple]] = {
         STEP_USGS_FIELD_MEASUREMENTS,
         STEP_USGS_PEAKS,
         STEP_USGS_METADATA,
+        STEP_GRID_V2_USGS_SOURCE_COORDINATES,
         STEP_USGS_WATER_QUALITY,
         STEP_USGS_STATISTICS,
         STEP_AQUIFER_BANDS,
@@ -395,6 +413,7 @@ PLANS: dict[str, list[tuple]] = {
         STEP_NWS,
         STEP_NHC,
         STEP_NWPS_GAUGES,
+        STEP_USGS_RIVER_RISE,
         STEP_STAGE_IV,
         STEP_USGS_QUAKES,
         STEP_USGS_ASSETS,
@@ -404,6 +423,7 @@ PLANS: dict[str, list[tuple]] = {
         STEP_USGS_FIELD_MEASUREMENTS,
         STEP_USGS_PEAKS,
         STEP_USGS_METADATA,
+        STEP_GRID_V2_USGS_SOURCE_COORDINATES,
         STEP_USGS_WATER_QUALITY,
         STEP_USGS_STATISTICS,
         STEP_AQUIFER_BANDS,
