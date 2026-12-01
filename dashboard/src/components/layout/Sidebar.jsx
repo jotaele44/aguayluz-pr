@@ -45,6 +45,7 @@ const NAV_GROUPS = [
           { to: '/aquifer-bands', label: 'Aquifer Bands' },
           { to: '/water-use', label: 'Water Use' },
           { to: '/hydro-inventory', label: 'Hydro Inventory' },
+          { to: '/hydro-intelligence', label: 'Hydro Intelligence' },
         ] },
       { to: '/electricity', icon: Activity, label: 'Electricity Intelligence',
         desc: 'Audit-only electricity source evidence: candidate reviews, monthly acquisition jobs and the plant and generator registry.' },

@@ -32,6 +32,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
 from server.backend.grid_status_api import build_grid_status
+from server.backend.hydro_intelligence_api import router as hydro_intelligence_router
 from server.backend.source_intelligence_api import router as source_intelligence_router
 
 logger = logging.getLogger(__name__)
@@ -145,6 +146,7 @@ SECTOR_TYPE_MAP: dict[str, set[str]] = {
 }
 
 app = FastAPI(title="AguaYLuz-PR")
+app.include_router(hydro_intelligence_router)
 app.include_router(source_intelligence_router)
 
 # CORS: allow the Vite dev server and any configured ALLOWED_ORIGINS
