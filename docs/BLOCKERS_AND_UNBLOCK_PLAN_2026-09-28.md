@@ -4,6 +4,8 @@
 
 **Post-audit update (2026-09-28 20:35Z):** the record_cell_binding v0.2 series was pushed straight to `main` after the audit. The Cell_Set PR #299 now conflicts with `main` and is superseded (X-05). The same series left `ruff check .` red on `main` (X-10); this PR carries the one-line fix.
 
+**Post-audit update (2026-12-01):** AY-01 is resolved; see its row. The summary counts below are as of the audit date.
+
 This document lists every blocker that the repository, its CI, and its GitHub issues and pull requests recorded as of the audit date, then gives an ordered plan to clear them. It changes no code, gate, ledger, or status file.
 
 Cross-repository blockers (IDs `X-nn`) are described in full in
@@ -41,7 +43,7 @@ Each blocker is counted once, under its primary type.
 
 | ID | Blocker | Type | Evidence | Owner | Unblock step | Exit criterion |
 |---|---|---|---|---|---|---|
-| AY-01 | The scheduled `refresh` workflow fails whenever data changes | CI | `refresh.yml` (every 15 minutes) failed on 26 of its last 83 runs, most recently run `36366895263` on 2026-09-28. The step "Promote refreshed snapshot to Floot" (`.github/workflows/refresh.yml:110-118`) curls `https://aguayluz-pr.floot.app/_api/sync/github`, which fails with `SSL routines::sslv3 alert handshake failure` (exit 35). The data commit has already been pushed, but the next step, "Notify Hub of new export (repository_dispatch)" (`:126`), is skipped, so the Hub is never notified. `archive/floot-export-2026-09-12` and `reconcile/floot-archive-2026-09-12` exist in every federation repo, which suggests the Floot deployment was retired. | Agent/maintainer | Confirm Floot's status. If retired, delete the step. Otherwise make it non-fatal (`continue-on-error`) and move it after the Hub dispatch. | Refresh runs green, and the dispatch fires on every data change |
+| AY-01 | **Resolved post-audit (2026-12-01).** The scheduled `refresh` workflow failed whenever data changed | CI | At audit: `refresh.yml` (every 15 minutes) failed on 26 of its last 83 runs, most recently run `36366895263` on 2026-09-28. An external snapshot-promotion step (then `.github/workflows/refresh.yml:110-118`) failed its TLS handshake (`SSL routines::sslv3 alert handshake failure`, exit 35) after the data commit had been pushed, so the next step, "Notify Hub of new export (repository_dispatch)" (then `:126`), was skipped. Post-audit: `refresh.yml` has no push-style hand-offs left; the data commit is the hand-off and thehub-pr pulls `main` on its own schedule. All 8 scheduled runs on 2026-12-01 between 18:27Z and 20:23Z succeeded. | Agent/maintainer | Done: the promotion and dispatch steps were removed | Met: refresh runs green, and the Hub picks up every data change by pulling `main` |
 | AY-02 | Bot refresh commits keep every aguayluz PR behind `main` | GATE | 10 of the 14 commits to `main` since 09-26 are `chore: scheduled refresh … [skip ci]`. The thehub completion gate classifies any PR whose base is not the current `main` as `REBASE_REQUIRED`, so aguayluz PRs cannot stay current (X-01). | Maintainer (thehub gate owner) | Fix the gate rule (X-01), or batch data commits or move them to a data branch | Aguayluz PRs stop being classified actionable purely because of bot drift |
 | AY-03 | NEON live certification is blocked | CRED | #220 P0 needs `NEON_API_TOKEN` replaced or repaired "only in the authorized runtime secret store", then a bounded live smoke with HTTP 200 and an exact D04 site set. `neon-live-smoke.yml` runs on `workflow_dispatch` or PR only. P1–P4 (unit identity, deferred products, provider plane, tombstones) follow. | Operator, then agent | Repair the token, dispatch the smoke, keep the receipt; then implement P1 → P4 | `AGUAYLUZ NEON INTEGRATION CERTIFIED` gates in #220 pass |
 | AY-04 | No authorized live outage feed | DATA | Ledger AYL-006. Outage attribution rests on a 2025-03-03 point-in-time snapshot (`docs/ROAD_TO_100_NORMALIZED.md`). MiLUMA acquisition is ToS/WAF gated (thehub UI-ops ledger F013). `aguayluz.fetch_luma_live` stays `BLOCKED_UNTIL_TOS_AND_LIVE_SOURCE_CERTIFIED`. | External (utility / data authority) | Data-sharing agreement or authorized per-municipio feed | Reproducible authorized feed with lifecycle records |
@@ -72,7 +74,7 @@ Each blocker is counted once, under its primary type.
 ## Unblock plan
 
 ### P1 — executable now
-1. **AY-01:** remove or neutralize the Floot promotion step so the refresh turns green and the Hub dispatch fires.
+1. **AY-01:** done post-audit. The push-style hand-offs were removed from `refresh.yml`, so the refresh runs green and the Hub pulls `main`.
 2. **AY-12:** close #234 and #256 with evidence; archive the restoration notice.
 3. **AY-11:** merge the green dependabot PRs and fix #280's parity registration.
 4. **AY-10:** open a scoped PR for #11.
@@ -123,4 +125,3 @@ See the thehub document for details.
 ## Not verifiable with the access used for this audit
 - Code-scanning and Dependabot security-alert inventories. Post-audit: GitHub's push notice on 2026-09-28 reports 12 open Dependabot alerts on `main` (2 critical, 5 high, 5 moderate). Triage them at `https://github.com/jotaele44/aguayluz-pr/security/dependabot`; the per-alert detail is not visible with this access.
 - Which Actions secrets exist (the NEON token state is taken from #220).
-- The Floot deployment's status, inferred from the TLS failure and the archive branches.
