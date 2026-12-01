@@ -54,7 +54,14 @@
     "model": {"type": ["string", "null"]},
     "oem_part_number": {"type": ["string", "null"]},
     "operator_condition_claim": {
-      "enum": ["obsolete", "end_of_life", "unrepairable", "part_needed", "none"]
+      "enum": [
+        "obsolete",
+        "end_of_life",
+        "unrepairable",
+        "no_longer_supported",
+        "part_needed",
+        "none"
+      ]
     },
     "claim_quote": {"type": ["string", "null"]},
     "obsolescence_status": {
