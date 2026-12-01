@@ -1,7 +1,7 @@
 {
   "schema_version": "aguayluz.pr-iom-taxonomy/v0.1",
   "investigation": "PR-IOM",
-  "captured_at": "2026-11-25",
+  "captured_at": "2026-12-01",
   "note": "Classes are investigation categories, not findings. asset_subtypes are the strings present in data/utility_assets.jsonl on the capture date; an empty list means the repository holds no asset rows for that class.",
   "infrastructure_classes": [
     {
@@ -164,6 +164,10 @@
       "meaning": "The operator says the installed item cannot be repaired."
     },
     {
+      "code": "no_longer_supported",
+      "meaning": "The source says the manufacturer no longer supports the item. Closest operator claim to obsolescence; still needs the manufacturer and product identified."
+    },
+    {
       "code": "part_needed",
       "meaning": "A part was needed to return a unit to service. Says nothing about availability."
     },
@@ -214,5 +218,6 @@
     "source_id": "TVA-OIG-2015-15265",
     "text": "obsolete equipment is defined as any working or in-service piece of Hydro Generation equipment that the manufacturer is no longer making",
     "page": 2
-  }
+  },
+  "stock_versus_equipment_obsolescence": "Filings use 'obsolete' for disused warehouse stock (for example PREB-MI20210014-F18: 'OBSOLETE = DISUSED MATERIAL'). Stock obsolescence is surplus and is never counted as equipment obsolescence; no registry record is created from it."
 }
