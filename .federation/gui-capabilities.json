@@ -3521,6 +3521,16 @@
           "scripts/validate_master_gis_registry.py:validate_registry",
           "scripts/validate_gis_source_candidates.py:main",
           "scripts/validate_gis_source_candidates.py:validate_catalog"
+        ]
+      },
+      "tests": {
+        "contract": [
+          "tests/test_master_gis_registry.py",
+          "tests/test_gis_source_candidates.py"
+        ]
+      }
+    },
+    {
       "id": "pipelines-rc4-quarantine-verification",
       "classification": "internal",
       "status": "active",
@@ -3610,15 +3620,6 @@
       },
       "tests": {
         "contract": [
-          "tests/test_master_gis_registry.py",
-          "tests/test_gis_source_candidates.py"
-          "tests/test_pipelines_rc4_quarantine.py"
-          "tests/test_hydro_intelligence_acquisition.py",
-          "tests/test_hydro_intelligence_discovery.py",
-          "tests/test_hydro_intelligence_parsers.py",
-          "tests/test_ingest_hydro_intelligence.py",
-          "tests/test_hydro_intelligence_contracts.py",
-          "tests/test_hydro_intelligence_manifestations.py"
           "tests/test_rain_onset.py"
         ]
       }
