@@ -92,6 +92,9 @@ known-first-party = ["research"]
 "server/backend/water_disruption.py" = ["E731", "I001"]
 "tests/test_laguna_cartagena_control_plane.py" = ["I001"]
 "tests/test_laguna_cartagena_control_plane_api.py" = ["I001"]
+# Rendered from thehub-pr/federation-templates/desktop/setup.py; must not be hand-edited
+# (template-drift). Fix SIM105/SIM117 in the Hub template, then drop this entry.
+"desktop/setup.py" = ["SIM105", "SIM117"]
 
 # ── mypy ─────────────────────────────────────────────────────────────────────
 # Gradually-typed baseline, matching spiderweb-pr and moneysweep-pr. Scoped to
