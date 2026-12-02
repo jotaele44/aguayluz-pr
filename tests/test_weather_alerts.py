@@ -97,3 +97,55 @@ def test_links_assets_across_named_areas_by_municipality():
 def test_no_index_leaves_linkage_empty():
     a = weather_alert(_nws("Heat Advisory"), GEO)
     assert a.sectors_impacted == [] and a.linked_asset_ids == []
+
+
+# NWS county-based products (Flood Advisory, Flash Flood Warning) name each municipio as
+# "<name>, PR", unaccented; pr_municipios carries the accented canonical name.
+GEO_WEST = load_geo([
+    {"name": "Mayagüez", "lat": 18.2011, "lon": -67.1396},
+    {"name": "Moca", "lat": 18.3947, "lon": -67.1131},
+    {"name": "Culebra", "lat": 18.3104, "lon": -65.3030},
+])
+
+INDEX_WEST = build_asset_index([
+    {"asset_id": "WTR-MAYAGUEZ", "asset_type": "water", "municipality": "Mayagüez"},
+    {"asset_id": "PWR-MOCA", "asset_type": "power", "municipality": "Moca"},
+])
+
+
+def test_county_list_binds_every_municipio():
+    a = weather_alert(
+        _nws("Flash Flood Warning", "Severe", affected_area="Mayaguez, PR; Moca, PR"),
+        GEO_WEST, INDEX_WEST,
+    )
+    assert a.municipalities == ["Mayagüez", "Moca"]
+    assert (a.latitude, a.longitude) == (18.2011, -67.1396)  # first bound municipio
+    assert a.coord_confidence == "approximate"
+    assert set(a.linked_asset_ids) == {"WTR-MAYAGUEZ", "PWR-MOCA"}
+    assert a.sectors_impacted == ["power", "water"]
+    assert a.severity == 4 and is_critical(a.severity, a.status) is True
+    assert a.source_title == "Flash Flood Warning — Mayaguez, PR"  # NWS text kept as issued
+
+
+def test_pr_suffix_is_case_insensitive():
+    a = weather_alert(_nws("Flood Advisory", affected_area="Moca, pr"), GEO_WEST)
+    assert a.municipalities == ["Moca"]
+
+
+def test_counties_outside_pr_are_set_aside():
+    # A Hydrologic Outlook lists USVI counties alongside the Puerto Rico ones.
+    a = weather_alert(
+        _nws("Hydrologic Outlook", affected_area="Moca, PR; Saint Croix, VI"), GEO_WEST
+    )
+    assert a.municipalities == ["Moca"]
+
+
+def test_zone_list_stays_unscoped_when_one_zone_is_a_municipio():
+    # Zone-based products name forecast zones; "Culebra" is a zone that shares a
+    # municipio's name, which must not pin an island-wide advisory to Culebra.
+    a = weather_alert(
+        _nws("Heat Advisory", affected_area="San Juan and Vicinity; Northeast; Culebra"),
+        GEO_WEST,
+    )
+    assert a.municipalities == ["(unscoped)"]
+    assert a.latitude is None and a.coord_confidence == "unknown"
