@@ -23,7 +23,22 @@ const backendUrl = "http://127.0.0.1:8000";
 const seedScript = path.join(repositoryRoot, "server", "ingestion", "seed_demo.py");
 // Allocate a dedicated per-run workspace; never seed the operator's outputs/.
 // The teardown inherits the same environment from the Playwright runner.
-const parityWorkspace = fs.mkdtempSync(path.join(os.tmpdir(), "aguayluz-gui-parity-"));
+// Playwright evaluates this config in the runner and again in each worker; the
+// runner exports the workspace before it spawns them, so workers reuse it.
+let parityWorkspace = process.env.AGUAYLUZ_GUI_PARITY_WORKSPACE;
+if (!parityWorkspace) {
+  parityWorkspace = fs.mkdtempSync(path.join(os.tmpdir(), "aguayluz-gui-parity-"));
+  // AGUAYLUZ_DATA_HOME repoints DATA as well as OUTPUTS (server/backend/main.py,
+  // src/aguayluz/__init__.py), so an empty workspace leaves every page without
+  // its committed datasets. Seed them the way desktop/setup_actions.py's
+  // prepare_workspace() does; exports/ stays empty for seed_demo.py's fixture.
+  fs.cpSync(path.join(repositoryRoot, "data"), path.join(parityWorkspace, "data"), { recursive: true });
+  process.env.AGUAYLUZ_GUI_PARITY_WORKSPACE = parityWorkspace;
+  // The copy is about 90 MB. Only the process that created this mkdtemp workspace
+  // removes it, on exit, after globalTeardown has dealt with the seeded fixture.
+  const createdWorkspace = parityWorkspace;
+  process.on("exit", () => fs.rmSync(createdWorkspace, { recursive: true, force: true }));
+}
 process.env.AGUAYLUZ_DATA_HOME = parityWorkspace;
 process.env.AGUAYLUZ_GUI_PARITY_RUN_ID = randomUUID();
 const backendCommand = fs.existsSync(seedScript)
