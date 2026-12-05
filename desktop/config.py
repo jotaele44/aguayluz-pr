@@ -141,9 +141,9 @@ LAUNCHPAD = {
     "guest": {
         "label": "Guest",
         "description": (
-            "Read-only. Browse every page. Review decisions, edits, incident "
-            "transitions, data refreshes, exports, notifications and AI queries "
-            "are refused."
+            "Read-only. Browse every page, query the map and download public "
+            "GIS layers. Review decisions, edits, incident transitions, data "
+            "refreshes, exports, notifications and AI queries are refused."
         ),
     },
     "operator": {
@@ -154,8 +154,11 @@ LAUNCHPAD = {
             "notifications."
         ),
     },
-    # None of the API's POST or PATCH routes is a pure read.
-    "guest_guard": {"allow": []},
+    # The two GIS POSTs only read: /gis/query returns the features of the
+    # requested layers inside an area, and /gis/export returns the same selection
+    # of PUBLIC layers as a GeoJSON or CSV download (server/backend/gis_api.py).
+    # Every other POST or PATCH route changes state.
+    "guest_guard": {"allow": ["POST /gis/query", "POST /gis/export"]},
     "options": [
         {
             "id": "anthropic_api_key",

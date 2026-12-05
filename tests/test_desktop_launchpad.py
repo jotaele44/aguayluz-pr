@@ -41,13 +41,28 @@ def test_start_pages_are_real_routes():
         assert f'path="{page.route}"' in routes, page.route
 
 
-def test_a_guest_is_allowed_no_write_because_none_is_a_pure_read():
-    assert _spec().guest_allow == ()
+def test_a_guest_may_call_only_the_read_only_gis_posts():
+    assert _spec().guest_allow == ("POST /gis/query", "POST /gis/export")
     sources = "\n".join(path.read_text() for path in sorted(BACKEND.glob("*.py")))
     writes = re.findall(r"@(?:app|router)\.(post|put|patch|delete)\(", sources)
     # A new non-GET route must be classified: a read-only one needs an allow
-    # entry in LAUNCHPAD["guest_guard"], otherwise update this count.
-    assert sorted(writes) == ["patch"] * 2 + ["post"] * 14, writes
+    # entry in LAUNCHPAD["guest_guard"], otherwise update this count. Two of
+    # these POSTs are the allowed GIS reads; the seven electricity_api POSTs are
+    # operator-gated writes (acquisition jobs, reviews, imports).
+    assert sorted(writes) == ["patch"] * 2 + ["post"] * 23, writes
+    gis = (BACKEND / "gis_api.py").read_text()
+    assert 'APIRouter(prefix="/gis"' in gis
+    assert '@router.post("/query")' in gis and '@router.post("/export")' in gis
+
+
+def test_the_guest_guard_lets_gis_reads_through_and_refuses_writes(monkeypatch):
+    guard = launchpad.GuestGuard(app=None, allow=_spec().guest_allow)
+    monkeypatch.setenv(launchpad.ACCESS_MODE_ENV, "guest")
+    assert guard.allowed("POST", "/gis/query")
+    assert guard.allowed("POST", "/gis/export")
+    assert not guard.allowed("POST", "/notify")
+    assert not guard.allowed("POST", "/water-disruption/intake")
+    assert not guard.allowed("PATCH", "/assets/a-1")
 
 
 def test_options_bind_variables_the_backend_reads():
