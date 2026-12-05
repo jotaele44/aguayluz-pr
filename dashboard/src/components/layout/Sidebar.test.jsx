@@ -28,6 +28,7 @@ const CORE_ROUTES = [
 ]
 
 afterEach(() => {
+  window.localStorage.clear()
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
 })
@@ -108,29 +109,25 @@ describe('Sidebar on desktop', () => {
 })
 
 describe('Sidebar on mobile', () => {
-  it('renders nothing while the drawer is closed', async () => {
+  it('is hidden and out of the accessibility tree while the overlay is closed', async () => {
     const { container } = await renderSidebar({ width: 500 })
 
-    expect(container).toBeEmptyDOMElement()
     expect(screen.queryByRole('complementary', { name: 'Navigation' })).not.toBeInTheDocument()
+    const aside = container.querySelector('aside')
+    expect(aside).toHaveAttribute('data-open', 'false')
+    expect(aside).toHaveAttribute('aria-hidden', 'true')
+    expect(aside).toHaveAttribute('inert')
   })
 
-  it('opens as tabs, starting on the tab that holds the current page', async () => {
+  it('opens as one list holding every group, with the three first pages large', async () => {
     await renderSidebar({ path: '/hydromet', width: 500, open: true })
 
-    const tabs = within(await screen.findByRole('tablist')).getAllByRole('tab')
-    expect(tabs.map((t) => t.textContent)).toEqual(['Monitor', 'Data', 'Tools'])
-    expect(screen.getByRole('tab', { name: 'Data' })).toHaveAttribute('aria-selected', 'true')
-
-    const dataPages = screen.getByRole('navigation', { name: 'Data pages' })
-    expect(within(dataPages).getByRole('link', { name: /^Water & Weather/ })).toBeInTheDocument()
-    expect(within(dataPages).getByRole('link', { name: /^NWS Hydromet/ })).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Tools' }))
-
-    expect(screen.getByRole('tab', { name: 'Tools' })).toHaveAttribute('aria-selected', 'true')
-    const toolsPages = screen.getByRole('navigation', { name: 'Tools pages' })
-    expect(within(toolsPages).getByRole('link', { name: /^Review Queue/ })).toBeInTheDocument()
+    const nav = within(await screen.findByRole('navigation', { name: 'Main' }))
+    expect(nav.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Monitor', 'Data', 'Tools'])
+    expect(nav.getByRole('link', { name: 'Overview' })).toHaveClass('text-xl')
+    expect(nav.getByRole('link', { name: 'Alerts' })).not.toHaveClass('text-xl')
+    expect(nav.getByRole('link', { name: 'NWS Hydromet' })).toHaveAttribute('aria-current', 'page')
+    expect(nav.getByRole('link', { name: 'Review Queue' })).toBeInTheDocument()
   })
 
   it.each([
@@ -143,5 +140,43 @@ describe('Sidebar on mobile', () => {
     close()
 
     expect(screen.queryByRole('complementary', { name: 'Navigation' })).not.toBeInTheDocument()
+  })
+
+  it('closes after a destination is chosen', async () => {
+    await renderSidebar({ width: 500, open: true })
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Map' }))
+
+    expect(screen.queryByRole('complementary', { name: 'Navigation' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Sidebar settings', () => {
+  it('sets the panel opacity from 35 to 100 percent and resets it', async () => {
+    const { container } = await renderSidebar()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sidebar settings' }))
+    const slider = screen.getByRole('slider', { name: 'Sidebar opacity' })
+    expect(slider).toHaveAttribute('min', '35')
+    expect(slider).toHaveAttribute('max', '100')
+    expect(slider).toHaveAttribute('aria-valuetext', '72%')
+
+    fireEvent.change(slider, { target: { value: '10' } })
+    expect(container.querySelector('aside').style.getPropertyValue('--fd-sidebar-opacity')).toBe('0.35')
+    expect(JSON.parse(window.localStorage.getItem('fd-sidebar:aguayluz-pr')).opacity).toBe(0.35)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(container.querySelector('aside').style.getPropertyValue('--fd-sidebar-opacity')).toBe('0.72')
+  })
+
+  it('hides and shows the desktop panel with Ctrl+Backslash and remembers it', async () => {
+    const { container } = await renderSidebar()
+    const aside = container.querySelector('aside')
+    expect(aside).toHaveAttribute('data-open', 'true')
+
+    fireEvent.keyDown(window, { key: '\\', ctrlKey: true })
+
+    expect(aside).toHaveAttribute('data-open', 'false')
+    expect(JSON.parse(window.localStorage.getItem('fd-sidebar:aguayluz-pr')).desktopOpen).toBe(false)
   })
 })
