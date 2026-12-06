@@ -3509,6 +3509,31 @@
       }
     },
     {
+      "id": "master-gis-layer-registry-validation",
+      "classification": "internal",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "Fail-closed integrity validators for the versioned master GIS layer registry (config/master_gis_layer_registry.v1.json) and its preliminary source-candidate catalog (config/gis_source_candidates.v1.json). They check the planning registry's internal structure and refuse any completeness or certification claim; they render no layers and promote nothing, so there is no operator workflow to surface. Run by the contract tests listed here.",
+      "analysis": {
+        "files": [
+          "scripts/validate_master_gis_registry.py",
+          "scripts/validate_gis_source_candidates.py"
+        ],
+        "symbols": [
+          "scripts/validate_master_gis_registry.py:main",
+          "scripts/validate_master_gis_registry.py:validate_registry",
+          "scripts/validate_gis_source_candidates.py:main",
+          "scripts/validate_gis_source_candidates.py:validate_catalog"
+        ]
+      },
+      "tests": {
+        "contract": [
+          "tests/test_master_gis_registry.py",
+          "tests/test_gis_source_candidates.py"
+        ]
+      }
+    },
+    {
       "id": "pipelines-rc4-quarantine-verification",
       "classification": "internal",
       "status": "active",
