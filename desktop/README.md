@@ -18,7 +18,8 @@ browser as a fallback).
 
 On first launch, **Setup & Diagnostics** asks for a writable workspace and
 copies the repo's bundled datasets and exports into it without ever
-overwriting user-generated files. Reopen Setup & Diagnostics anytime from the
+overwriting user-generated files. The shadow water-disruption records
+(`water-disruption/`) are kept in the same workspace. Reopen Setup & Diagnostics anytime from the
 gear button in the app to change the workspace, run local checks, or repair
 generated configuration — repair is idempotent and never deletes user data.
 
