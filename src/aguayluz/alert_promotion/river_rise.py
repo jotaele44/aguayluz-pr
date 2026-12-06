@@ -30,20 +30,31 @@ No alert is raised until the thresholds config says calibration passed
 (``promotion.enabled``); ``scripts/build_alerts.py`` reads that flag into
 :class:`~aguayluz.alert_promotion.hydromet.HydrometInputs`.
 
+**Same watershed (HUC10).** When ``HydrometInputs.watershed`` carries a
+:class:`WatershedIndex` (built from the hydro feature inventory, ``data/hydro/``), the
+gauge's HUC10 is resolved by its USGS site number and every located PRASA intake and
+filtration plant placed in that HUC10 is added to ``linked_asset_ids`` (sector ``water``).
+``intake_dependency`` joins ``covert_flags`` only when at least one intake is in that HUC10.
+Both placements are point-in-polygon against the WBD HUC10 polygon, so the note records
+``SAME_WATERSHED`` with evidence ``POINT_IN_POLYGON``. A HUC10 is not a flow path: the link
+says nothing about whether the rise reaches a facility. Severity, corroboration and review
+status do not change.
+
 Pure functions: no I/O.
 """
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
 from ..alerts import AlertEvent
 from ..hazard_adapters import nwps_gauges, river_rise
-from ..hazard_plane import HazardRecord, RecordStatus
+from ..hazard_plane import EvidenceClass, HazardRecord, RecordStatus, RelationshipType
 from ..hydromet.store import revision_chains
-from ..impact import AssetIndex, in_alert_bounds, link_impact, merge_asset_ids
+from ..impact import DEFAULT_MAX_ASSETS, AssetIndex, in_alert_bounds, link_impact, merge_asset_ids
 from ..water_alerts import _geo_key
 from .hydromet import NWPS_FLOOD_MARKER, HydrometInputs, flood_episodes
 
@@ -62,8 +73,86 @@ CORROBORATION_LEAD = timedelta(hours=2)
 #: NWPS categories that count as flooding (action stage is "prepare", not flood).
 NWPS_FLOOD_CORROBORATES = ("minor", "moderate", "major")
 
+#: Hydro-inventory feature types linked to a rise by shared HUC10, and their sector key.
+#: Both are PRASA drinking-water facilities, so both map to ``water``.
+WATERSHED_FACILITY_SECTORS: dict[str, str] = {"intake": "water", "treatment_plant": "water"}
+
 _EVENT_RE = re.compile(r"event='([^']*)'")
 _PR_SUFFIX = re.compile(r",\s*PR\s*$", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class WatershedFacility:
+    """A located intake or treatment plant from the hydro feature inventory."""
+
+    feature_id: str
+    feature_type: str
+    name: str
+    huc10: str
+
+
+@dataclass(frozen=True)
+class WatershedIndex:
+    """USGS site number → HUC10, and HUC10 → the located intakes and plants placed in it."""
+
+    huc10_by_site: dict[str, str] = field(default_factory=dict)
+    facilities_by_huc10: dict[str, tuple[WatershedFacility, ...]] = field(default_factory=dict)
+
+    def resolve(self, site: str) -> tuple[str | None, tuple[WatershedFacility, ...]]:
+        """The site's HUC10 (``None`` when unresolved) and the facilities that share it."""
+        huc10 = self.huc10_by_site.get(site)
+        return huc10, (self.facilities_by_huc10.get(huc10, ()) if huc10 else ())
+
+
+def build_watershed_index(
+    gauges: Iterable[dict[str, Any]],
+    facilities: Iterable[dict[str, Any]],
+) -> WatershedIndex:
+    """Index ``features_gauge`` rows by ``site_no`` and intake/plant rows by ``huc10``.
+
+    Only rows the inventory placed in a HUC10 carry ``huc10``; unlocated facilities (every
+    SDWIS intake and plant) and gauges outside every HUC10 polygon are left out.
+    """
+    huc10_by_site = {str(g["site_no"]): str(g["huc10"])
+                     for g in gauges if g.get("site_no") and g.get("huc10")}
+    by_huc10: dict[str, list[WatershedFacility]] = {}
+    for row in facilities:
+        kind, huc10, feature_id = row.get("feature_type"), row.get("huc10"), row.get("feature_id")
+        if kind not in WATERSHED_FACILITY_SECTORS or not huc10 or not feature_id:
+            continue
+        by_huc10.setdefault(str(huc10), []).append(WatershedFacility(
+            str(feature_id), str(kind), str(row.get("display_name") or feature_id), str(huc10)))
+    return WatershedIndex(
+        huc10_by_site,
+        {h: tuple(sorted(items, key=lambda f: f.feature_id)) for h, items in by_huc10.items()},
+    )
+
+
+def _names(facilities: list[WatershedFacility]) -> str:
+    return "; ".join(sorted((f.name for f in facilities), key=str.casefold))
+
+
+def _watershed_note(site: str, huc10: str | None, intakes: list[WatershedFacility],
+                    plants: list[WatershedFacility]) -> str:
+    """Wording for the same-watershed link. Never claims flow direction or impact."""
+    if huc10 is None:
+        return (f"Same watershed (HUC10): unresolved for USGS {site} (no HUC10 in the hydro "
+                "feature inventory); no intake or plant is linked by watershed.")
+    head = f"Same watershed (HUC10 {huc10}): "
+    if not intakes and not plants:
+        return head + "no located intake or filtration plant shares the gauge's HUC10."
+    evidence = (f"({RelationshipType.SAME_WATERSHED.value}, {EvidenceClass.POINT_IN_POLYGON.value}: "
+                "PRASA May 2020 layer points and the gauge in the WBD HUC10 polygon)")
+    limit = " A HUC10 is not a flow path: this does not say the rise reaches any of them."
+    plant_text = f"{len(plants)} PRASA filtration plant{'s' if len(plants) != 1 else ''} ({_names(plants)})"
+    if not intakes:
+        verb = "is" if len(plants) == 1 else "are"
+        return (head + f"no located intake shares the gauge's HUC10; {plant_text} {verb} linked "
+                + evidence + "." + limit)
+    intake_text = f"{len(intakes)} PRASA intake{'s' if len(intakes) != 1 else ''} ({_names(intakes)})"
+    listed = f"{intake_text} and {plant_text}" if plants else intake_text
+    verb = "is" if len(intakes) + len(plants) == 1 else "are"
+    return head + f"{listed} {verb} placed in the gauge's HUC10 and linked " + evidence + "." + limit
 
 
 @dataclass(frozen=True)
@@ -166,8 +255,13 @@ def river_rise_alert(
     corroborations: list[Corroboration],
     index: AssetIndex,
     now: datetime | None,
+    watershed: WatershedIndex | None = None,
 ) -> AlertEvent:
-    """One alert for one rise episode (its revision chain, oldest first)."""
+    """One alert for one rise episode (its revision chain, oldest first).
+
+    ``watershed`` adds the located intakes and plants in the gauge's HUC10; ``None`` (not
+    loaded) leaves the alert without any same-watershed link or note.
+    """
     head = chain[-1]
     values = head.normalized_values
     site = head.source_record_id
@@ -222,6 +316,18 @@ def river_rise_alert(
         notes.append("Latest reading is stale or missing; the episode is held open for review.")
     notes.append(f"Municipio binding: {row.get('binding_evidence') or 'UNRESOLVED'}.")
 
+    flags = ["watershed_effect"]
+    shed_ids: list[str] = []
+    if watershed is not None:
+        huc10, facilities = watershed.resolve(site)
+        intakes = [f for f in facilities if f.feature_type == "intake"]
+        plants = [f for f in facilities if f.feature_type == "treatment_plant"]
+        shed_ids = [f.feature_id for f in facilities][:DEFAULT_MAX_ASSETS]
+        sectors = sorted(set(sectors) | {WATERSHED_FACILITY_SECTORS[f.feature_type] for f in facilities})
+        if intakes:
+            flags.append("intake_dependency")
+        notes.append(_watershed_note(site, huc10, intakes, plants))
+
     return AlertEvent(
         alert_id=f"AYL_ALR_{onset:%Y%m%d}{RIVER_RISE_MARKER}{site}_{onset:%H%M}",
         module_id="WEATHER_HAZARD",
@@ -244,11 +350,11 @@ def river_rise_alert(
         severity=severity,
         confidence=75 if corroborations else 60,
         ilap_score=None,
-        covert_flags=["watershed_effect"],
+        covert_flags=flags,
         gap_status="none" if corroborations else "minor",
         review_status=review,
         evidence_tier="T2",
-        linked_asset_ids=merge_asset_ids([asset_id] if asset_id else [], linked),
+        linked_asset_ids=merge_asset_ids([asset_id] if asset_id else [], linked + shed_ids),
         validation_notes=" ".join(notes),
     )
 
@@ -298,7 +404,8 @@ def river_rise_alerts(
         nwps = [(lid, e) for e in nwps_by_lid.get(lid, [])] if lid else []
         municipio = row.get("municipio")
         corroborations = corroborate((onset, span_end), municipio, chain, windows, nwps)
-        out.append(river_rise_alert(chain, row, corroborations, index, inputs.now))
+        out.append(river_rise_alert(chain, row, corroborations, index, inputs.now,
+                                    watershed=inputs.watershed))
     return sorted(out, key=lambda a: a.alert_id)
 
 
@@ -311,6 +418,10 @@ __all__ = [
     "NWPS_FLOOD_CORROBORATES",
     "RISE_SEVERITY",
     "RIVER_RISE_MARKER",
+    "WATERSHED_FACILITY_SECTORS",
+    "WatershedFacility",
+    "WatershedIndex",
+    "build_watershed_index",
     "corroborate",
     "flash_flood_windows",
     "river_rise_alert",
