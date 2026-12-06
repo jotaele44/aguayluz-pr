@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import html
 import os
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +14,26 @@ from pydantic import BaseModel
 from server.backend.water_disruption import WaterIncidentService
 
 router = APIRouter(prefix="/water-disruption", tags=["water-disruption"])
-service = WaterIncidentService(Path(os.environ.get("AGUAYLUZ_DATA_DIR", ".aguayluz")) / "water-disruption")
+
+
+def _storage_root(environ: Mapping[str, str] = os.environ) -> Path:
+    """Where the shadow water-disruption store lives.
+
+    An explicit AGUAYLUZ_DATA_DIR wins. Otherwise the desktop workspace
+    (AGUAYLUZ_DATA_HOME, exported by desktop/config.py and read the same way by
+    server/backend/main.py) holds it, so a packaged app never writes beside its
+    current directory. With neither set, the historical .aguayluz default stays.
+    """
+    explicit = environ.get("AGUAYLUZ_DATA_DIR", "").strip()
+    if explicit:
+        return Path(explicit) / "water-disruption"
+    workspace = environ.get("AGUAYLUZ_DATA_HOME", "").strip()
+    if workspace:
+        return Path(workspace) / "water-disruption"
+    return Path(".aguayluz") / "water-disruption"
+
+
+service = WaterIncidentService(_storage_root())
 
 
 class ValidationRequest(BaseModel):
