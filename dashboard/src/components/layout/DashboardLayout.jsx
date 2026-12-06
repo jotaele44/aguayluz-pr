@@ -3,39 +3,39 @@ import Sidebar from './Sidebar'
 import StatsBar from '@/components/StatsBar'
 import AiQueryPanel from '@/components/AiQueryPanel'
 import { SidebarProvider, useSidebar } from '@/contexts/SidebarContext'
-import { useIsMobile } from '@/hooks/use-mobile'
-import { Menu } from 'lucide-react'
+import { PanelLeft } from 'lucide-react'
 import brandMark from "@/assets/icon-64.png?inline";
 import { scrollRegion } from '@/lib/scrollRegion';
 
 function Inner() {
-  const { setOpen } = useSidebar()
-  const isMobile = useIsMobile()
+  const { open, mobile, toggle } = useSidebar()
 
-  const marginLeft = isMobile ? 0 : 256
+  // The floating panel pushes the page over while it is open on a wide screen.
+  const paddingLeft = open && !mobile ? 'calc(var(--fd-layout-sidebar-panel) + 0.75rem)' : 0
 
   return (
     <div className="flex h-screen bg-slate-950 text-slate-200 overflow-hidden">
       <Sidebar />
 
       <div
-        className="flex flex-col flex-1 min-w-0 transition-all duration-200"
-        style={{ marginLeft }}
+        className="flex flex-col flex-1 min-w-0 transition-[padding] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
+        style={{ paddingLeft }}
       >
-        {/* Mobile header bar */}
-        {isMobile && (
-          <div className="flex items-center gap-3 px-3 py-2 border-b border-slate-800 bg-slate-900/80 shrink-0 z-20">
-            <button
-              onClick={() => setOpen(true)}
-              aria-label="Open navigation"
-              className="p-1.5 rounded hover:bg-slate-800 text-slate-400 hover:text-slate-200"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <img src={brandMark} alt="" aria-hidden="true" className="h-6 w-6 rounded-md" />
-            <span className="text-sm font-semibold text-slate-100">AguaYLuz-PR</span>
-          </div>
-        )}
+        <div className="flex items-center gap-3 px-3 py-2 border-b border-slate-800 bg-slate-900/80 shrink-0 z-20">
+          <button
+            type="button"
+            data-sidebar-toggle
+            onClick={toggle}
+            aria-label={open ? 'Close navigation' : 'Open navigation'}
+            aria-expanded={open}
+            aria-keyshortcuts="Control+Backslash Meta+Backslash"
+            className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+          >
+            <PanelLeft className="h-5 w-5" />
+          </button>
+          <img src={brandMark} alt="" aria-hidden="true" className="h-6 w-6 rounded-md" />
+          <span className="text-sm font-semibold text-slate-100">AguaYLuz-PR</span>
+        </div>
 
         <StatsBar />
         <main {...scrollRegion()} className="flex-1 min-h-0 overflow-auto">
