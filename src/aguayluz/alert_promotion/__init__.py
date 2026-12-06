@@ -22,7 +22,8 @@ the I/O):
 * river rise — :func:`aguayluz.alert_promotion.river_rise.river_rise_alerts` (WEATHER_HAZARD;
   USGS stage rate-of-rise episodes from the hydromet plane, severity 2-3 on their own and
   at most 4 when an NWS flash-flood warning, an NWPS flood category or a minor-stage
-  projection corroborates them; off until calibration passes)
+  projection corroborates them; off until calibration passes; each linked to the located
+  PRASA intakes and filtration plants in the gauge's HUC10 — same watershed, not a flow path)
 * outdoor   — :func:`aguayluz.alert_promotion.outdoor.outdoor_alerts` (WEATHER_HAZARD;
   NWS Surf Zone Forecast rip current risk High and NWS marine-zone alerts for Puerto Rico
   waters, from the outdoor-conditions records on the hydromet plane)
@@ -123,7 +124,9 @@ def build_all_alerts(
     sources' NWS Surf Zone Forecast and marine-zone alerts, which promote too, and the USGS
     river rate-of-rise episodes (with ``hydromet.river_rise_state``), which promote once
     ``hydromet.river_rise_promotion`` is set. River-rise alerts read ``events`` for NWS
-    flash-flood warnings that corroborate them.
+    flash-flood warnings that corroborate them, and ``hydromet.watershed`` (the hydro feature
+    inventory's HUC10 index) for the intakes and plants in the gauge's HUC10; leaving it
+    ``None`` yields no same-watershed links.
     """
     index = build_asset_index(assets or [])
     alerts: list[AlertEvent] = []

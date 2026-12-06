@@ -5,6 +5,13 @@ Episode revision chains are CONSTRUCTED with the adapter's own ``episode_record`
 NWPS AIBP4). The NWPS chain is built from the real AIBP4 capture the hydromet promoter
 tests use, editing only the category and valid time. Flash-flood warnings are constructed
 in the exact ``service_events`` shape ``ingest_nws_alerts.py`` writes.
+
+The same-watershed (HUC10) cases read the committed hydro feature inventory
+(``data/hydro/features_gauge``, ``features_intake``, ``features_treatment_plant``) as built
+from the real sources, like ``test_hydro_inventory.py``. The two extra gauges carry their
+real ``utility_assets`` name, coordinates and municipio: 50049620 (Quebrada Margarita,
+Guaynabo; its HUC10 holds one PRASA plant and no intake) and 50011111 (Laguna Chiquita,
+Salinas; its HUC10 holds neither).
 """
 from __future__ import annotations
 
@@ -13,11 +20,14 @@ import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from aguayluz import hydro_inventory as hi
 from aguayluz.alert_promotion import GENERATED_MARKERS, build_all_alerts
 from aguayluz.alert_promotion.hydromet import HydrometInputs
 from aguayluz.alert_promotion.river_rise import (
     CLOSED_RETENTION,
     RIVER_RISE_MARKER,
+    WatershedIndex,
+    build_watershed_index,
     flash_flood_windows,
     river_rise_alerts,
 )
@@ -27,16 +37,47 @@ from aguayluz.hazard_adapters import river_rise as rr
 from aguayluz.impact import build_asset_index
 
 FIXTURES = Path(__file__).parent / "fixtures"
+HYDRO = Path(__file__).resolve().parent.parent / "data" / hi.HYDRO_DIR
 SITE = "50043000"
 T0 = datetime(2026, 10, 7, 12, 0, tzinfo=timezone.utc)
 CTX = rr.SiteContext(SITE, f"USGS_{SITE}", "Rio De La Plata At Proyecto La Plata, Pr", 18.16, -66.228889)
+MARGARITA = rr.SiteContext("50049620", "USGS_50049620", "Qda. Margarita At Caparra Inter. Nr Guaynabo, Pr",
+                           18.415528, -66.103361)
+CHIQUITA = rr.SiteContext("50011111", "USGS_50011111", "Laguna Chiquita At Jobanes, Pr", 17.938023, -66.257112)
+#: site → (municipio, GEOID), from data/geo/pr_municipios.geojson.
+BINDING = {SITE: ("Aibonito", "72009"), MARGARITA.site: ("Guaynabo", "72061"),
+           CHIQUITA.site: ("Salinas", "72123")}
 
 
-def row(**over) -> dict:
+def _features(kind: str) -> list[dict]:
+    return hi.read_jsonl(HYDRO / hi.FEATURES_FILE.format(kind))
+
+
+GAUGES = _features("gauge")
+FACILITIES = _features("intake") + _features("treatment_plant")
+WATERSHED = build_watershed_index(GAUGES, FACILITIES)
+
+
+def in_huc10(huc10: str, kind: str) -> list[str]:
+    """Facility ids of one type in a HUC10, read straight from the inventory rows."""
+    return sorted(r["feature_id"] for r in FACILITIES
+                  if r.get("huc10") == huc10 and r.get("feature_type") == kind)
+
+
+def by_watershed(alert) -> list[str]:
+    return [a for a in alert.linked_asset_ids if a.startswith(("INTAKE:", "PLANT:"))]
+
+
+def no_flow_claim(notes: str) -> bool:
+    return not any(word in notes.lower() for word in ("downstream", "upstream", "affected"))
+
+
+def row(ctx: rr.SiteContext = CTX, **over) -> dict:
+    municipio, geoid = BINDING[ctx.site]
     base = {
-        "site_no": SITE, "asset_id": f"USGS_{SITE}", "name": CTX.name,
-        "latitude": CTX.latitude, "longitude": CTX.longitude,
-        "municipio": "Aibonito", "geoid": "72009", "binding_evidence": "POINT_IN_POLYGON_WITH_ALIAS",
+        "site_no": ctx.site, "asset_id": ctx.asset_id, "name": ctx.name,
+        "latitude": ctx.latitude, "longitude": ctx.longitude,
+        "municipio": municipio, "geoid": geoid, "binding_evidence": "POINT_IN_POLYGON_WITH_ALIAS",
         "data_state": "OK", "rise_class": "RAPID_RISE",
         "latest": {"time": rr.iso(T0 + timedelta(hours=1))},
         "metrics": {"rise_15m_ft": 0.6, "rise_1h_ft": 2.4, "rise_3h_ft": 2.6, "rate_ft_per_h": 2.3},
@@ -47,19 +88,19 @@ def row(**over) -> dict:
 
 
 def episode(steps: list[tuple[str, float, bool]], *, closed_at: float | None = None,
-            minor_at: int | None = None):
+            minor_at: int | None = None, ctx: rr.SiteContext = CTX):
     """steps: [(peak_class, hours_after_T0, minor_flag)] → chain, oldest first."""
-    event_id = rr.canonical_event_id(SITE, T0)
+    event_id = rr.canonical_event_id(ctx.site, T0)
     chain, head = [], None
     for i, (peak, hours, minor) in enumerate(steps):
         closed = closed_at is not None and i == len(steps) - 1
-        material = rr.material_state(SITE, rr.iso(T0), peak, minor, closed)
-        r = row(projection={"to_minor_minutes": 35.0} if minor_at == i else {"to_minor_minutes": None})
-        head = rr.episode_record(event_id, material, r, CTX, "HYDROMET:usgs_river_rise:x",
+        material = rr.material_state(ctx.site, rr.iso(T0), peak, minor, closed)
+        r = row(ctx, projection={"to_minor_minutes": 35.0} if minor_at == i else {"to_minor_minutes": None})
+        head = rr.episode_record(event_id, material, r, ctx, "HYDROMET:usgs_river_rise:x",
                                  supersedes=head.record_id if head else None,
                                  observed_to=T0 + timedelta(hours=hours),
                                  effective_to=T0 + timedelta(hours=closed_at) if closed else None,
-                                 municipality_id="72009", binding_evidence="POINT_IN_POLYGON_WITH_ALIAS",
+                                 municipality_id=r["geoid"], binding_evidence="POINT_IN_POLYGON_WITH_ALIAS",
                                  closed_reason="receded" if closed else None)
         chain.append(head)
     return chain
@@ -92,11 +133,11 @@ def ffw(area: str, start_h: float, end_h: float) -> dict:
     }
 
 
-def inputs(records, *, state=None, promotion=True, now=None, gauge_state=None):
+def inputs(records, *, state=None, promotion=True, now=None, gauge_state=None, watershed=None):
     return HydrometInputs(records=records, gauge_state=gauge_state or [],
                           now=now or T0 + timedelta(hours=2),
                           river_rise_state=[state if state is not None else row()],
-                          river_rise_promotion=promotion)
+                          river_rise_promotion=promotion, watershed=watershed)
 
 
 def test_nothing_is_raised_until_calibration_enables_promotion():
@@ -196,3 +237,86 @@ def test_alerts_validate_and_register_in_the_engine():
     index = build_asset_index(assets)
     (linked,) = river_rise_alerts(inputs(chain), [], None, index)
     assert linked.linked_asset_ids[0] == f"USGS_{SITE}"
+    shed = build_all_alerts([ffw("Aibonito, PR", 0, 2)], [], {}, assets,
+                            hydromet=inputs(chain, watershed=WATERSHED))
+    (rise,) = [a for a in shed if RIVER_RISE_MARKER in a.alert_id]
+    assert rise.covert_flags == ["watershed_effect", "intake_dependency"]
+    assert f"USGS_{SITE}" in rise.linked_asset_ids and by_watershed(rise)
+    assert all(r.valid for r in validate_alerts([rise.model_dump()]))
+
+
+def test_rise_links_intakes_and_plants_in_the_same_huc10():
+    huc10 = "2101000507"  # Río de la Plata at Proyecto La Plata
+    intakes, plants = in_huc10(huc10, "intake"), in_huc10(huc10, "treatment_plant")
+    assert intakes and plants
+    chain = episode([("RAPID_RISE", 1, False)])
+    (alert,) = river_rise_alerts(inputs(chain, watershed=WATERSHED))
+    (plain,) = river_rise_alerts(inputs(chain))
+    assert set(intakes + plants + [f"USGS_{SITE}"]) <= set(alert.linked_asset_ids)
+    assert by_watershed(alert) == sorted(intakes + plants)
+    # Toma La Plata Aibonito; La Plata de Aibonito (Nueva)
+    assert {"INTAKE:PRASA:WI0001386MCS0124", "PLANT:PRASA:WTP0000091CDM0701"} <= set(alert.linked_asset_ids)
+    assert alert.covert_flags == ["watershed_effect", "intake_dependency"]
+    assert alert.sectors_impacted == ["water"]
+    notes = alert.validation_notes
+    assert f"Same watershed (HUC10 {huc10}): {len(intakes)} PRASA intakes (" in notes
+    assert f"and {len(plants)} PRASA filtration plants (" in notes
+    assert "Toma La Plata Aibonito" in notes and "SAME_WATERSHED, POINT_IN_POLYGON" in notes
+    assert "A HUC10 is not a flow path" in notes and no_flow_claim(notes)
+    # The link changes nothing about how the rise is graded or reviewed.
+    assert (alert.severity, alert.review_status, alert.confidence, alert.gap_status) \
+        == (plain.severity, plain.review_status, plain.confidence, plain.gap_status) \
+        == (2, "needs_review", 60, "minor")
+    flash = episode([("RAPID_RISE", 1, False), ("FLASH_RISE", 1.5, False)])
+    events = [ffw("Aibonito, PR", 0, 2)]
+    (warned,) = river_rise_alerts(inputs(flash, watershed=WATERSHED), events)
+    (warned_plain,) = river_rise_alerts(inputs(flash), events)
+    assert (warned.severity, warned.review_status, warned.confidence) \
+        == (warned_plain.severity, warned_plain.review_status, warned_plain.confidence) \
+        == (4, "accepted", 75)
+    # Same episode onset, so the same alert_id: validate each on its own (VAL-001 dedupes a batch).
+    assert all(validate_alerts([a.model_dump()])[0].valid for a in (alert, warned))
+
+
+def test_rise_in_a_huc10_without_intakes_gets_no_intake_flag():
+    assert in_huc10("2101000505", "intake") == []
+    chain = episode([("RAPID_RISE", 1, False)], ctx=MARGARITA)
+    (margarita,) = river_rise_alerts(inputs(chain, state=row(MARGARITA), watershed=WATERSHED))
+    # Sergio Cuevas is the HUC10's one placed filtration plant; it is linked, no intake is.
+    assert by_watershed(margarita) == ["PLANT:PRASA:WTP0000009CDM0701"] \
+        == in_huc10("2101000505", "treatment_plant")
+    assert margarita.covert_flags == ["watershed_effect"]
+    assert margarita.sectors_impacted == ["water"]
+    assert ("Same watershed (HUC10 2101000505): no located intake shares the gauge's HUC10; "
+            "1 PRASA filtration plant (Sergio Cuevas) is linked") in margarita.validation_notes
+
+    assert in_huc10("2101000406", "intake") == in_huc10("2101000406", "treatment_plant") == []
+    chain = episode([("RAPID_RISE", 1, False)], ctx=CHIQUITA)
+    (chiquita,) = river_rise_alerts(inputs(chain, state=row(CHIQUITA), watershed=WATERSHED))
+    assert by_watershed(chiquita) == [] and chiquita.linked_asset_ids == ["USGS_50011111"]
+    assert chiquita.covert_flags == ["watershed_effect"] and chiquita.sectors_impacted == []
+    assert ("Same watershed (HUC10 2101000406): no located intake or filtration plant shares "
+            "the gauge's HUC10.") in chiquita.validation_notes
+    for alert in (margarita, chiquita):
+        assert no_flow_claim(alert.validation_notes)
+        assert (alert.severity, alert.review_status) == (2, "needs_review")
+    assert all(r.valid for r in validate_alerts([a.model_dump() for a in (margarita, chiquita)]))
+
+
+def test_rise_with_an_unresolved_huc10_links_nothing_by_watershed():
+    # The inventory writes no huc10 for a gauge outside every HUC10 polygon.
+    unplaced = [{k: v for k, v in g.items() if k != "huc10"} if g.get("site_no") == SITE else g
+                for g in GAUGES]
+    chain = episode([("RAPID_RISE", 1, False)])
+    for index in (build_watershed_index(unplaced, FACILITIES), WatershedIndex()):
+        (alert,) = river_rise_alerts(inputs(chain, watershed=index))
+        assert alert.covert_flags == ["watershed_effect"]
+        assert by_watershed(alert) == [] and alert.sectors_impacted == []
+        assert (f"Same watershed (HUC10): unresolved for USGS {SITE} (no HUC10 in the hydro "
+                "feature inventory); no intake or plant is linked by watershed.") in alert.validation_notes
+        assert no_flow_claim(alert.validation_notes)
+        assert (alert.severity, alert.review_status) == (2, "needs_review")
+    # Not loaded at all: no link and nothing said about the watershed.
+    (unloaded,) = river_rise_alerts(inputs(chain))
+    assert "Same watershed" not in unloaded.validation_notes
+    assert unloaded.covert_flags == ["watershed_effect"] and by_watershed(unloaded) == []
