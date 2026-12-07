@@ -34,6 +34,7 @@ import argparse
 import hashlib
 import json
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -50,10 +51,21 @@ INDEX_URL = "https://www.epa.gov/pr/puerto-rico-landfill-consent-orders-and-cons
 OUTPUT_NAME = "solid_waste_closure_comparison.json"
 
 
+def _utc_stamp(value: str) -> str:
+    try:
+        datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError as exc:
+        raise ValueError(f"--retrieved-at {value!r} is not a UTC time like 2026-12-07T13:51:28Z") from exc
+    return value
+
+
 def _frozen(path: str | None, sha: str | None, size: int | None, label: str) -> dict[str, Any]:
     if path:
         data = Path(path).read_bytes()
-        return {"sha256": hashlib.sha256(data).hexdigest(), "byte_length": len(data)}
+        frozen = {"sha256": hashlib.sha256(data).hexdigest(), "byte_length": len(data)}
+        if (sha and sha != frozen["sha256"]) or (size is not None and size != frozen["byte_length"]):
+            raise ValueError(f"{label}: the hash or size given does not match the file")
+        return frozen
     if sha and size is not None:
         if len(sha) != 64 or any(c not in "0123456789abcdef" for c in sha):
             raise ValueError(f"{label} sha256 is not 64 lowercase hex characters")
@@ -106,7 +118,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     data_dir = Path(args.data_dir)
     try:
-        text = Path(args.fact_sheet_text).read_text(encoding="utf-8")
+        text_bytes = Path(args.fact_sheet_text).read_bytes()
+        text = text_bytes.decode("utf-8")
         index_html = Path(args.index_html).read_text(encoding="utf-8")
         fact_sheet = {
             "url": args.fact_sheet_url,
@@ -115,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
         index_page = {
             "url": args.index_url,
             **_frozen(
-                None if args.index_sha256 else args.index_html,
+                args.index_html if not args.index_sha256 or args.index_bytes is None else None,
                 args.index_sha256,
                 args.index_bytes,
                 "index page",
@@ -131,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
             fact_sheet=fact_sheet,
             index_page=index_page,
             extraction={"tool": "pdftotext -layout", "tool_version": args.pdftotext_version},
-            retrieved_at=args.retrieved_at or "dry-run",
+            retrieved_at=_utc_stamp(args.retrieved_at) if args.retrieved_at else "dry-run",
         )
     # OSError covers a missing or unreadable file; ValueError every parse and matching failure.
     except (ValueError, KeyError, OSError) as exc:

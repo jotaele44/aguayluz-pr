@@ -307,6 +307,16 @@ def test_a_municipality_that_merely_contains_another_does_not_match() -> None:
     assert out[0]["lmop"] is None and out[0]["category"] == sc.NO_LMOP_RECORD
 
 
+def test_two_rows_for_one_municipality_fail_closed() -> None:
+    with pytest.raises(ValueError, match="more than one fact-sheet row for municipality: \\['MOCA'\\]"):
+        compare([epa_row("Moca", "June 2020"), epa_row("Moca (Consent Decree)", "June 2021")], [lmop("Moca", "Open", "")])
+
+
+def test_a_closure_year_stored_with_a_trailing_point_zero_is_still_read() -> None:
+    out = compare([epa_row("Arroyo", "Closed June 2019")], [lmop("Arroyo", "Closed", "2019.0")])
+    assert out[0]["category"] == sc.CONSISTENT and out[0]["lmop"]["closure_year"] == 2019
+
+
 def test_a_parenthetical_in_the_landfill_cell_does_not_stop_the_match() -> None:
     out = compare([epa_row("Arecibo (Consent Decree)", "After reaching final capacity (circa 2020)")], [lmop("Arecibo", "Open", "")])
     assert out[0]["municipality"] == "Arecibo" and out[0]["lmop"]["city"] == "Arecibo"
@@ -403,6 +413,13 @@ def test_every_committed_lmop_block_is_the_registrys_own_record() -> None:
         assert block["entity_id"] == ENTITY_IDS[block["landfill_id"]]
         assert (block["status"], block["city"]) == (raw["Current Landfill Status"], raw["City"])
         assert str(block["closure_year"] or "") == raw["Landfill Closure Year"]
+
+
+def test_a_page_or_fact_sheet_without_its_date_fails_closed() -> None:
+    with pytest.raises(ValueError, match="Last updated"):
+        sc.build_closure_document(**build_args() | {"index_html": HTML.replace("Last updated on", "Updated")})
+    with pytest.raises(ValueError, match="Month YYYY"):
+        sc.build_closure_document(**build_args() | {"fact_sheet_text": TEXT.replace("September 2016", "")})
 
 
 def test_a_release_that_is_not_year_month_fails_closed() -> None:
@@ -512,6 +529,35 @@ def test_a_table_that_does_not_parse_to_twelve_rows_fails_closed(registry: Path,
     assert snapshot(registry) == before
 
 
+def test_a_retrieval_time_that_is_not_a_utc_stamp_fails_closed(registry: Path) -> None:
+    before = snapshot(registry)
+    for bad in ("2026-12-7", "today", "2026-12-07T13:51:28", "2026-12-07 13:51:28Z"):
+        argv = cli(registry)
+        argv[argv.index("--retrieved-at") + 1] = bad
+        assert script.main(argv) == 2, bad
+    assert snapshot(registry) == before
+
+
+def test_a_pdf_whose_hash_differs_from_the_one_given_fails_closed(registry: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    pdf = tmp_path_factory.mktemp("pdf2") / "fact_sheet.pdf"
+    pdf.write_bytes(b"not a real pdf")
+    before = snapshot(registry)
+    argv = cli(registry, "--fact-sheet-pdf", str(pdf))  # still carries the committed hash and size
+    assert script.main(argv) == 2
+    assert snapshot(registry) == before
+
+
+def test_the_text_hash_is_the_hash_of_the_file_bytes_even_with_crlf_endings(registry: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    crlf = tmp_path_factory.mktemp("crlf") / "fact_sheet.txt"
+    crlf.write_bytes(TEXT.replace("\n", "\r\n").encode("utf-8"))
+    argv = cli(registry)
+    argv[argv.index("--fact-sheet-text") + 1] = str(crlf)
+    assert script.main(argv) == 0
+    written = json.loads((registry / "solid_waste_closure_comparison.json").read_text(encoding="utf-8"))
+    assert written["manifestations"][0]["derived_text"]["sha256"] == hashlib.sha256(crlf.read_bytes()).hexdigest()
+    assert written["fact_sheet_rows"] == COMMITTED["fact_sheet_rows"]
+
+
 def test_two_lmop_releases_in_the_receipts_fail_closed(registry: Path) -> None:
     receipts = json.loads((registry / "solid_waste_receipts.json").read_text(encoding="utf-8"))
     extra = dict(next(m for m in receipts["manifestations"] if m.get("source_id") == sw.LMOP_AUTHORITY))
@@ -538,8 +584,8 @@ def test_the_script_hashes_a_real_file_when_given_one(registry: Path, tmp_path_f
     assert fs["sha256"] == hashlib.sha256(b"not a real pdf").hexdigest() and fs["byte_length"] == 14
 
 
-def test_the_registry_outputs_in_the_repository_are_untouched_by_this_change() -> None:
-    """The five outputs hold what the registry and enforcement runs produced; this PR adds a sixth."""
+def test_the_receipts_do_not_carry_the_closure_source() -> None:
+    """The comparison is its own file; byte-identity of the five outputs is the script test above."""
     receipts = json.loads((DATA / "solid_waste_receipts.json").read_text(encoding="utf-8"))
     assert receipts["result"] == "OPEN"
     assert "EPA_PR_LANDFILL_CLOSURE_FACT_SHEET" not in {m["source_id"] for m in receipts["manifestations"]}

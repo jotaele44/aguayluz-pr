@@ -235,8 +235,8 @@ def municipality_of(landfill: str) -> str:
 
 
 def _int(value: Any) -> int | None:
-    text = str(value or "").strip()
-    return int(text) if re.fullmatch(r"\d{4}", text) else None
+    match = re.fullmatch(r"\s*(\d{4})(?:\.0+)?\s*", str(value or ""))
+    return int(match.group(1)) if match else None
 
 
 _PHRASE = {
@@ -290,6 +290,10 @@ def build_comparison(
     entity_ids: dict[str, str],
 ) -> list[dict[str, Any]]:
     """One comparison row per EPA row, sorted by landfill. Matching is municipality-name equality."""
+    names = [normalize_name(municipality_of(r["landfill"])) for r in epa_rows]
+    duplicated = sorted({n for n in names if names.count(n) > 1})
+    if duplicated:
+        raise ValueError(f"more than one fact-sheet row for municipality: {duplicated}")
     by_city: dict[str, list[dict[str, str]]] = {}
     for row in lmop_rows:
         by_city.setdefault(normalize_name(row["City"]), []).append(row)
@@ -378,7 +382,11 @@ def build_closure_document(
     expected_rows: int | None = EXPECTED_ROWS,
     expected_documents: int | None = EXPECTED_DOCUMENTS,
 ) -> dict[str, Any]:
-    """The whole output document. ``fact_sheet`` and ``index_page`` carry url, sha256 and byte_length."""
+    """The whole output document. ``fact_sheet`` and ``index_page`` carry url, sha256 and byte_length.
+
+    ``fact_sheet_text`` must be the extracted file's bytes decoded as they are, with no newline
+    translation, so that the text hash recorded here is the hash of the file.
+    """
     if not re.fullmatch(r"\d{4}-\d{2}", lmop_release):
         raise ValueError(f"LMOP release {lmop_release!r} is not YYYY-MM")
     rows = parse_fact_sheet_table(fact_sheet_text, expected_rows=expected_rows)
@@ -386,6 +394,12 @@ def build_closure_document(
     comparison = build_comparison(rows, lmop_rows, release_year=int(lmop_release[:4]), entity_ids=entity_ids)
     ledger = closure_ledger(comparison, documents)
     text_sha = hashlib.sha256(fact_sheet_text.encode("utf-8")).hexdigest()
+    last_updated = agreements_last_updated(index_html)
+    stated = stated_date(fact_sheet_text)
+    if last_updated is None:
+        raise ValueError("the index page has no 'Last updated on <date>' line")
+    if stated is None:
+        raise ValueError("the fact sheet has no 'Month YYYY' line near the top")
     manifestations = [
         {
             "source_id": CLOSURE_SOURCE,
@@ -395,7 +409,7 @@ def build_closure_document(
             "retrieved_at": retrieved_at,
             "sha256": fact_sheet["sha256"],
             "byte_length": fact_sheet["byte_length"],
-            "stated_date": stated_date(fact_sheet_text),
+            "stated_date": stated,
             "row_count": len(rows),
             "derived_text": {"sha256": text_sha, **extraction},
             "full_response_committed": False,
@@ -408,7 +422,7 @@ def build_closure_document(
             "retrieved_at": retrieved_at,
             "sha256": index_page["sha256"],
             "byte_length": index_page["byte_length"],
-            "last_updated": agreements_last_updated(index_html),
+            "last_updated": last_updated,
             "row_count": len(documents),
             "full_response_committed": False,
         },
