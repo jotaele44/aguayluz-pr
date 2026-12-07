@@ -175,7 +175,13 @@ corpus is real public data, with some sources external or point-in-time.
   enforcement context is partial: of the 3,788 Puerto Rico ECHO enforcement cases pulled on
   2026-11-13, the 51 that concern landfills are kept as RAW rows and linked to sites as candidates
   (by name; two by case number in an ECHO facility report), nothing is created from them as an
-  entity or event, and the state agency's own records are not covered. ECHO silently ignores its
+  entity or event, and the state agency's own records are not covered. EPA's September 2016
+  closure table for the 12 landfills it has legal agreements with (14 agreement documents) is
+  compared with the LMOP records by `scripts/ingest_solid_waste_closure_agreements.py` into
+  `data/solid_waste_closure_comparison.json`: 3 agree within a year, 4 conflict (Florida, Juncos,
+  Toa Baja, Vega Baja), 4 carry an EPA date that has passed while LMOP still shows the site open
+  (Arecibo, Isabela, Lajas, Moca) and Santa Isabel has no LMOP record. The disagreements are
+  kept as contradictions and nothing is corrected; no entity, geometry or event changes. ECHO silently ignores its
   `p_naics` filter and its case service drops filters it does not know, so every ECHO query
   carries a filtered-versus-unfiltered control. Accepted sites export as `landfill_site`
   entities. The records are served by `GET /environmental-exposure/entities`, and the
