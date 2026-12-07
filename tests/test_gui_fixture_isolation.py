@@ -111,6 +111,28 @@ class FixtureIsolationTests(unittest.TestCase):
             )
             self.assertNotEqual(p.returncode, 0)
 
+    def test_seed_gives_workspace_the_committed_data(self):
+        # Without this the isolated backend serves an empty data/ and
+        # /municipios/summary (among others) answers 503.
+        self.assertEqual(self.invoke(SEED).returncode, 0)
+        geojson = self.home / "data/geo/pr_municipios.geojson"
+        self.assertTrue(geojson.is_file())
+        self.assertEqual(geojson.read_bytes(), (ROOT / "data/geo/pr_municipios.geojson").read_bytes())
+        self.assertFalse((self.home / "data.partial").exists())
+        # A copy, not a link: writing in the workspace cannot reach the checkout.
+        self.assertFalse(geojson.is_symlink())
+        self.assertNotEqual(geojson.stat().st_ino, (ROOT / "data/geo/pr_municipios.geojson").stat().st_ino)
+        # Outputs stay isolated: only the fixture and its marker.
+        self.assertEqual(sorted(p.name for p in self.exports.iterdir()), [".review_queue.seeded", "review_queue.json"])
+
+    def test_existing_workspace_data_is_left_alone(self):
+        own = self.home / "data"
+        own.mkdir()
+        (own / "operator.txt").write_text("operator data", encoding="utf-8")
+        self.assertEqual(self.invoke(SEED).returncode, 0)
+        self.assertEqual(sorted(p.name for p in own.iterdir()), ["operator.txt"])
+        self.assertEqual((own / "operator.txt").read_text(encoding="utf-8"), "operator data")
+
 
 if __name__ == "__main__":
     unittest.main()

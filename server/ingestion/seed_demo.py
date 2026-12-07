@@ -27,6 +27,14 @@ Without the marker a teardown could not tell a fixture apart from an export.
 The backend re-reads this file on every request (``_load_json`` is called inside
 the ``/review-queue`` handler, unlike the JSONL corpora loaded at import), so a
 seed written here is picked up without a restart.
+
+*Give the isolated backend the committed data.* ``AGUAYLUZ_DATA_HOME`` repoints
+``DATA`` as well as ``OUTPUTS`` (``server/backend/main.py``, ``aguayluz.DATA_DIR``),
+so a fresh per-run workspace would otherwise serve an empty ``data/`` and every
+data endpoint (for example ``/municipios/summary``) would answer 503. Before
+seeding, the repository's git-tracked ``data/`` files are copied into the
+workspace once. They are copied, not linked, so nothing the run writes can reach
+the checkout's own data; an existing ``<workspace>/data`` is never touched.
 """
 
 from __future__ import annotations
@@ -34,6 +42,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
+import subprocess
 import sys
 import uuid
 from pathlib import Path
@@ -45,6 +55,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 _workspace = os.getenv("AGUAYLUZ_DATA_HOME", "").strip()
 OUTPUTS = Path(_workspace) / "exports" if _workspace else REPO_ROOT / "outputs"
 
+WORKSPACE_DATA = Path(_workspace) / "data" if _workspace else REPO_ROOT / "data"
 REVIEW_QUEUE = OUTPUTS / "review_queue.json"
 # Presence of this marker is the only thing that authorises deleting the queue
 # file. It means "this run created that file", never "this file is disposable".
@@ -80,6 +91,49 @@ _ITEMS = [
 ]
 
 
+def _tracked_data_files() -> list[Path]:
+    """Repository-relative paths of the git-tracked files under ``data/``.
+
+    Falls back to every file under ``data/`` when git is unavailable (for
+    example an exported source tree), which copies more but never less.
+    """
+    try:
+        out = subprocess.run(
+            ["git", "ls-files", "-z", "--", "data"],
+            cwd=REPO_ROOT, capture_output=True, check=True, timeout=60,
+        ).stdout
+        names = [n for n in out.decode("utf-8").split("\0") if n]
+        if names:
+            return [Path(n) for n in names]
+    except (OSError, subprocess.SubprocessError, UnicodeDecodeError):
+        pass
+    source = REPO_ROOT / "data"
+    return [p.relative_to(REPO_ROOT) for p in source.rglob("*") if p.is_file()]
+
+
+def materialize_data() -> int:
+    """Copy the committed data into the workspace once; return files copied."""
+    if WORKSPACE_DATA.exists():
+        return 0
+    staging = WORKSPACE_DATA.with_name(WORKSPACE_DATA.name + ".partial")
+    if staging.exists():
+        shutil.rmtree(staging)
+    copied = 0
+    for rel in _tracked_data_files():
+        source = REPO_ROOT / rel
+        if not source.is_file():
+            continue  # tracked but deleted in the working tree
+        target = staging / rel.relative_to("data")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+        copied += 1
+    staging.mkdir(parents=True, exist_ok=True)
+    # The rename publishes the whole copy at once: a crash leaves only the
+    # ".partial" directory, never a half-filled data/ that looks complete.
+    staging.rename(WORKSPACE_DATA)
+    return copied
+
+
 def main() -> int:
     if not _workspace:
         print("seed_demo: AGUAYLUZ_DATA_HOME is required for isolated GUI parity", file=sys.stderr)
@@ -90,6 +144,16 @@ def main() -> int:
     if SEED_MARKER.exists():
         print(f"seed_demo: stale ownership marker {SEED_MARKER} — refusing to seed", file=sys.stderr)
         return 2
+
+    try:
+        copied = materialize_data()
+    except OSError as exc:
+        # The playwright config chains this with `&&`: failing here stops the
+        # backend from starting on an empty data/ and answering 503 everywhere.
+        print(f"seed_demo: could not copy committed data into {WORKSPACE_DATA}: {exc}", file=sys.stderr)
+        return 1
+    if copied:
+        print(f"seed_demo: copied {copied} committed data files to {WORKSPACE_DATA}")
 
     payload = {"total": len(_ITEMS), "offset": 0, "items": _ITEMS}
     encoded = (json.dumps(payload, indent=2) + "\n").encode("utf-8")

@@ -23,9 +23,17 @@ const backendUrl = "http://127.0.0.1:8000";
 const seedScript = path.join(repositoryRoot, "server", "ingestion", "seed_demo.py");
 // Allocate a dedicated per-run workspace; never seed the operator's outputs/.
 // The teardown inherits the same environment from the Playwright runner.
-const parityWorkspace = fs.mkdtempSync(path.join(os.tmpdir(), "aguayluz-gui-parity-"));
+// Playwright evaluates this file again in every worker process, and workers
+// inherit the runner's environment. The workspace is therefore created once,
+// under a variable only this config sets, so specs and the backend agree on it.
+// AGUAYLUZ_DATA_HOME itself is never reused: an operator's own data home must
+// not be seeded.
+if (!process.env.AGUAYLUZ_GUI_PARITY_WORKSPACE) {
+  process.env.AGUAYLUZ_GUI_PARITY_WORKSPACE = fs.mkdtempSync(path.join(os.tmpdir(), "aguayluz-gui-parity-"));
+  process.env.AGUAYLUZ_GUI_PARITY_RUN_ID = randomUUID();
+}
+const parityWorkspace = process.env.AGUAYLUZ_GUI_PARITY_WORKSPACE;
 process.env.AGUAYLUZ_DATA_HOME = parityWorkspace;
-process.env.AGUAYLUZ_GUI_PARITY_RUN_ID = randomUUID();
 const backendCommand = fs.existsSync(seedScript)
   ? "python server/ingestion/seed_demo.py && python -m uvicorn server.backend.app:app --host 127.0.0.1 --port 8000"
   : "python -m uvicorn server.backend.app:app --host 127.0.0.1 --port 8000";
