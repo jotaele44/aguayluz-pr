@@ -2,7 +2,7 @@
   "schema_version": "aguayluz.pr-iom-execution-plan/v0.1",
   "investigation": "PR-IOM",
   "vector": "PR-IOM-001",
-  "captured_at": "2026-12-01",
+  "captured_at": "2026-12-08",
   "states": [
     "open",
     "partial",
@@ -44,6 +44,7 @@
       "owner": "aguayluz-pr",
       "dependency": [],
       "evidence": [
+        "PREB-MI20240005-PREPA-HYDRO-PLAN-2024-09",
         "research/pr_iom_v0_1/asset_universe_baseline.json"
       ],
       "exit_criteria": "In-repository inventories counted and hashed; external inventories located or declared unavailable.",
@@ -151,11 +152,14 @@
       "owner": "aguayluz-pr",
       "dependency": [],
       "evidence": [
+        "GAO-26-107772",
+        "PREB-MI20210002-PW10710-SOW-2024",
         "PREB-MI20210014-F00",
-        "GAO-26-107772"
+        "PREB-MI20210014-GENERA-PARTIAL-COMPLIANCE-2026-10",
+        "PREPA-RECOVERY-SUMMIT-HYDRO-2024-09"
       ],
       "exit_criteria": "COR3 / FEMA scopes of work for equipment replacement hashed.",
-      "blocker": "FEMA PW 10710 located (71 critical components) but its scope document not retrieved; fema.gov refused automated retrieval; recovery.pr.gov returned an empty body."
+      "blocker": "PW 10710's 2024 component list located but not transcribed row by row; hydro reconstruction scopes (package 1966) await FEMA approval; fema.gov refused automated retrieval."
     },
     {
       "id": "PR-IOM-001-S10",
@@ -228,14 +232,18 @@
       "id": "PR-IOM-001-S15",
       "phase": 2,
       "title": "Reconcile historical replacements",
-      "state": "open",
+      "state": "partial",
       "owner": "aguayluz-pr",
       "dependency": [
         "PR-IOM-001-S12"
       ],
-      "evidence": [],
+      "evidence": [
+        "research/pr_iom_v0_1/replacement_status.json",
+        "PREB-MI20240005-COLLAB-REPORT-2026-02",
+        "PREB-MI20240005-COLLAB-REPORT-2026-07"
+      ],
       "exit_criteria": "Replacement history per component reconciled against outage and procurement records.",
-      "blocker": null
+      "blocker": "Replacement programmes are tracked by programme, not by serial or position; 2021 breaker lines at Cañas, Bayamón, Caguas and Manatí have no later observation."
     },
     {
       "id": "PR-IOM-001-S16",
