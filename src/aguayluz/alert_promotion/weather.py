@@ -84,6 +84,45 @@ def _areas(event: dict[str, Any]) -> list[str]:
     return parts or ["Puerto Rico"]
 
 
+# NWS county-based products (Flood Advisory, Flash Flood Warning, Hydrologic Outlook)
+# name each area "<county>, <state>" -- "Mayaguez, PR". Zone-based products (Heat
+# Advisory, Rip Current Statement, ...) name forecast zones with no suffix.
+_STATE_SUFFIX = re.compile(r",\s*([A-Za-z]{2})\s*$")
+
+
+def _municipio_names(areas: list[str]) -> list[str]:
+    """NWS area names as Puerto Rico place names.
+
+    Strips the ``", PR"`` county suffix and sets aside counties of another state (the
+    USVI ``"Saint Croix, VI"`` rides on some Puerto Rico products). Zone names carry no
+    suffix and pass through unchanged.
+    """
+    names: list[str] = []
+    for area in areas:
+        suffix = _STATE_SUFFIX.search(area)
+        if suffix is None:
+            names.append(area)
+        elif suffix.group(1).upper() == "PR":
+            names.append(area[: suffix.start()].strip())
+    return names
+
+
+def _bind_municipios(names: list[str], geo: dict[str, dict[str, Any]]) -> list[str]:
+    """The municipios an NWS alert covers, as canonical ``pr_municipios`` names.
+
+    When every area names a municipio (a county-based product) the alert binds them all.
+    Otherwise the list holds forecast zones, which are not municipios even where a zone
+    shares one's name (Culebra, Vieques), so only a municipio named first binds, as
+    before; with none the alert stays ``(unscoped)`` rather than guess the zone's extent.
+    """
+    keys = [_geo_key(name) for name in names]
+    if keys and all(key in geo for key in keys):
+        return list(dict.fromkeys(str(geo[key]["name"]) for key in keys))
+    if keys and keys[0] in geo:
+        return [str(geo[keys[0]]["name"])]
+    return ["(unscoped)"]
+
+
 def weather_alert(
     event: dict[str, Any],
     geo: dict[str, dict[str, Any]],
@@ -112,16 +151,16 @@ def weather_alert(
     sev_token = _SEVERITY_RE.search(status_text)
     severity = _apply_nws_severity(_base_severity(event_name), sev_token.group(1) if sev_token else None)
 
-    areas = _areas(event)
-    # Best-effort coordinates: use a municipio centroid only if the first area names one.
-    muni = geo[_geo_key(areas[0])]["name"] if _geo_key(areas[0]) in geo else None
-    lat, lon = _centroid(muni, geo) if muni else (None, None)
-    munis = [muni] if muni else ["(unscoped)"]
+    areas = _areas(event)  # raw NWS text: titles keep it as issued
+    names = _municipio_names(areas)
+    munis = _bind_municipios(names, geo)
+    # Best-effort coordinates: the centroid of the first bound municipio (approximate).
+    lat, lon = _centroid(munis[0], geo) if munis[0] != "(unscoped)" else (None, None)
 
     # NWS hazards are area-based (no point epicenter), so link by municipality across
     # every named area, not by radius.
     linked, sectors = link_impact(
-        None, None, areas, index, radius_km=MODULE_RADIUS_KM["WEATHER_HAZARD"]
+        None, None, names, index, radius_km=MODULE_RADIUS_KM["WEATHER_HAZARD"]
     )
 
     date = "".join(ch for ch in str(event.get("start_time") or "")[:10] if ch.isdigit())[:8] or "00000000"

@@ -27,9 +27,10 @@ generated configuration — repair is idempotent and never deletes user data.
 `desktop/config.py` declares a **Launch Pad**: a screen the shared desktop
 runtime shows after setup and before AguaYLuz starts. On it you choose:
 
-- **Guest or Operator.** Guest is read-only: you can browse every page, and the
-  app refuses review decisions, edits, incident transitions, data refreshes,
-  exports, notifications and AI queries. Operator allows them from this
+- **Guest or Operator.** Guest is read-only: you can browse every page, query
+  the map and download public GIS layers, and the app refuses review decisions,
+  edits, incident transitions, data refreshes, exports, notifications and AI
+  queries. Operator allows them from this
   computer. Operator can be protected with a passphrase. Neither mode sets
   `API_SECRET_KEY`; if you use that key, enter it on the System page as before.
 - **Open on**: any page from the sidebar.
