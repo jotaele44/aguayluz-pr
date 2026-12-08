@@ -34,7 +34,7 @@ jobs:
           git clone --depth 1 https://github.com/jotaele44/thehub-pr.git ../thehub-pr
 
       - name: Install test dependencies
-        run: python -m pip install uv && uv pip install --system -e ".[dev]"
+        run: python -m pip install uv && scripts/ci_locked_install.sh -e ".[dev]"
 
       - name: Offline contract and contradiction tests
         run: pytest -q tests/test_laguna_cartagena_live_probe.py

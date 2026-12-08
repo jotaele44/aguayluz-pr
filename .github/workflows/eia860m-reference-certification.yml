@@ -24,7 +24,7 @@ jobs:
         run: python -m pip install uv
 
       - name: Install project from pinned federation sources
-        run: uv pip install --system -e .[dev]
+        run: scripts/ci_locked_install.sh -e .[dev]
 
       - name: Acquire and certify real EIA-860M Jan/Feb bytes
         run: python scripts/certify_eia860m_reference.py --output artifacts/eia860m-reference
