@@ -36,7 +36,7 @@ jobs:
         run: python -m pip install uv
       - name: Install
         run: |
-          uv pip install --system -e .[dev]
+          scripts/ci_locked_install.sh -e .[dev]
           test ! -e "$GITHUB_WORKSPACE/../thehub-pr"
       - name: Maintenance tests
         run: pytest -q tests/test_adapter_local.py tests/test_maintenance_wiring.py

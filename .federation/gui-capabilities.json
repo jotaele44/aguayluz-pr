@@ -1376,10 +1376,11 @@
       "classification": "internal",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "Bounded keyless EPA LMOP and ECHO ingestion that freezes the Puerto Rico solid-waste (landfill) site registry (ADR-0004), with ECHO enforcement cases and facility reports kept as RAW rows and candidate bindings only and feeds the existing Environmental Exposure graph. It is an internal producer workflow run on demand to refresh a hash-pinned snapshot, not a second user control surface: the records are read through the existing GET /environmental-exposure/entities endpoint and listed, read-only, in the Solid-waste sites section of the Environmental Exposure page (covered by the environmental-exposure-graph capability). RAW source rows stay apart from canonical records, cross-source matches stay CANDIDATE_NOT_IDENTITY, a filter the source silently ignores fails closed, and the result is always OPEN.",
+      "rationale": "Bounded keyless EPA LMOP and ECHO ingestion that freezes the Puerto Rico solid-waste (landfill) site registry (ADR-0004), with ECHO enforcement cases and facility reports kept as RAW rows and candidate bindings only and feeds the existing Environmental Exposure graph. It is an internal producer workflow run on demand to refresh a hash-pinned snapshot, not a second user control surface: the records are read through the existing GET /environmental-exposure/entities endpoint and listed, read-only, in the Solid-waste sites section of the Environmental Exposure page (covered by the environmental-exposure-graph capability). RAW source rows stay apart from canonical records, cross-source matches stay CANDIDATE_NOT_IDENTITY, a filter the source silently ignores fails closed, and the result is always OPEN. EPA's September 2016 closure table is compared with the LMOP records by a second on-demand script, with every disagreement kept as a contradiction and no entity, geometry or event changed.",
       "backend": {
         "files": [
-          "src/aguayluz/solid_waste.py"
+          "src/aguayluz/solid_waste.py",
+          "src/aguayluz/solid_waste_closure.py"
         ],
         "symbols": [
           "src/aguayluz/environmental_exposure_db.py:replace_where",
@@ -1411,14 +1412,26 @@
           "src/aguayluz/solid_waste.py:read_lmop_workbook",
           "src/aguayluz/solid_waste.py:seed_candidates",
           "src/aguayluz/solid_waste.py:select_state",
-          "src/aguayluz/solid_waste.py:summarize_dfr"
+          "src/aguayluz/solid_waste.py:summarize_dfr",
+          "src/aguayluz/solid_waste_closure.py:agreements_last_updated",
+          "src/aguayluz/solid_waste_closure.py:build_closure_document",
+          "src/aguayluz/solid_waste_closure.py:build_comparison",
+          "src/aguayluz/solid_waste_closure.py:classify_closure",
+          "src/aguayluz/solid_waste_closure.py:closure_ledger",
+          "src/aguayluz/solid_waste_closure.py:municipality_of",
+          "src/aguayluz/solid_waste_closure.py:parse_agreement_documents",
+          "src/aguayluz/solid_waste_closure.py:parse_epa_status",
+          "src/aguayluz/solid_waste_closure.py:parse_fact_sheet_table",
+          "src/aguayluz/solid_waste_closure.py:stated_date"
         ]
       },
       "analysis": {
         "files": [
+          "scripts/ingest_solid_waste_closure_agreements.py",
           "scripts/ingest_solid_waste_registry.py"
         ],
         "symbols": [
+          "scripts/ingest_solid_waste_closure_agreements.py:main",
           "scripts/ingest_solid_waste_registry.py:accepted_registry_ids",
           "scripts/ingest_solid_waste_registry.py:build",
           "scripts/ingest_solid_waste_registry.py:build_enforcement",
@@ -1432,6 +1445,7 @@
       },
       "tests": {
         "contract": [
+          "tests/test_solid_waste_closure.py",
           "tests/test_solid_waste_enforcement.py",
           "tests/test_solid_waste_registry.py"
         ]

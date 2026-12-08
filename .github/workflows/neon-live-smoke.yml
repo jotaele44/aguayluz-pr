@@ -32,7 +32,7 @@ jobs:
       - name: Fetch shared federation packages (thehub-pr sibling)
         run: git clone --depth 1 https://github.com/jotaele44/thehub-pr.git ../thehub-pr
       - name: Install runtime
-        run: python -m pip install uv && uv pip install --system -e ".[dev]"
+        run: python -m pip install uv && scripts/ci_locked_install.sh -e ".[dev]"
       - name: Failure-classification regression gate
         run: |
           python - <<'PY'
