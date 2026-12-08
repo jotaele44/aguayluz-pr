@@ -42,7 +42,7 @@ fortnight). None is wired; each passed one leg of the pre-registered test but no
 |---|---|---|
 | MRMS radar-only QPE (CARIB domain, `mrms.ncep.noaa.gov/2D/CARIB/`) | Not wired (display only, ADR-0005) | 4 min p90 latency, whole island. A 10 mm basin hour leads the detector on 75% of Fiona crossings but fires 0.81 times per basin per 30 dry days without a rise; 20 mm is quiet but leads on 21% |
 | MRMS FLASH CREST max unit streamflow (CARIB) | Not wired (display only, ADR-0005) | 1 min p90 latency, no gaps at Fiona landfall. A basin maximum of 2 m³ s⁻¹ km⁻² leads on 75% but fires 1.55 times per basin per 30 dry days; 6 is quiet but leads on 46%. Thresholds are CONUS-derived |
-| NWM short-range for PR via NWPS reaches (`/nwps/v1/reaches/{reachId}/streamflow`) | Not wired (display only, ADR-0005) | 76 of 76 gauge reaches, 48 hourly values, four cycles a day, served by NWPS about 3.5 h after the cycle time (AWS files complete 147–199 min after it, NWPS 12–18 min later). Fiona was forecast a day or more ahead, but only 1 of 3 convective warnings was caught, and it forecast the action flow without a river rise 5 times per reach per 30 dry days |
+| NWM short-range for PR via NWPS reaches (`/nwps/v1/reaches/{reachId}/streamflow`) | Not wired (display only, ADR-0005) | 76 of 76 gauge reaches, 48 hourly values, four cycles a day, served by NWPS about 3.5 h after the cycle time (AWS files complete 147–199 min after it, NWPS 12–18 min later). Fiona was forecast a day or more ahead, but at the warned gauges it forecast only 1 of the 2 convective warnings that reached action flow, and it forecast the action flow without a river rise 5 times per reach per 30 dry days |
 
 ## NWPS river gauges (wired)
 
