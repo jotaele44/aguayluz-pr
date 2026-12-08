@@ -1,0 +1,4503 @@
+{
+ "started_at": "2026-12-06T15:33:25Z",
+ "mrms": {
+  "products": {
+   "RadarOnly_QPE_15M": {
+    "ncep_listing_url": "https://mrms.ncep.noaa.gov/2D/CARIB/RadarOnly_QPE_15M/",
+    "nominal_cadence_minutes": 15,
+    "listed_files": 102,
+    "valid_first": "2026-12-05T14:00:00Z",
+    "valid_last": "2026-12-06T15:15:00Z",
+    "cadence_minutes": {
+     "n": 101,
+     "min": 15.0,
+     "p50": 15.0,
+     "p90": 15.0,
+     "max": 15.0
+    },
+    "latency_minutes_listing_floor": {
+     "n": 102,
+     "min": 4.0,
+     "p50": 4.0,
+     "p90": 4.0,
+     "max": 4.0
+    },
+    "latency_minutes_head_exact": {
+     "n": 6,
+     "min": 4.12,
+     "p50": 4.21,
+     "p90": 4.25,
+     "max": 4.38
+    },
+    "listing_minute_vs_head_mismatches": 0,
+    "sample_file": "raw/mrms/MRMS_RadarOnly_QPE_15M_00.00_20261206-151500.grib2.gz",
+    "decode": {
+     "messages": 1,
+     "name": "unknown",
+     "shortName": "unknown",
+     "units": "unknown",
+     "parameterCategory": 6,
+     "parameterNumber": 45,
+     "discipline": 209,
+     "dataDate": 20261206,
+     "dataTime": 1515,
+     "validDate": null,
+     "grid": {
+      "Nj": 1500,
+      "Ni": 3000,
+      "lat_first": 24.995,
+      "lon_first": 270.005,
+      "lat_last": 10.005,
+      "lon_last": 299.994999,
+      "dlat": 0.01,
+      "dlon": 0.01,
+      "gridType": "regular_ll",
+      "packingType": "grid_png"
+     },
+     "pr_bbox": {
+      "cells": 19250,
+      "nan": 0,
+      "negative_codes": {
+       "-3.0": 1
+      },
+      "zero": 19223,
+      "positive": 26,
+      "positive_max": 0.8,
+      "positive_mean": 0.288
+     },
+     "pr_land": {
+      "cells": 7616,
+      "nan": 0,
+      "negative_codes": {
+       "-3.0": 1
+      },
+      "zero": 7589,
+      "positive": 26,
+      "positive_max": 0.8,
+      "positive_mean": 0.288
+     }
+    },
+    "aws_mirror_today": {
+     "day": "20261206",
+     "objects": 62,
+     "latency_minutes": {
+      "n": 62,
+      "min": 4.08,
+      "p50": 4.2,
+      "p90": 4.33,
+      "max": 4.85
+     }
+    }
+   },
+   "RadarOnly_QPE_01H": {
+    "ncep_listing_url": "https://mrms.ncep.noaa.gov/2D/CARIB/RadarOnly_QPE_01H/",
+    "nominal_cadence_minutes": 2,
+    "listed_files": 765,
+    "valid_first": "2026-12-05T14:00:00Z",
+    "valid_last": "2026-12-06T15:30:00Z",
+    "cadence_minutes": {
+     "n": 764,
+     "min": 2.0,
+     "p50": 2.0,
+     "p90": 2.0,
+     "max": 4.0
+    },
+    "latency_minutes_listing_floor": {
+     "n": 765,
+     "min": 2.0,
+     "p50": 2.0,
+     "p90": 2.0,
+     "max": 3.0
+    },
+    "latency_minutes_head_exact": {
+     "n": 6,
+     "min": 2.35,
+     "p50": 2.35,
+     "p90": 2.35,
+     "max": 2.42
+    },
+    "listing_minute_vs_head_mismatches": 0,
+    "sample_file": "raw/mrms/MRMS_RadarOnly_QPE_01H_00.00_20261206-153000.grib2.gz",
+    "decode": {
+     "messages": 1,
+     "name": "unknown",
+     "shortName": "unknown",
+     "units": "unknown",
+     "parameterCategory": 6,
+     "parameterNumber": 2,
+     "discipline": 209,
+     "dataDate": 20261206,
+     "dataTime": 1530,
+     "validDate": null,
+     "grid": {
+      "Nj": 1500,
+      "Ni": 3000,
+      "lat_first": 24.995,
+      "lon_first": 270.005,
+      "lat_last": 10.005,
+      "lon_last": 299.994999,
+      "dlat": 0.01,
+      "dlon": 0.01,
+      "gridType": "regular_ll",
+      "packingType": "grid_png"
+     },
+     "pr_bbox": {
+      "cells": 19250,
+      "nan": 0,
+      "negative_codes": {
+       "-3.0": 1
+      },
+      "zero": 19188,
+      "positive": 61,
+      "positive_max": 3.3,
+      "positive_mean": 0.533
+     },
+     "pr_land": {
+      "cells": 7616,
+      "nan": 0,
+      "negative_codes": {
+       "-3.0": 1
+      },
+      "zero": 7558,
+      "positive": 57,
+      "positive_max": 3.3,
+      "positive_mean": 0.56
+     }
+    },
+    "aws_mirror_today": {
+     "day": "20261206",
+     "objects": 465,
+     "latency_minutes": {
+      "n": 465,
+      "min": 2.23,
+      "p50": 2.45,
+      "p90": 2.88,
+      "max": 3.87
+     }
+    }
+   },
+   "MultiSensor_QPE_01H_Pass1": {
+    "ncep_listing_url": "https://mrms.ncep.noaa.gov/2D/CARIB/MultiSensor_QPE_01H_Pass1/",
+    "nominal_cadence_minutes": 60,
+    "listed_files": 26,
+    "valid_first": "2026-12-05T14:00:00Z",
+    "valid_last": "2026-12-06T15:00:00Z",
+    "cadence_minutes": {
+     "n": 25,
+     "min": 60.0,
+     "p50": 60.0,
+     "p90": 60.0,
+     "max": 60.0
+    },
+    "latency_minutes_listing_floor": {
+     "n": 26,
+     "min": 14.0,
+     "p50": 14.0,
+     "p90": 14.0,
+     "max": 14.0
+    },
+    "latency_minutes_head_exact": {
+     "n": 6,
+     "min": 14.3,
+     "p50": 14.56,
+     "p90": 14.85,
+     "max": 14.97
+    },
+    "listing_minute_vs_head_mismatches": 0,
+    "sample_file": "raw/mrms/MRMS_MultiSensor_QPE_01H_Pass1_00.00_20261206-150000.grib2.gz",
+    "decode": {
+     "messages": 1,
+     "name": "unknown",
+     "shortName": "unknown",
+     "units": "unknown",
+     "parameterCategory": 6,
+     "parameterNumber": 30,
+     "discipline": 209,
+     "dataDate": 20261206,
+     "dataTime": 1500,
+     "validDate": null,
+     "grid": {
+      "Nj": 1500,
+      "Ni": 3000,
+      "lat_first": 24.995,
+      "lon_first": 270.005,
+      "lat_last": 10.005,
+      "lon_last": 299.994999,
+      "dlat": 0.01,
+      "dlon": 0.01,
+      "gridType": "regular_ll",
+      "packingType": "grid_png"
+     },
+     "pr_bbox": {
+      "cells": 19250,
+      "nan": 0,
+      "negative_codes": {
+       "-3.0": 1
+      },
+      "zero": 19178,
+      "positive": 71,
+      "positive_max": 0.3,
+      "positive_mean": 0.155
+     },
+     "pr_land": {
+      "cells": 7616,
+      "nan": 0,
+      "negative_codes": {
+       "-3.0": 1
+      },
+      "zero": 7578,
+      "positive": 37,
+      "positive_max": 0.3,
+      "positive_mean": 0.157
+     }
+    },
+    "aws_mirror_today": {
+     "day": "20261206",
+     "objects": 16,
+     "latency_minutes": {
+      "n": 16,
+      "min": 14.33,
+      "p50": 14.46,
+      "p90": 15.02,
+      "max": 15.87
+     }
+    }
+   },
+   "MultiSensor_QPE_01H_Pass2": {
+    "ncep_listing_url": "https://mrms.ncep.noaa.gov/2D/CARIB/MultiSensor_QPE_01H_Pass2/",
+    "nominal_cadence_minutes": 60,
+    "listed_files": 25,
+    "valid_first": "2026-12-05T14:00:00Z",
+    "valid_last": "2026-12-06T14:00:00Z",
+    "cadence_minutes": {
+     "n": 24,
+     "min": 60.0,
+     "p50": 60.0,
+     "p90": 60.0,
+     "max": 60.0
+    },
+    "latency_minutes_listing_floor": {
+     "n": 25,
+     "min": 55.0,
+     "p50": 55.0,
+     "p90": 55.0,
+     "max": 56.0
+    },
+    "latency_minutes_head_exact": {
+     "n": 6,
+     "min": 55.28,
+     "p50": 55.39,
+     "p90": 55.9,
+     "max": 56.0
+    },
+    "listing_minute_vs_head_mismatches": 0,
+    "sample_file": "raw/mrms/MRMS_MultiSensor_QPE_01H_Pass2_00.00_20261206-140000.grib2.gz",
+    "decode": {
+     "messages": 1,
+     "name": "unknown",
+     "shortName": "unknown",
+     "units": "unknown",
+     "parameterCategory": 6,
+     "parameterNumber": 37,
+     "discipline": 209,
+     "dataDate": 20261206,
+     "dataTime": 1400,
+     "validDate": null,
+     "grid": {
+      "Nj": 1500,
+      "Ni": 3000,
+      "lat_first": 24.995,
+      "lon_first": 270.005,
+      "lat_last": 10.005,
+      "lon_last": 299.994999,
+      "dlat": 0.01,
+      "dlon": 0.01,
+      "gridType": "regular_ll",
+      "packingType": "grid_png"
+     },
+     "pr_bbox": {
+      "cells": 19250,
+      "nan": 0,
+      "negative_codes": {
+       "-3.0": 1
+      },
+      "zero": 19100,
+      "positive": 149,
+      "positive_max": 1.5,
+      "positive_mean": 0.231
+     },
+     "pr_land": {
+      "cells": 7616,
+      "nan": 0,
+      "negative_codes": {
+       "-3.0": 1
+      },
+      "zero": 7546,
+      "positive": 69,
+      "positive_max": 0.6,
+      "positive_mean": 0.184
+     }
+    },
+    "aws_mirror_today": {
+     "day": "20261206",
+     "objects": 15,
+     "latency_minutes": {
+      "n": 15,
+      "min": 55.25,
+      "p50": 55.4,
+      "p90": 55.97,
+      "max": 56.02
+     }
+    }
+   },
+   "PrecipRate": {
+    "ncep_listing_url": "https://mrms.ncep.noaa.gov/2D/CARIB/PrecipRate/",
+    "nominal_cadence_minutes": 2,
+    "listed_files": 765,
+    "valid_first": "2026-12-05T14:00:00Z",
+    "valid_last": "2026-12-06T15:30:00Z",
+    "cadence_minutes": {
+     "n": 764,
+     "min": 2.0,
+     "p50": 2.0,
+     "p90": 2.0,
+     "max": 4.0
+    },
+    "latency_minutes_listing_floor": {
+     "n": 765,
+     "min": 2.0,
+     "p50": 2.0,
+     "p90": 2.0,
+     "max": 3.0
+    },
+    "latency_minutes_head_exact": {
+     "n": 6,
+     "min": 2.35,
+     "p50": 2.35,
+     "p90": 2.35,
+     "max": 2.42
+    },
+    "listing_minute_vs_head_mismatches": 0,
+    "sample_file": "raw/mrms/MRMS_PrecipRate_00.00_20261206-153000.grib2.gz",
+    "decode": {
+     "messages": 1,
+     "name": "unknown",
+     "shortName": "unknown",
+     "units": "unknown",
+     "parameterCategory": 6,
+     "parameterNumber": 1,
+     "discipline": 209,
+     "dataDate": 20261206,
+     "dataTime": 1530,
+     "validDate": null,
+     "grid": {
+      "Nj": 1500,
+      "Ni": 3000,
+      "lat_first": 24.995,
+      "lon_first": 270.005,
+      "lat_last": 10.005,
+      "lon_last": 299.994999,
+      "dlat": 0.01,
+      "dlon": 0.01,
+      "gridType": "regular_ll",
+      "packingType": "grid_png"
+     },
+     "pr_bbox": {
+      "cells": 19250,
+      "nan": 0,
+      "negative_codes": {
+       "-3.0": 1
+      },
+      "zero": 19222,
+      "positive": 27,
+      "positive_max": 13.7,
+      "positive_mean": 2.637
+     },
+     "pr_land": {
+      "cells": 7616,
+      "nan": 0,
+      "negative_codes": {
+       "-3.0": 1
+      },
+      "zero": 7588,
+      "positive": 27,
+      "positive_max": 13.7,
+      "positive_mean": 2.637
+     }
+    },
+    "aws_mirror_today": {
+     "day": "20261206",
+     "objects": 465,
+     "latency_minutes": {
+      "n": 465,
+      "min": 2.22,
+      "p50": 2.43,
+      "p90": 2.87,
+      "max": 3.87
+     }
+    }
+   },
+   "RadarQualityIndex": {
+    "ncep_listing_url": "https://mrms.ncep.noaa.gov/2D/CARIB/RadarQualityIndex/",
+    "nominal_cadence_minutes": 2,
+    "listed_files": 766,
+    "valid_first": "2026-12-05T14:02:00Z",
+    "valid_last": "2026-12-06T15:32:00Z",
+    "cadence_minutes": {
+     "n": 765,
+     "min": 2.0,
+     "p50": 2.0,
+     "p90": 2.0,
+     "max": 2.0
+    },
+    "latency_minutes_listing_floor": {
+     "n": 766,
+     "min": 0.0,
+     "p50": 0.0,
+     "p90": 0.0,
+     "max": 1.0
+    },
+    "latency_minutes_head_exact": {
+     "n": 6,
+     "min": 0.33,
+     "p50": 0.35,
+     "p90": 0.35,
+     "max": 0.42
+    },
+    "listing_minute_vs_head_mismatches": 0,
+    "sample_file": "raw/mrms/MRMS_RadarQualityIndex_00.00_20261206-153200.grib2.gz",
+    "decode": {
+     "messages": 1,
+     "name": "unknown",
+     "shortName": "unknown",
+     "units": "unknown",
+     "parameterCategory": 8,
+     "parameterNumber": 0,
+     "discipline": 209,
+     "dataDate": 20261206,
+     "dataTime": 1532,
+     "validDate": null,
+     "grid": {
+      "Nj": 1500,
+      "Ni": 3000,
+      "lat_first": 24.995,
+      "lon_first": 270.005,
+      "lat_last": 10.005,
+      "lon_last": 299.994999,
+      "dlat": 0.01,
+      "dlon": 0.01,
+      "gridType": "regular_ll",
+      "packingType": "grid_png"
+     },
+     "pr_bbox": {
+      "cells": 19250,
+      "nan": 0,
+      "negative_codes": {
+       "-3.0": 1
+      },
+      "zero": 0,
+      "positive": 19249,
+      "positive_max": 1.0,
+      "positive_mean": 0.849
+     },
+     "pr_land": {
+      "cells": 7616,
+      "nan": 0,
+      "negative_codes": {
+       "-3.0": 1
+      },
+      "zero": 0,
+      "positive": 7615,
+      "positive_max": 1.0,
+      "positive_mean": 0.958
+     }
+    },
+    "aws_mirror_today": {
+     "day": "20261206",
+     "objects": 467,
+     "latency_minutes": {
+      "n": 467,
+      "min": 0.27,
+      "p50": 0.48,
+      "p90": 0.92,
+      "max": 1.87
+     }
+    }
+   },
+   "FLASH_CREST_MAXUNITSTREAMFLOW": {
+    "ncep_listing_url": "https://mrms.ncep.noaa.gov/2D/CARIB/FLASH_CREST_MAXUNITSTREAMFLOW/",
+    "nominal_cadence_minutes": 10,
+    "listed_files": 154,
+    "valid_first": "2026-12-05T14:00:00Z",
+    "valid_last": "2026-12-06T15:30:00Z",
+    "cadence_minutes": {
+     "n": 153,
+     "min": 10.0,
+     "p50": 10.0,
+     "p90": 10.0,
+     "max": 10.0
+    },
+    "latency_minutes_listing_floor": {
+     "n": 154,
+     "min": 0.0,
+     "p50": 1.0,
+     "p90": 1.0,
+     "max": 2.0
+    },
+    "latency_minutes_head_exact": {
+     "n": 6,
+     "min": 0.95,
+     "p50": 0.97,
+     "p90": 0.97,
+     "max": 1.45
+    },
+    "listing_minute_vs_head_mismatches": 0,
+    "sample_file": "raw/mrms/MRMS_FLASH_CREST_MAXUNITSTREAMFLOW_00.00_20261206-153000.grib2.gz",
+    "decode": {
+     "messages": 1,
+     "name": "unknown",
+     "shortName": "unknown",
+     "units": "unknown",
+     "parameterCategory": 12,
+     "parameterNumber": 0,
+     "discipline": 209,
+     "dataDate": 20261206,
+     "dataTime": 1530,
+     "validDate": null,
+     "grid": {
+      "Nj": 3000,
+      "Ni": 6000,
+      "lat_first": 24.995,
+      "lon_first": 270.004997,
+      "lat_last": 10.005,
+      "lon_last": 299.994998,
+      "dlat": 0.005,
+      "dlon": 0.005,
+      "gridType": "regular_ll",
+      "packingType": "grid_png"
+     },
+     "pr_bbox": {
+      "cells": 77000,
+      "nan": 0,
+      "negative_codes": {
+       "-9999.0": 46339
+      },
+      "zero": 30204,
+      "positive": 457,
+      "positive_max": 0.2,
+      "positive_mean": 0.101
+     },
+     "pr_land": {
+      "cells": 30499,
+      "nan": 0,
+      "negative_codes": {
+       "-9999.0": 269
+      },
+      "zero": 29776,
+      "positive": 454,
+      "positive_max": 0.2,
+      "positive_mean": 0.101
+     }
+    },
+    "aws_mirror_today": {
+     "day": "20261206",
+     "objects": 94,
+     "latency_minutes": {
+      "n": 94,
+      "min": 0.88,
+      "p50": 1.27,
+      "p90": 1.42,
+      "max": 1.63
+     }
+    }
+   },
+   "FLASH_QPE_FFG01H": {
+    "ncep_listing_url": "https://mrms.ncep.noaa.gov/2D/CARIB/FLASH_QPE_FFG01H/",
+    "nominal_cadence_minutes": 2,
+    "listed_files": 766,
+    "valid_first": "2026-12-05T13:56:00Z",
+    "valid_last": "2026-12-06T15:28:00Z",
+    "cadence_minutes": {
+     "n": 765,
+     "min": 2.0,
+     "p50": 2.0,
+     "p90": 2.0,
+     "max": 4.0
+    },
+    "latency_minutes_listing_floor": {
+     "n": 766,
+     "min": 2.0,
+     "p50": 4.0,
+     "p90": 5.0,
+     "max": 7.0
+    },
+    "latency_minutes_head_exact": {
+     "n": 6,
+     "min": 4.47,
+     "p50": 4.47,
+     "p90": 4.47,
+     "max": 5.47
+    },
+    "listing_minute_vs_head_mismatches": 0,
+    "sample_file": "raw/mrms/MRMS_FLASH_QPE_FFG01H_00.00_20261206-152800.grib2.gz",
+    "decode": {
+     "messages": 1,
+     "name": "unknown",
+     "shortName": "unknown",
+     "units": "unknown",
+     "parameterCategory": 12,
+     "parameterNumber": 26,
+     "discipline": 209,
+     "dataDate": 20261206,
+     "dataTime": 1528,
+     "validDate": null,
+     "grid": {
+      "Nj": 1500,
+      "Ni": 3000,
+      "lat_first": 24.995,
+      "lon_first": 270.004997,
+      "lat_last": 10.005,
+      "lon_last": 299.994998,
+      "dlat": 0.01,
+      "dlon": 0.01,
+      "gridType": "regular_ll",
+      "packingType": "grid_png"
+     },
+     "pr_bbox": {
+      "cells": 19250,
+      "nan": 0,
+      "negative_codes": {
+       "-999.0": 11614
+      },
+      "zero": 7623,
+      "positive": 13,
+      "positive_max": 15.0,
+      "positive_mean": 6.923
+     },
+     "pr_land": {
+      "cells": 7616,
+      "nan": 0,
+      "negative_codes": {
+       "-999.0": 73
+      },
+      "zero": 7530,
+      "positive": 13,
+      "positive_max": 15.0,
+      "positive_mean": 6.923
+     }
+    },
+    "aws_mirror_today": {
+     "day": "20261206",
+     "objects": 464,
+     "latency_minutes": {
+      "n": 464,
+      "min": 2.63,
+      "p50": 4.75,
+      "p90": 5.7,
+      "max": 6.35
+     }
+    }
+   },
+   "FLASH_QPE_ARI01H": {
+    "ncep_listing_url": "https://mrms.ncep.noaa.gov/2D/CARIB/FLASH_QPE_ARI01H/",
+    "nominal_cadence_minutes": 2,
+    "listed_files": 766,
+    "valid_first": "2026-12-05T13:56:00Z",
+    "valid_last": "2026-12-06T15:28:00Z",
+    "cadence_minutes": {
+     "n": 765,
+     "min": 2.0,
+     "p50": 2.0,
+     "p90": 2.0,
+     "max": 4.0
+    },
+    "latency_minutes_listing_floor": {
+     "n": 766,
+     "min": 2.0,
+     "p50": 4.0,
+     "p90": 5.0,
+     "max": 7.0
+    },
+    "latency_minutes_head_exact": {
+     "n": 6,
+     "min": 4.47,
+     "p50": 4.47,
+     "p90": 4.47,
+     "max": 5.47
+    },
+    "listing_minute_vs_head_mismatches": 0,
+    "sample_file": "raw/mrms/MRMS_FLASH_QPE_ARI01H_00.00_20261206-152800.grib2.gz",
+    "decode": {
+     "messages": 1,
+     "name": "unknown",
+     "shortName": "unknown",
+     "units": "unknown",
+     "parameterCategory": 12,
+     "parameterNumber": 15,
+     "discipline": 209,
+     "dataDate": 20261206,
+     "dataTime": 1528,
+     "validDate": null,
+     "grid": {
+      "Nj": 1500,
+      "Ni": 3000,
+      "lat_first": 24.995,
+      "lon_first": 270.004997,
+      "lat_last": 10.005,
+      "lon_last": 299.994998,
+      "dlat": 0.01,
+      "dlon": 0.01,
+      "gridType": "regular_ll",
+      "packingType": "grid_png"
+     },
+     "pr_bbox": {
+      "cells": 19250,
+      "nan": 0,
+      "negative_codes": {
+       "-999.0": 10470
+      },
+      "zero": 8780,
+      "positive": 0,
+      "positive_max": null,
+      "positive_mean": null
+     },
+     "pr_land": {
+      "cells": 7616,
+      "nan": 0,
+      "negative_codes": {
+       "-999.0": 50
+      },
+      "zero": 7566,
+      "positive": 0,
+      "positive_max": null,
+      "positive_mean": null
+     }
+    },
+    "aws_mirror_today": {
+     "day": "20261206",
+     "objects": 464,
+     "latency_minutes": {
+      "n": 464,
+      "min": 2.63,
+      "p50": 4.73,
+      "p90": 5.65,
+      "max": 6.35
+     }
+    }
+   }
+  }
+ },
+ "mrms_archive": {
+  "RadarOnly_QPE_15M": {
+   "date_prefixes": 2245,
+   "first": "20201014",
+   "last": "20261206",
+   "event_days": {
+    "20220917": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 4827614
+    },
+    "20220918": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 8336546
+    },
+    "20220919": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 8345421
+    },
+    "20260809": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 2265715
+    },
+    "20260810": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 1176278
+    },
+    "20260919": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 3414832
+    },
+    "20260920": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 2332295
+    },
+    "20261119": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 2444933
+    },
+    "20261120": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 1282551
+    },
+    "20260201": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 1626319
+    },
+    "20260202": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 2315576
+    },
+    "20260203": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 1198631
+    },
+    "20260204": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 1239145
+    },
+    "20260205": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 1590303
+    },
+    "20260206": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 888836
+    },
+    "20260207": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 1199161
+    },
+    "20260208": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 1262829
+    },
+    "20260209": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 1063839
+    },
+    "20260210": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 1060375
+    },
+    "20260211": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 982513
+    },
+    "20260212": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 2462942
+    },
+    "20260213": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 1280122
+    },
+    "20260214": {
+     "files": 96,
+     "expected": 96,
+     "bytes": 1431203
+    }
+   }
+  },
+  "MultiSensor_QPE_01H_Pass2": {
+   "date_prefixes": 2245,
+   "first": "20201014",
+   "last": "20261206",
+   "event_days": {
+    "20220917": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 1808109
+    },
+    "20220918": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 2823404
+    },
+    "20220919": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 2853957
+    },
+    "20260809": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 935146
+    },
+    "20260810": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 400207
+    },
+    "20260919": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 1204872
+    },
+    "20260920": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 868981
+    },
+    "20261119": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 908090
+    },
+    "20261120": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 412036
+    },
+    "20260201": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 538415
+    },
+    "20260202": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 800304
+    },
+    "20260203": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 340807
+    },
+    "20260204": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 371950
+    },
+    "20260205": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 502487
+    },
+    "20260206": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 232352
+    },
+    "20260207": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 342851
+    },
+    "20260208": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 381190
+    },
+    "20260209": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 286004
+    },
+    "20260210": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 293353
+    },
+    "20260211": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 267323
+    },
+    "20260212": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 830052
+    },
+    "20260213": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 427813
+    },
+    "20260214": {
+     "files": 24,
+     "expected": 24,
+     "bytes": 492320
+    }
+   }
+  },
+  "FLASH_CREST_MAXUNITSTREAMFLOW": {
+   "date_prefixes": 2245,
+   "first": "20201014",
+   "last": "20261206",
+   "event_days": {
+    "20220917": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 21994296
+    },
+    "20220918": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 26412898
+    },
+    "20220919": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 27706589
+    },
+    "20260809": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 21221433
+    },
+    "20260810": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 20533123
+    },
+    "20260919": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 22823342
+    },
+    "20260920": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 21684647
+    },
+    "20261119": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 20418871
+    },
+    "20261120": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 19845080
+    },
+    "20260201": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 19152776
+    },
+    "20260202": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 20189269
+    },
+    "20260203": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 19372164
+    },
+    "20260204": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 19283043
+    },
+    "20260205": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 18956568
+    },
+    "20260206": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 18746684
+    },
+    "20260207": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 18807574
+    },
+    "20260208": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 19190849
+    },
+    "20260209": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 18928442
+    },
+    "20260210": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 18891330
+    },
+    "20260211": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 18768494
+    },
+    "20260212": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 19304245
+    },
+    "20260213": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 18962788
+    },
+    "20260214": {
+     "files": 144,
+     "expected": 144,
+     "bytes": 19145882
+    }
+   }
+  },
+  "FLASH_QPE_FFG01H": {
+   "date_prefixes": 2245,
+   "first": "20201014",
+   "last": "20261206",
+   "event_days": {
+    "20220917": {
+     "files": 720,
+     "expected": 720,
+     "bytes": 3021327
+    },
+    "20220918": {
+     "files": 720,
+     "expected": 720,
+     "bytes": 4504068
+    },
+    "20220919": {
+     "files": 720,
+     "expected": 720,
+     "bytes": 4536690
+    },
+    "20260809": {
+     "files": 720,
+     "expected": 720,
+     "bytes": 1599517
+    },
+    "20260810": {
+     "files": 720,
+     "expected": 720,
+     "bytes": 1228313
+    },
+    "20260919": {
+     "files": 720,
+     "expected": 720,
+     "bytes": 1692558
+    },
+    "20260920": {
+     "files": 720,
+     "expected": 720,
+     "bytes": 1541537
+    },
+    "20261119": {
+     "files": 720,
+     "expected": 720,
+     "bytes": 1700537
+    },
+    "20261120": {
+     "files": 720,
+     "expected": 720,
+     "bytes": 1621849
+    },
+    "20260201": {
+     "files": 720,
+     "expected": 720,
+     "bytes": 1926103
+    },
+    "20260202": {
+     "files": 719,
+     "expected": 720,
+     "bytes": 2763642
+    },
+    "20260203": {
+     "files": 719,
+     "expected": 720,
+     "bytes": 2028545
+    },
+    "20260204": {
+     "files": 720,
+     "expected": 720,
+     "bytes": 1978387
+    },
+    "20260205": {
+     "files": 720,
+     "expected": 720,
+     "bytes": 1455883
+    },
+    "20260206": {
+     "files": 720,
+     "expected": 720,
+     "bytes": 1260961
+    },
+    "20260207": {
+     "files": 720,
+     "expected": 720,
+     "bytes": 1507564
+    },
+    "20260208": {
+     "files": 720,
+     "expected": 720,
+     "bytes": 1771217
+    },
+    "20260209": {
+     "files": 720,
+     "expected": 720,
+     "bytes": 1568302
+    },
+    "20260210": {
+     "files": 720,
+     "expected": 720,
+     "bytes": 1414213
+    },
+    "20260211": {
+     "files": 720,
+     "expected": 720,
+     "bytes": 1348506
+    },
+    "20260212": {
+     "files": 720,
+     "expected": 720,
+     "bytes": 1812361
+    },
+    "20260213": {
+     "files": 720,
+     "expected": 720,
+     "bytes": 1379666
+    },
+    "20260214": {
+     "files": 720,
+     "expected": 720,
+     "bytes": 1933447
+    }
+   }
+  }
+ },
+ "nwps": {
+  "reaches": 76,
+  "arithmetic": {
+   "with_short_range": 76,
+   "without_short_range": 0,
+   "error": 0
+  },
+  "reference_times_short_range": [
+   "2026-12-06T06:00:00Z",
+   "2026-12-06T12:00:00Z"
+  ],
+  "medium_or_long_range_nonempty": 0,
+  "gauge_MOCP4_stage_forecast_points": 0,
+  "gauge_MOCP4_stage_forecast_issued": "0001-01-01T00:00:00Z",
+  "rows": [
+   {
+    "reach_id": "800024049",
+    "gauges": [
+     {
+      "lid": "SEBP4",
+      "usgs_id": "50144000",
+      "action_flow_cfs": 9850.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:33:53Z",
+    "streamflow_sha256": "d46a3bfee0886c0b7b05066e1951d891fac22a5912fba196229d09628da152ff",
+    "name": "R\u00edo Grande de A\u00f1asco",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 249.32
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 228.49
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800024351",
+    "gauges": [
+     {
+      "lid": "GYAP4",
+      "usgs_id": "50124200",
+      "action_flow_cfs": 972.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:33:54Z",
+    "streamflow_sha256": "4d21e45f55a9bbf203e2b051826f4db8ede0a1477103e67f294ff9f53d2912f2",
+    "name": "R\u00edo Guayanilla",
+    "streamflow_offered": [
+     "short_range",
+     "analysis_assimilation"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 8.12
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 16.95
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800024543",
+    "gauges": [
+     {
+      "lid": "ARHP4",
+      "usgs_id": "50027000",
+      "action_flow_cfs": 1086.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:33:55Z",
+    "streamflow_sha256": "8452eaa804b584f618ec9b142c566f8e8f6352cf514e2d02b786ff0fb0d27a38",
+    "name": "R\u00edo Lim\u00f3n",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 49.44
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 68.51
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800024762",
+    "gauges": [
+     {
+      "lid": "TOVP4",
+      "usgs_id": "50110900",
+      "action_flow_cfs": 900.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:33:55Z",
+    "streamflow_sha256": "34415e27e54f2e039531d0ceb90e324ab765abb0a6cd74d4b44fc881ac4b2388",
+    "name": "R\u00edo Toa Vaca",
+    "streamflow_offered": [
+     "short_range",
+     "analysis_assimilation"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 13.07
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 14.83
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800025099",
+    "gauges": [
+     {
+      "lid": "NASP4",
+      "usgs_id": "50045010",
+      "action_flow_cfs": 2474.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:33:56Z",
+    "streamflow_sha256": "4cc22b2a503d342d55a4381fa90cd0261e1727934081ef5a161b4c28f65fd762",
+    "name": "R\u00edo de la Plata",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 2.12
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 147.97
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800025122",
+    "gauges": [
+     {
+      "lid": "SAMP4",
+      "usgs_id": "50100450",
+      "action_flow_cfs": 1834.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:33:57Z",
+    "streamflow_sha256": "389a67c2438ce1f14ab47d83d3eb33a9e55c67c6f694af48bc39d9483e4825b7",
+    "name": "R\u00edo Majada",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 0.71
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 2.12
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800025133",
+    "gauges": [
+     {
+      "lid": "COMP4",
+      "usgs_id": "50043800",
+      "action_flow_cfs": 2704.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:33:57Z",
+    "streamflow_sha256": "816cc07c1649b72c6fd37526851e722ac08d20e8be1c3e5361d19da0e8c915a2",
+    "name": "R\u00edo de la Plata",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 61.09
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 113.71
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800025251",
+    "gauges": [
+     {
+      "lid": "CIFP4",
+      "usgs_id": "50047535",
+      "action_flow_cfs": null
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:33:57Z",
+    "streamflow_sha256": "07aa949c068fe9359bc3bd1f2006fc55556094521b5fd8c48543e34a2c20974b",
+    "name": "R\u00edo Clavijo",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 1.77
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 1.06
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800025933",
+    "gauges": [
+     {
+      "lid": "CMAP4",
+      "usgs_id": "50014800",
+      "action_flow_cfs": 2288.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:33:57Z",
+    "streamflow_sha256": "096bf0d9f6b93fe2e5377f05c4420b70834f95c54c21aacd8e59f9e31a8ebdb8",
+    "name": "R\u00edo Camuy",
+    "streamflow_offered": [
+     "short_range",
+     "analysis_assimilation"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 75.93
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 77.69
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800026595",
+    "gauges": [
+     {
+      "lid": "UTHP4",
+      "usgs_id": "50028000",
+      "action_flow_cfs": 1090.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:33:57Z",
+    "streamflow_sha256": "534956743e19dae919f40be94714bc606f8d4db8124b5839d1ee5d7dd20e84ad",
+    "name": "R\u00edo Tanam\u00e1",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 28.6
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 46.62
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800027269",
+    "gauges": [
+     {
+      "lid": "AIBP4",
+      "usgs_id": "50043000",
+      "action_flow_cfs": 3880.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:33:58Z",
+    "streamflow_sha256": "a7296234fe5ce9ba9f21177b1b2ccaa83b742701bf48765cda4d6a66c886ff48",
+    "name": "R\u00edo de la Plata",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 119.01
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 102.41
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800027564",
+    "gauges": [
+     {
+      "lid": "CAKP4",
+      "usgs_id": "50053025",
+      "action_flow_cfs": 1175.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:33:58Z",
+    "streamflow_sha256": "191cc5b932a3c2c33526f0f1965a9da0ee4b5ff1663768226bf06e11541bf109",
+    "name": "R\u00edo Turabo",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 52.27
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 24.37
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800027665",
+    "gauges": [
+     {
+      "lid": "TRJP4",
+      "usgs_id": "50059210",
+      "action_flow_cfs": 1413.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:33:58Z",
+    "streamflow_sha256": "29e0f1ab152f82a2436f3a8f947cdfd0712c72308812b4b80b20976e8c047f75",
+    "name": "",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 12.36
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 120.78
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800027711",
+    "gauges": [
+     {
+      "lid": "MAUP4",
+      "usgs_id": "50090500",
+      "action_flow_cfs": 133.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:33:58Z",
+    "streamflow_sha256": "63e822d1eab6b35e36342408f5464bdc3adee813074ab3aff7cdb548fcae566f",
+    "name": "R\u00edo Maunabo",
+    "streamflow_offered": [
+     "short_range",
+     "analysis_assimilation"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 41.67
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 20.48
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800027803",
+    "gauges": [
+     {
+      "lid": "GUTP4",
+      "usgs_id": "50055750",
+      "action_flow_cfs": 2134.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:33:58Z",
+    "streamflow_sha256": "a45f807ffe239c6e7070eb66d3e7b9a65def011e28281e4b12f61a48f64a9c2a",
+    "name": "R\u00edo Gurabo",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 226.01
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 156.09
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800028092",
+    "gauges": [
+     {
+      "lid": "GUAP4",
+      "usgs_id": "50011200",
+      "action_flow_cfs": null
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:33:58Z",
+    "streamflow_sha256": "78bb5945f113dfbf1052097fc20fca15ad4c3222b3b10724eb4a816faff73bbd",
+    "name": "R\u00edo Guajataca",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 80.52
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 103.47
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800028757",
+    "gauges": [
+     {
+      "lid": "ARDP4",
+      "usgs_id": "50028400",
+      "action_flow_cfs": 1315.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:33:58Z",
+    "streamflow_sha256": "cb147b118298bd960aae636f2144f7712a94853bb345aafb36ca21c07d4f879b",
+    "name": "R\u00edo Tanam\u00e1",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 52.97
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 110.53
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800028999",
+    "gauges": [
+     {
+      "lid": "JLGP4",
+      "usgs_id": "50110650",
+      "action_flow_cfs": null
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:33:58Z",
+    "streamflow_sha256": "7af4ea75be5e0af1a2541926c8bdcd20cc62518b74e7db442eb7cd3cc5cd5439",
+    "name": "",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 34.61
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 45.2
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800029052",
+    "gauges": [
+     {
+      "lid": "BAUP4",
+      "usgs_id": "50034000",
+      "action_flow_cfs": 3208.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:33:58Z",
+    "streamflow_sha256": "b2ba5858426821312671f1914622964f32c14ef79995cfd9650f5695ac1b3e22",
+    "name": "R\u00edo Bauta",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 10.24
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 15.54
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800029123",
+    "gauges": [
+     {
+      "lid": "MORP4",
+      "usgs_id": "50031000",
+      "action_flow_cfs": 28666.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:00Z",
+    "streamflow_sha256": "1f63c4dc27cc2aecfd9bfaed40bd438d42971575c58661a38e0d69b6deef7fe6",
+    "name": "R\u00edo Grande de Manati",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 116.54
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 68.16
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800029185",
+    "gauges": [
+     {
+      "lid": "COAP4",
+      "usgs_id": "50106100",
+      "action_flow_cfs": 1469.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:01Z",
+    "streamflow_sha256": "418fe302be83aee0050d6091677e1a3c9960cc7308d5cad437ad117c3a9e8bf8",
+    "name": "",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 32.84
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 31.43
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800029540",
+    "gauges": [
+     {
+      "lid": "BAYP4",
+      "usgs_id": "50047850",
+      "action_flow_cfs": 1633.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:03Z",
+    "streamflow_sha256": "e3ac64a25c91161b5edd530d845ca098a87c6900868c42dbbb3487d428c29a6b",
+    "name": "R\u00edo de Bayam\u00f3n",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 11.65
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 164.21
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800029667",
+    "gauges": [
+     {
+      "lid": "CAPP4",
+      "usgs_id": "50058350",
+      "action_flow_cfs": 543.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:05Z",
+    "streamflow_sha256": "8b4294f028ded0e7f63c642a507239bc8b2812923be5f63cfe1e2582ebe7a691",
+    "name": "R\u00edo Ca\u00f1as",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 7.06
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 26.84
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800029680",
+    "gauges": [
+     {
+      "lid": "PATP4",
+      "usgs_id": "50092000",
+      "action_flow_cfs": 735.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:07Z",
+    "streamflow_sha256": "9264235e4a2f29bf26311726e22a7e6334e2b76d8c99afce2e4843a3a23c2497",
+    "name": "R\u00edo Grande de Patillas",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 89.35
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 56.86
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800029707",
+    "gauges": [
+     {
+      "lid": "PANP4",
+      "usgs_id": "50093000",
+      "action_flow_cfs": null
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:08Z",
+    "streamflow_sha256": "43e8f3306146aa5aca276740c702cb0c105b6ac2c1bf6906786c5b3f1f7ebe19",
+    "name": "",
+    "streamflow_offered": [
+     "short_range",
+     "analysis_assimilation"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 95
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 15.89
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800029729",
+    "gauges": [
+     {
+      "lid": "PLOP4",
+      "usgs_id": "50059000",
+      "action_flow_cfs": null
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:09Z",
+    "streamflow_sha256": "be1c111283c2113e0a801c46217ab99c60c0280e88b7d7d30772a85af0c02b46",
+    "name": "R\u00edo Grande De Loiza",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 246.14
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 283.58
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800029918",
+    "gauges": [
+     {
+      "lid": "CNAP4",
+      "usgs_id": "50061800",
+      "action_flow_cfs": 2818.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:10Z",
+    "streamflow_sha256": "d36cdcd134156b9c690a289854ca19e2b4a80aef0d9ea6749ebe838fec9a6ac2",
+    "name": "R\u00edo Can\u00f3vanas",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 35.67
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 30.72
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800030035",
+    "gauges": [
+     {
+      "lid": "NGKP4",
+      "usgs_id": "50075500",
+      "action_flow_cfs": 137.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:11Z",
+    "streamflow_sha256": "0919efc780dec7a4b60676cacdcd09a200dcc2500272ef4dde750bc31b6c4db9",
+    "name": "R\u00edo Blanco",
+    "streamflow_offered": [
+     "short_range",
+     "analysis_assimilation"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 263.8
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 74.16
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800030489",
+    "gauges": [
+     {
+      "lid": "MAYP4",
+      "usgs_id": "50136400",
+      "action_flow_cfs": 1316.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:11Z",
+    "streamflow_sha256": "74338314d265278860f10e90dd8e7365ab1f90140d3f7343178afc854fa1b8d5",
+    "name": "R\u00edo Rosario",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 33.2
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 30.72
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800031155",
+    "gauges": [
+     {
+      "lid": "JUAP4",
+      "usgs_id": "50111500",
+      "action_flow_cfs": 1738.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:12Z",
+    "streamflow_sha256": "ea34671b2d4e50da8304e4e9b990f1c46fe96ba0196f0045a81464a815767840",
+    "name": "",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 6.71
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 1.06
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800031422",
+    "gauges": [
+     {
+      "lid": "USAP4",
+      "usgs_id": "50043197",
+      "action_flow_cfs": 1770.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:12Z",
+    "streamflow_sha256": "2903433d0e2df58506c584bbdae1a3d5120ac08b5fe430df3427ad96fc1fcf8e",
+    "name": "",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 3.53
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 7.06
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800031871",
+    "gauges": [
+     {
+      "lid": "TRUP4",
+      "usgs_id": "50059050",
+      "action_flow_cfs": 4951.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:12Z",
+    "streamflow_sha256": "7fd06a50d83a3385ceacf2aa3a37593aa16c1588663ddbd435dac6d8babe4211",
+    "name": "R\u00edo Grande De Loiza",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 376.1
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 354.91
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800031925",
+    "gauges": [
+     {
+      "lid": "SLKP4",
+      "usgs_id": "50051310",
+      "action_flow_cfs": 1032.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:12Z",
+    "streamflow_sha256": "9f8f92ef5c95c7ee58f7db878b31c6a422eff19073a7f06bbfb90677f966b232",
+    "name": "R\u00edo Cayaguas",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 27.9
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 22.95
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800032272",
+    "gauges": [
+     {
+      "lid": "FAEP4",
+      "usgs_id": "50070900",
+      "action_flow_cfs": null
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:12Z",
+    "streamflow_sha256": "3c6df84ae7682552e04e2d142d152829db60e089865bce408d906a81bd066ddd",
+    "name": "",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 180.1
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 58.98
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800032369",
+    "gauges": [
+     {
+      "lid": "AREP4",
+      "usgs_id": "50027600",
+      "action_flow_cfs": 4481.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:12Z",
+    "streamflow_sha256": "79c04c7e11dc6ac90c4d2a76b44e791962d441ede899969e1ed6d82b993fc2b4",
+    "name": "R\u00edo Grande de Arecibo",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 1058.38
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 241.91
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800032452",
+    "gauges": [
+     {
+      "lid": "HORP4",
+      "usgs_id": "50138000",
+      "action_flow_cfs": 795.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:12Z",
+    "streamflow_sha256": "c835a753df175f6123ec4061585972b7cae7bd815f578e730ecd2b2625a39772",
+    "name": "R\u00edo Guanajibo",
+    "streamflow_offered": [
+     "short_range",
+     "analysis_assimilation"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 169.86
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 157.86
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800033116",
+    "gauges": [
+     {
+      "lid": "ARGP4",
+      "usgs_id": "50027100",
+      "action_flow_cfs": null
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:12Z",
+    "streamflow_sha256": "77fdf70ad0ddfb408ecebff695323d3a9671d3e47f33fe4cd5ec54c058538723",
+    "name": "R\u00edo Caonillas",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 196
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 228.49
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800033152",
+    "gauges": [
+     {
+      "lid": "PRTP4",
+      "usgs_id": "50114900",
+      "action_flow_cfs": 1263.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:12Z",
+    "streamflow_sha256": "31077a94c4a6f7115357aac05e1f24f873964a923366e02bd6319c9c6751a1d7",
+    "name": "",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 6.36
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 16.95
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800033158",
+    "gauges": [
+     {
+      "lid": "JAXP4",
+      "usgs_id": "50026025",
+      "action_flow_cfs": 3471.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:12Z",
+    "streamflow_sha256": "611c6d6e8c9e4ddba0c224bd5caa1e12e765742d911e962d583daad97a1b3a86",
+    "name": "R\u00edo Caonillas",
+    "streamflow_offered": [
+     "short_range",
+     "analysis_assimilation"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 34.96
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 75.93
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800033236",
+    "gauges": [
+     {
+      "lid": "IANP4",
+      "usgs_id": "50112500",
+      "action_flow_cfs": 462.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:13Z",
+    "streamflow_sha256": "59412e2e694accf452ca2d958dd9033f39978491800fbcf703b2db226fde211d",
+    "name": "",
+    "streamflow_offered": [
+     "short_range",
+     "analysis_assimilation"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 12.71
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 16.95
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800033475",
+    "gauges": [
+     {
+      "lid": "VGBP4",
+      "usgs_id": "50039500",
+      "action_flow_cfs": 965.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:13Z",
+    "streamflow_sha256": "9d7a5784b2443581a0cfe31470c6db7c23acca303fbc069cfb0a095bb6b26fce",
+    "name": "R\u00edo Cibuco",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 107
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 64.63
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800033509",
+    "gauges": [
+     {
+      "lid": "CORP4",
+      "usgs_id": "50038300",
+      "action_flow_cfs": 1340.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:13Z",
+    "streamflow_sha256": "9f71df509d6235608a8de6aa1c9430f00f0845236ea19d4a8a2d9092c8b04594",
+    "name": "R\u00edo Corozal",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 37.79
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 53.68
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800033809",
+    "gauges": [
+     {
+      "lid": "CIEP4",
+      "usgs_id": "50047560",
+      "action_flow_cfs": 588.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:14Z",
+    "streamflow_sha256": "0ec609e145332b4a198df5cc2e641708ba3a122c14c420d18f628c6b8bec6088",
+    "name": "R\u00edo de Bayam\u00f3n",
+    "streamflow_offered": [
+     "short_range",
+     "analysis_assimilation"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 1.41
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 3.88
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800033831",
+    "gauges": [
+     {
+      "lid": "BCAP4",
+      "usgs_id": "50048565",
+      "action_flow_cfs": null
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:16Z",
+    "streamflow_sha256": "60eb6362b9148b968b87ecd17b1c6acd8b796f67e416da5f3b0a0618d03a8841",
+    "name": "",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 17.66
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 0.71
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800034059",
+    "gauges": [
+     {
+      "lid": "GURP4",
+      "usgs_id": "50057000",
+      "action_flow_cfs": 2279.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:17Z",
+    "streamflow_sha256": "4bea310c84ba3c669b871789edd26da534343e3ceb6e95c6fa690bba777b94e8",
+    "name": "R\u00edo Gurabo",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 268.04
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 247.91
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800034266",
+    "gauges": [
+     {
+      "lid": "VERP4",
+      "usgs_id": "50064200",
+      "action_flow_cfs": 118.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:17Z",
+    "streamflow_sha256": "23585d106283ab9e0a53417dc1ae369b46dd47d6dc1246d0e4251feb61b4045b",
+    "name": "R\u00edo Grande",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 252.15
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 78.4
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800034307",
+    "gauges": [
+     {
+      "lid": "VEDP4",
+      "usgs_id": "50063800",
+      "action_flow_cfs": 3602.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:17Z",
+    "streamflow_sha256": "69209182ea665c05eb5b48895429c78905c45b31ef6c16cc52b0a94c4782cb88",
+    "name": "R\u00edo Esp\u00edritu Santo",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 631.07
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 95
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800035037",
+    "gauges": [
+     {
+      "lid": "LARP4",
+      "usgs_id": "50010500",
+      "action_flow_cfs": null
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:18Z",
+    "streamflow_sha256": "bb4e17206dfb8db50413a92c0d2149ee7be70ebcaa4033787fd51d19b3ae6ea1",
+    "name": "",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 2.83
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 2.47
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800035040",
+    "gauges": [
+     {
+      "lid": "LLYP4",
+      "usgs_id": "50126150",
+      "action_flow_cfs": 728.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:18Z",
+    "streamflow_sha256": "5eafaa47b87e7202cfcd3063650d692f649112755662c8985f209898155cfd72",
+    "name": "R\u00edo Yauco",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 4.24
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 51.21
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800035178",
+    "gauges": [
+     {
+      "lid": "UTUP4",
+      "usgs_id": "50021700",
+      "action_flow_cfs": 1291.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:18Z",
+    "streamflow_sha256": "97fff13cae648d4244300d1b8b72ab5819f7b28d59419f66415da3a8069a379e",
+    "name": "R\u00edo Grande de Arecibo",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 35.31
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 92.88
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800035211",
+    "gauges": [
+     {
+      "lid": "UTXP4",
+      "usgs_id": "50024950",
+      "action_flow_cfs": 2532.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:18Z",
+    "streamflow_sha256": "24e0f013c4b5e9c8a5968b76fce9b00914b7d07657fc7ac5a97400a43d12b45e",
+    "name": "R\u00edo Grande de Arecibo",
+    "streamflow_offered": [
+     "short_range",
+     "analysis_assimilation"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 60.03
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 138.79
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800035293",
+    "gauges": [
+     {
+      "lid": "PRNP4",
+      "usgs_id": "50115240",
+      "action_flow_cfs": null
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:18Z",
+    "streamflow_sha256": "80637a3bd23d4662b38af446f92ec3d67c12dc0e2401b71cebd15dda1f8b8588",
+    "name": "",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 7.06
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 7.06
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800035376",
+    "gauges": [
+     {
+      "lid": "JAYP4",
+      "usgs_id": "50025155",
+      "action_flow_cfs": 2283.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:18Z",
+    "streamflow_sha256": "37306f162c284f8daf9978de3537fa628ff1ce1040ca4c407c28d2a94668eb96",
+    "name": "R\u00edo Saliente",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 13.07
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 13.42
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800035815",
+    "gauges": [
+     {
+      "lid": "TOAP4",
+      "usgs_id": "50046000",
+      "action_flow_cfs": 1654.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:18Z",
+    "streamflow_sha256": "411f5d17f371b40a91892160e2512939782966cf7a70e21dd75819a5a94776a3",
+    "name": "R\u00edo de la Plata",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 113.01
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 85.11
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800036014",
+    "gauges": [
+     {
+      "lid": "PAXP4",
+      "usgs_id": "50093075",
+      "action_flow_cfs": null
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:18Z",
+    "streamflow_sha256": "a290ddcf4437e6498b1e8a9dd403132329cd996732aca33bf448c8526e1d8aa5",
+    "name": "",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 0
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 0
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800036208",
+    "gauges": [
+     {
+      "lid": "SLLP4",
+      "usgs_id": "50050900",
+      "action_flow_cfs": 1524.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:18Z",
+    "streamflow_sha256": "3539e3a57eeebbeaf94894d326104858587db8879c40925e10b19bdc0054f631",
+    "name": "R\u00edo Grande De Loiza",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 31.78
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 16.95
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800036348",
+    "gauges": [
+     {
+      "lid": "YBUP4",
+      "usgs_id": "50083500",
+      "action_flow_cfs": 641.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:18Z",
+    "streamflow_sha256": "47e436e4ec75412d0524c1972ba99b654410d88d47cb5aa2d63643734638a03b",
+    "name": "R\u00edo Guayan\u00e9s",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 270.86
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 69.57
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800036382",
+    "gauges": [
+     {
+      "lid": "PIEP4",
+      "usgs_id": "50081000",
+      "action_flow_cfs": 3187.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:18Z",
+    "streamflow_sha256": "dc89ed5de94f52c5f22fefd3a9dc31c91f791e9c5534e5df3df8eee76a070410",
+    "name": "R\u00edo Humacao",
+    "streamflow_offered": [
+     "short_range",
+     "analysis_assimilation"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 42.38
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 22.25
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800036573",
+    "gauges": [
+     {
+      "lid": "FAJP4",
+      "usgs_id": "50071000",
+      "action_flow_cfs": 1432.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:19Z",
+    "streamflow_sha256": "027fca7e42d6543cfa9834cb197d50ff651d454a94a9c51bb943f299067e12c8",
+    "name": "",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 192.11
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 72.75
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800036908",
+    "gauges": [
+     {
+      "lid": "MOCP4",
+      "usgs_id": "50147800",
+      "action_flow_cfs": 2661.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:19Z",
+    "streamflow_sha256": "6bfe51f1b60cca4aa20c219879a8f664c9e1320e5b9fe496dd20a3dc71a8bdf0",
+    "name": "R\u00edo Culebrinas",
+    "streamflow_offered": [
+     "short_range",
+     "analysis_assimilation"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 128.9
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 121.84
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800037483",
+    "gauges": [
+     {
+      "lid": "PCEP4",
+      "usgs_id": "50113800",
+      "action_flow_cfs": null
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:20Z",
+    "streamflow_sha256": "aa730b64cd2f34eb475d7b8943988ec3a80803c9a73b51f4aefa8e6bc86b7bf3",
+    "name": "R\u00edo Cerrillos",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 12.71
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 36.02
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800037630",
+    "gauges": [
+     {
+      "lid": "RGMP4",
+      "usgs_id": "50037000",
+      "action_flow_cfs": 590.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:22Z",
+    "streamflow_sha256": "a1bb29be6336913b4884b88c8869b233a78ec1fa1da6089113b0d6f958c473c8",
+    "name": "R\u00edo Grande de Manati",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 113.71
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 179.75
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800037673",
+    "gauges": [
+     {
+      "lid": "CIAP4",
+      "usgs_id": "50035000",
+      "action_flow_cfs": 7629.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:23Z",
+    "streamflow_sha256": "5ed3252cf1e982e8c11f237c77a9c90a20b387123241c2881b2e3404c4179605",
+    "name": "R\u00edo Grande de Manati",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 73.1
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 142.67
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800037943",
+    "gauges": [
+     {
+      "lid": "SALP4",
+      "usgs_id": "50100200",
+      "action_flow_cfs": 1917.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:23Z",
+    "streamflow_sha256": "5ed7f76746328c0df25ece00ba13bd2170b813ea42df56521f8ca18edaf2c790",
+    "name": "R\u00edo Lapa",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 1.06
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 3.88
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800038237",
+    "gauges": [
+     {
+      "lid": "CABP4",
+      "usgs_id": "50055380",
+      "action_flow_cfs": 1116.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:23Z",
+    "streamflow_sha256": "c2fee51b7a0503f548dac528b72778c8cd906e814ef0d4d68c7310b54dd35ce3",
+    "name": "R\u00edo Bairoa",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 25.78
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 3.18
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800038244",
+    "gauges": [
+     {
+      "lid": "RPOP4",
+      "usgs_id": "50049100",
+      "action_flow_cfs": 1097.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:23Z",
+    "streamflow_sha256": "828484716fc1fdcf68cb764afb6496e09612a31a8c3459ebf09e949376d0a75a",
+    "name": "R\u00edo Piedras",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 275.1
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 388.46
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800038315",
+    "gauges": [
+     {
+      "lid": "CAGP4",
+      "usgs_id": "50055000",
+      "action_flow_cfs": 3071.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:23Z",
+    "streamflow_sha256": "e2c60d0bb59a63a32b1234342a6fced116ac5acd984b4a9e8eac7aae2a050e2b",
+    "name": "R\u00edo Grande De Loiza",
+    "streamflow_offered": [
+     "short_range",
+     "analysis_assimilation"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 261.68
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 223.89
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800038453",
+    "gauges": [
+     {
+      "lid": "VALP4",
+      "usgs_id": "50056400",
+      "action_flow_cfs": 1536.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:23Z",
+    "streamflow_sha256": "334bc9f1758922d0e803a9ef7f1dbeff546d3fa4272fee79afc25515343521fa",
+    "name": "R\u00edo Valenciano",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 103.12
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 32.84
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800038641",
+    "gauges": [
+     {
+      "lid": "NGIP4",
+      "usgs_id": "50075000",
+      "action_flow_cfs": 355.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:24Z",
+    "streamflow_sha256": "eb26f8b775a7fd1d4ad2b0086ff5832c0f1bed13eb801ce6886e4bbf4f540549",
+    "name": "R\u00edo Icacos",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T10:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 47,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T13:00:00Z",
+     "flow_max": 71.69
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T06:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T07:00:00Z",
+     "last_valid": "2026-12-08T06:00:00Z",
+     "flow_max": 22.95
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800038820",
+    "gauges": [
+     {
+      "lid": "GCRP4",
+      "usgs_id": "50085100",
+      "action_flow_cfs": 686.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:24Z",
+    "streamflow_sha256": "20b79ad0f050d8a2ea52c066ba219a853b1060ea0736393ff836c9149e9b3229",
+    "name": "R\u00edo Guayan\u00e9s",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 398.35
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 84.4
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800039341",
+    "gauges": [
+     {
+      "lid": "LOGP4",
+      "usgs_id": "50129254",
+      "action_flow_cfs": 532.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:24Z",
+    "streamflow_sha256": "cdfdf5c539665fa8fa562b6b0e324e220ffb3a841245ed8abb8fef024e131f72",
+    "name": "R\u00edo Loco",
+    "streamflow_offered": [
+     "short_range",
+     "analysis_assimilation"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 51.56
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 40.97
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800040165",
+    "gauges": [
+     {
+      "lid": "NAMP4",
+      "usgs_id": "50044810",
+      "action_flow_cfs": 564.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:24Z",
+    "streamflow_sha256": "68faa6b33a079e75ddf920123e2767cd8f3b294c0292cf4e15b8a6a316a99f50",
+    "name": "R\u00edo Guadiana",
+    "streamflow_offered": [
+     "short_range",
+     "analysis_assimilation"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 13.77
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 38.14
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800040368",
+    "gauges": [
+     {
+      "lid": "QMAP4",
+      "usgs_id": "50049620",
+      "action_flow_cfs": 181.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:24Z",
+    "streamflow_sha256": "b482d48a0332002288b7a5bc55393576eb39d59059c6ad1346eb015fb02fb669",
+    "name": "",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 76.63
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 4.94
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800040437",
+    "gauges": [
+     {
+      "lid": "CAMP4",
+      "usgs_id": "50055225",
+      "action_flow_cfs": 906.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:24Z",
+    "streamflow_sha256": "da092454e66a04a5b5c6f1a54e58550b834bb306986275ce080411e635f98770",
+    "name": "R\u00edo Caguitas",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 38.14
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 16.24
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800040583",
+    "gauges": [
+     {
+      "lid": "SLNP4",
+      "usgs_id": "50051800",
+      "action_flow_cfs": 2529.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:24Z",
+    "streamflow_sha256": "e3ba924be76c91db0d9734074d3444fc011f148ffc53f9980086baee4c04d64d",
+    "name": "R\u00edo Grande De Loiza",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 121.13
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 91.82
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   },
+   {
+    "reach_id": "800040856",
+    "gauges": [
+     {
+      "lid": "MSAP4",
+      "usgs_id": "50065500",
+      "action_flow_cfs": 1179.0
+     }
+    ],
+    "retrieved_at": "2026-12-06T15:34:24Z",
+    "streamflow_sha256": "a18d5315a5adbff817c386d22c7d5de374f4e2560f6ed3965754d5cc77d8324d",
+    "name": "R\u00edo Mameyes",
+    "streamflow_offered": [
+     "analysis_assimilation",
+     "short_range"
+    ],
+    "analysisAssimilation": {
+     "referenceTime": "2026-12-06T11:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-04T15:00:00Z",
+     "last_valid": "2026-12-06T14:00:00Z",
+     "flow_max": 668.15
+    },
+    "shortRange": {
+     "referenceTime": "2026-12-06T12:00:00Z",
+     "units": "ft\u00b3/s",
+     "points": 48,
+     "first_valid": "2026-12-06T13:00:00Z",
+     "last_valid": "2026-12-08T12:00:00Z",
+     "flow_max": 67.45
+    },
+    "mediumRange": null,
+    "mediumRangeBlend": null,
+    "longRange": null
+   }
+  ]
+ },
+ "nwm": {
+  "aws": {
+   "20261205/short_range_puertorico": {
+    "objects": 768,
+    "cycles": {
+     "00z": {
+      "channel_rt_files": 48,
+      "first_step": "f001",
+      "last_step": "f048",
+      "published_first": "2026-12-05T03:02:22Z",
+      "published_last": "2026-12-05T03:06:13Z",
+      "latency_minutes_last": 186.2
+     },
+     "06z": {
+      "channel_rt_files": 48,
+      "first_step": "f001",
+      "last_step": "f048",
+      "published_first": "2026-12-05T08:32:06Z",
+      "published_last": "2026-12-05T08:36:04Z",
+      "latency_minutes_last": 156.1
+     },
+     "12z": {
+      "channel_rt_files": 48,
+      "first_step": "f001",
+      "last_step": "f048",
+      "published_first": "2026-12-05T15:05:19Z",
+      "published_last": "2026-12-05T15:09:03Z",
+      "latency_minutes_last": 189.1
+     },
+     "18z": {
+      "channel_rt_files": 48,
+      "first_step": "f001",
+      "last_step": "f048",
+      "published_first": "2026-12-05T20:26:46Z",
+      "published_last": "2026-12-05T20:26:56Z",
+      "latency_minutes_last": 146.9
+     }
+    }
+   },
+   "20261205/analysis_assim_puertorico": {
+    "objects": 288,
+    "cycles": {
+     "00z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T00:28:13Z",
+      "published_last": "2026-12-05T00:28:14Z",
+      "latency_minutes_last": 28.2
+     },
+     "01z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T02:03:19Z",
+      "published_last": "2026-12-05T02:03:19Z",
+      "latency_minutes_last": 63.3
+     },
+     "02z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T02:54:27Z",
+      "published_last": "2026-12-05T02:55:44Z",
+      "latency_minutes_last": 55.7
+     },
+     "03z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T03:39:58Z",
+      "published_last": "2026-12-05T03:40:01Z",
+      "latency_minutes_last": 40.0
+     },
+     "04z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T04:33:22Z",
+      "published_last": "2026-12-05T04:37:45Z",
+      "latency_minutes_last": 37.8
+     },
+     "05z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T05:28:24Z",
+      "published_last": "2026-12-05T05:30:22Z",
+      "latency_minutes_last": 30.4
+     },
+     "06z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T06:43:54Z",
+      "published_last": "2026-12-05T06:44:02Z",
+      "latency_minutes_last": 44.0
+     },
+     "07z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T07:29:48Z",
+      "published_last": "2026-12-05T07:29:50Z",
+      "latency_minutes_last": 29.8
+     },
+     "08z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T08:28:46Z",
+      "published_last": "2026-12-05T08:28:46Z",
+      "latency_minutes_last": 28.8
+     },
+     "09z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T09:33:11Z",
+      "published_last": "2026-12-05T09:33:12Z",
+      "latency_minutes_last": 33.2
+     },
+     "10z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T10:29:35Z",
+      "published_last": "2026-12-05T10:33:18Z",
+      "latency_minutes_last": 33.3
+     },
+     "11z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T11:28:54Z",
+      "published_last": "2026-12-05T11:30:44Z",
+      "latency_minutes_last": 30.7
+     },
+     "12z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T12:41:20Z",
+      "published_last": "2026-12-05T12:41:25Z",
+      "latency_minutes_last": 41.4
+     },
+     "13z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T14:06:34Z",
+      "published_last": "2026-12-05T14:06:34Z",
+      "latency_minutes_last": 66.6
+     },
+     "14z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T14:59:55Z",
+      "published_last": "2026-12-05T14:59:57Z",
+      "latency_minutes_last": 60.0
+     },
+     "15z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T15:39:57Z",
+      "published_last": "2026-12-05T15:39:58Z",
+      "latency_minutes_last": 40.0
+     },
+     "16z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T16:33:11Z",
+      "published_last": "2026-12-05T16:39:21Z",
+      "latency_minutes_last": 39.4
+     },
+     "17z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T17:29:38Z",
+      "published_last": "2026-12-05T17:32:22Z",
+      "latency_minutes_last": 32.4
+     },
+     "18z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T18:43:21Z",
+      "published_last": "2026-12-05T19:14:32Z",
+      "latency_minutes_last": 74.5
+     },
+     "19z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T19:30:26Z",
+      "published_last": "2026-12-05T19:30:28Z",
+      "latency_minutes_last": 30.5
+     },
+     "20z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T20:29:18Z",
+      "published_last": "2026-12-05T20:31:49Z",
+      "latency_minutes_last": 31.8
+     },
+     "21z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T21:34:55Z",
+      "published_last": "2026-12-05T21:34:58Z",
+      "latency_minutes_last": 35.0
+     },
+     "22z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T22:32:09Z",
+      "published_last": "2026-12-05T22:35:54Z",
+      "latency_minutes_last": 35.9
+     },
+     "23z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-05T23:32:59Z",
+      "published_last": "2026-12-05T23:33:00Z",
+      "latency_minutes_last": 33.0
+     }
+    }
+   },
+   "20261206/short_range_puertorico": {
+    "objects": 576,
+    "cycles": {
+     "00z": {
+      "channel_rt_files": 48,
+      "first_step": "f001",
+      "last_step": "f048",
+      "published_first": "2026-12-06T03:02:29Z",
+      "published_last": "2026-12-06T03:07:32Z",
+      "latency_minutes_last": 187.5
+     },
+     "06z": {
+      "channel_rt_files": 48,
+      "first_step": "f001",
+      "last_step": "f048",
+      "published_first": "2026-12-06T08:24:45Z",
+      "published_last": "2026-12-06T08:26:37Z",
+      "latency_minutes_last": 146.6
+     },
+     "12z": {
+      "channel_rt_files": 48,
+      "first_step": "f001",
+      "last_step": "f048",
+      "published_first": "2026-12-06T15:07:56Z",
+      "published_last": "2026-12-06T15:10:20Z",
+      "latency_minutes_last": 190.3
+     }
+    }
+   },
+   "20261206/analysis_assim_puertorico": {
+    "objects": 180,
+    "cycles": {
+     "00z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-06T00:28:06Z",
+      "published_last": "2026-12-06T00:29:36Z",
+      "latency_minutes_last": 29.6
+     },
+     "01z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-06T02:03:48Z",
+      "published_last": "2026-12-06T02:03:49Z",
+      "latency_minutes_last": 63.8
+     },
+     "02z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-06T02:53:58Z",
+      "published_last": "2026-12-06T02:55:32Z",
+      "latency_minutes_last": 55.5
+     },
+     "03z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-06T03:38:22Z",
+      "published_last": "2026-12-06T03:38:22Z",
+      "latency_minutes_last": 38.4
+     },
+     "04z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-06T04:29:30Z",
+      "published_last": "2026-12-06T04:30:49Z",
+      "latency_minutes_last": 30.8
+     },
+     "05z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-06T05:29:13Z",
+      "published_last": "2026-12-06T05:29:16Z",
+      "latency_minutes_last": 29.3
+     },
+     "06z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-06T06:32:41Z",
+      "published_last": "2026-12-06T06:44:19Z",
+      "latency_minutes_last": 44.3
+     },
+     "07z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-06T07:28:45Z",
+      "published_last": "2026-12-06T07:28:45Z",
+      "latency_minutes_last": 28.8
+     },
+     "08z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-06T08:28:09Z",
+      "published_last": "2026-12-06T08:30:27Z",
+      "latency_minutes_last": 30.4
+     },
+     "09z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-06T09:31:38Z",
+      "published_last": "2026-12-06T09:33:14Z",
+      "latency_minutes_last": 33.2
+     },
+     "10z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-06T10:29:48Z",
+      "published_last": "2026-12-06T10:29:50Z",
+      "latency_minutes_last": 29.8
+     },
+     "11z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-06T11:29:20Z",
+      "published_last": "2026-12-06T11:29:21Z",
+      "latency_minutes_last": 29.4
+     },
+     "12z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-06T12:33:01Z",
+      "published_last": "2026-12-06T12:33:01Z",
+      "latency_minutes_last": 33.0
+     },
+     "13z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-06T14:06:40Z",
+      "published_last": "2026-12-06T14:06:41Z",
+      "latency_minutes_last": 66.7
+     },
+     "14z": {
+      "channel_rt_files": 3,
+      "first_step": "tm00",
+      "last_step": "tm02",
+      "published_first": "2026-12-06T14:55:16Z",
+      "published_last": "2026-12-06T14:55:18Z",
+      "latency_minutes_last": 55.3
+     }
+    }
+   }
+  },
+  "gcs": {
+   "20220918": {
+    "objects": 384,
+    "cycles": {
+     "06z": {
+      "channel_rt_files": 48,
+      "first_step": "f001",
+      "last_step": "f048",
+      "published_first": "2022-09-18T08:54:21Z",
+      "published_last": "2022-09-18T08:54:25Z",
+      "latency_minutes_last": 174.4
+     },
+     "18z": {
+      "channel_rt_files": 48,
+      "first_step": "f001",
+      "last_step": "f048",
+      "published_first": "2022-09-18T20:53:35Z",
+      "published_last": "2022-09-18T20:53:36Z",
+      "latency_minutes_last": 173.6
+     }
+    }
+   },
+   "20260919": {
+    "objects": 768,
+    "cycles": {
+     "00z": {
+      "channel_rt_files": 48,
+      "first_step": "f001",
+      "last_step": "f048",
+      "published_first": "2026-09-19T02:41:50Z",
+      "published_last": "2026-09-19T02:46:23Z",
+      "latency_minutes_last": 166.4
+     },
+     "06z": {
+      "channel_rt_files": 48,
+      "first_step": "f001",
+      "last_step": "f048",
+      "published_first": "2026-09-19T08:58:01Z",
+      "published_last": "2026-09-19T09:00:43Z",
+      "latency_minutes_last": 180.7
+     },
+     "12z": {
+      "channel_rt_files": 48,
+      "first_step": "f001",
+      "last_step": "f048",
+      "published_first": "2026-09-19T14:42:19Z",
+      "published_last": "2026-09-19T14:42:22Z",
+      "latency_minutes_last": 162.4
+     },
+     "18z": {
+      "channel_rt_files": 48,
+      "first_step": "f001",
+      "last_step": "f048",
+      "published_first": "2026-09-19T21:00:10Z",
+      "published_last": "2026-09-19T21:04:04Z",
+      "latency_minutes_last": 184.1
+     }
+    }
+   }
+  },
+  "aws_retention": {
+   "days": 705,
+   "first": "nwm.20250101",
+   "last": "nwm.20261206"
+  },
+  "gcs_vs_aws_20260919": {
+   "common_channel_rt": 192,
+   "aws_only": 0,
+   "gcs_only": 0,
+   "gcs_minus_aws_minutes": {
+    "n": 192,
+    "min": -6.5,
+    "p50": -1.44,
+    "p90": 0.92,
+    "max": 5.45
+   }
+  }
+ },
+ "finished_at": "2026-12-06T15:34:26Z"
+}
