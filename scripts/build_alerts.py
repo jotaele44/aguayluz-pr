@@ -19,7 +19,11 @@ events into operational alerts —
                                   records on the same hydromet plane)
   * WEATHER_HAZARD             — USGS river rate-of-rise episodes (same plane +
                                   data/river_rise_state.jsonl), once
-                                  config/river_rise_thresholds.v1.json enables promotion
+                                  config/river_rise_thresholds.v1.json enables promotion;
+                                  each is linked to the located PRASA intakes and filtration
+                                  plants in the gauge's HUC10 (data/hydro/features_gauge,
+                                  features_intake, features_treatment_plant: same watershed,
+                                  not a flow path)
 
 Idempotent merge: hand-authored seed alerts and any non-generated rows are kept;
 previously-generated rows (alert_id containing any GENERATED_MARKERS substring —
@@ -45,12 +49,14 @@ _SRC = Path(__file__).resolve().parent.parent / "src"
 if _SRC.exists() and str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
+from aguayluz import hydro_inventory as hi  # noqa: E402
 from aguayluz.alert_promotion import (  # noqa: E402
     GENERATED_MARKERS,
     HydrometInputs,
     build_all_alerts,
     load_geo,
 )
+from aguayluz.alert_promotion.watershed import build_watershed_index  # noqa: E402
 from aguayluz.hazard_adapters import river_rise  # noqa: E402
 from aguayluz.hydromet import store as hydromet_store  # noqa: E402
 
@@ -100,6 +106,10 @@ def main() -> int:
     ap.add_argument("--hydromet-dir", default="data",
                     help="directory holding the NWS hydromet plane files (hydromet_records.jsonl, "
                          "nwps_gauge_state.jsonl); optional")
+    ap.add_argument("--hydro-dir", default="data/hydro",
+                    help="hydro feature inventory (features_gauge/intake/treatment_plant.jsonl): "
+                         "links river-rise alerts to the intakes and plants in the gauge's "
+                         "HUC10; optional")
     ap.add_argument("--out", default="data/alert_events.jsonl")
     ap.add_argument("--percentile", type=float, default=10.0,
                     help="tail percentile for the level proxies (reservoir/aquifer/coastal)")
@@ -124,12 +134,22 @@ def main() -> int:
 
     hydromet_dir = REPO_ROOT / args.hydromet_dir
     rise_config = river_rise.load_thresholds()
+    hydro_dir = REPO_ROOT / args.hydro_dir
+    gauge_features = hydro_dir / hi.FEATURES_FILE.format("gauge")
+    # No gauge features means the inventory is absent: leave the watershed link unloaded
+    # rather than report every site's HUC10 as unresolved.
+    watershed = build_watershed_index(
+        hi.read_jsonl(gauge_features),
+        hi.read_jsonl(hydro_dir / hi.FEATURES_FILE.format("intake"))
+        + hi.read_jsonl(hydro_dir / hi.FEATURES_FILE.format("treatment_plant")),
+    ) if gauge_features.is_file() else None
     hydromet = HydrometInputs(
         records=hydromet_store.load_records(hydromet_dir),
         gauge_state=hydromet_store.load_gauge_state(hydromet_dir),
         now=datetime.now(timezone.utc),
         river_rise_state=hydromet_store.load_river_rise_state(hydromet_dir),
         river_rise_promotion=bool((rise_config.get("promotion") or {}).get("enabled")),
+        watershed=watershed,
     )
 
     alerts = build_all_alerts(

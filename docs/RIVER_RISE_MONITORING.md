@@ -125,6 +125,43 @@ the last base-level reading before the climb.
 - Closed episodes are pruned 35 days after they end, longer than the 30 days for which alerts
   report closed episodes.
 
+## Alerts: same-watershed (HUC10) links
+
+Each episode promotes into one `WEATHER_HAZARD` alert (`_riverrise_`,
+`src/aguayluz/alert_promotion/river_rise.py`; severity and corroboration in
+[`ALERT_SYSTEM.md`](ALERT_SYSTEM.md)). The alert links:
+
+- the gauge, `USGS_<site>`;
+- the utility assets in its municipio;
+- the located PRASA intakes and filtration plants in the gauge's **HUC10**.
+
+The HUC10 comes from the hydro feature inventory ([`HYDRO_FEATURE_INVENTORY.md`](HYDRO_FEATURE_INVENTORY.md)).
+`scripts/build_alerts.py` reads `data/hydro/features_gauge.jsonl`, `features_intake.jsonl`
+and `features_treatment_plant.jsonl` (`--hydro-dir`) into a HUC10 index
+(`src/aguayluz/alert_promotion/watershed.py`), and the promoter looks the gauge up in it by
+its USGS site number.
+
+- Intakes and plants are linked by their inventory ids (`INTAKE:PRASA:…`, `PLANT:PRASA:…`),
+  sector `water`. They are not rows of `data/utility_assets.jsonl`.
+- `covert_flags` gains `intake_dependency` only when at least one intake is in the gauge's
+  HUC10. Plants alone never add it; `watershed_effect` is always set.
+- The note says "Same watershed (HUC10 …)" and lists the facilities by name. It records the
+  relationship as `SAME_WATERSHED` with evidence `POINT_IN_POLYGON`, because the gauge and each
+  facility were each placed by point-in-polygon in the WBD HUC10 polygon. It never says a
+  facility is downstream or affected.
+- A gauge with no HUC10 in the inventory gets an "unresolved" note and no watershed links.
+- Severity, corroboration, confidence and review status do not change.
+
+No `SAME_WATERSHED` edge is written to `data/hydromet_relationships.jsonl`. Every edge there
+cites a hydromet manifestation, and the HUC10 placement's provenance (WBD and PRASA claims)
+lives in `data/hydro/`, not in the USGS stage responses.
+
+Coverage on 2026-12-06: all 1,085 USGS stream gauges in `utility_assets` resolve to a HUC10.
+Of the 81 sites with live stage readings, 77 sit in a HUC10 with at least one intake. The
+other 4 (Río Piedras and Río Bayamón sites, HUC10 `2101000505`) share it with one filtration
+plant (Sergio Cuevas) and no intake. The inventory places 138 PRASA intakes and 114 PRASA
+filtration plants; the most in one HUC10 is 20 intakes and 14 plants.
+
 ## Files
 
 | File | Committed | Content |
@@ -211,7 +248,14 @@ dashboard show every class either way.
 - **Dam releases** raise stage without rain (e.g. 50059050 below Carraizo).
 - **Projection needs NWPS thresholds.** About 80 stream sites are read, and only those bound to
   an NWPS gauge with thresholds and a passing datum check get a projection.
-- **No routing.** No upstream/downstream or watershed linkage is used, and nothing claims a
-  rise reached an intake.
+- **Same watershed is not a flow path.** No stream-network routing is done. A HUC10 holds
+  intakes above the gauge, below it and on other streams: HUC10 `2101000507`, around the Río
+  de la Plata gauge 50043000, holds both Lago Carite and the La Plata intakes. A link says the
+  facility shares the gauge's HUC10, nothing about whether the rise reaches it.
+- **Only PRASA's 2020 layer is placed.** EPA SDWIS lists 690 intakes and 1,648 treatment plants
+  with no coordinates, so they get no HUC10 and are never linked. PRASA's layer is a May 2020
+  snapshot.
+- **HUC10 boundaries are simplified** (0.0003°). A gauge or facility close to a boundary can be
+  placed in the neighbouring HUC10.
 - **Burst arrival.** A rise that starts in the last reading of a burst may wait for the next
   burst to be confirmed.
