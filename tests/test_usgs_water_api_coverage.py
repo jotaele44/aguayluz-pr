@@ -77,6 +77,39 @@ def test_continuous_parser_isolates_timestamp_and_provisional_state():
     }
 
 
+@pytest.mark.parametrize(
+    ("approval_props", "provisional"),
+    [
+        ({"approval_status": "Approved"}, False),
+        ({"approval_status": "Provisional"}, True),
+        ({"approvals_status": ["Approved"]}, False),
+        ({}, True),
+    ],
+    ids=["live-approved", "live-provisional", "legacy-list-approved", "missing-fails-closed"],
+)
+def test_continuous_provisional_flag_reads_the_live_approval_status_field(
+    approval_props, provisional
+):
+    """The live OGC API sends ``approval_status`` as a string, not an ``approvals_status``
+    list. Reading only the old key marked every reading provisional, approved ones too
+    (jotaele44/aguayluz-pr#466)."""
+    module = load_script("ingest_usgs_continuous.py")
+    feature = {
+        "properties": {
+            "monitoring_location_id": "USGS-50043000",
+            "parameter_code": "00065",
+            "value": "5.12",
+            "unit_of_measure": "ft",
+            "time": "2022-09-17T12:00:00+00:00",
+            **approval_props,
+        }
+    }
+    rows, _ = module.rows_from_documents([{"features": [feature]}])
+    assert len(rows) == 1
+    assert rows[0]["provisional"] is provisional
+    assert rows[0]["confidence"] == (75 if provisional else 80)
+
+
 def _continuous_feature(site: str, parameter_code: str, value: str, unit: str) -> dict:
     return {
         "properties": {
