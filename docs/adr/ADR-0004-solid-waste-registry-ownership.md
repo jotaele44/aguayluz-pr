@@ -2,8 +2,8 @@
 
 - Status: Proposed
 - Date: 2026-11-05
-- Last amended: 2026-11-23 (statements corrected against the repository and the cited sources; see git history)
-- Scope: `aguayluz-pr` registry. Cross-references hub ADR 0006, 0008 and 0009 (`thehub-pr/docs/adr/`) and `spiderweb-pr/docs/REPO_BOUNDARY.md`.
+- Last amended: 2026-12-07 (hub ADR statuses recorded against `thehub-pr` at `9092f70`; see git history)
+- Scope: `aguayluz-pr` registry. Cross-references hub ADR 0006, 0008, 0009 and 0013 (`thehub-pr/docs/adr/`) and `spiderweb-pr/docs/REPO_BOUNDARY.md`.
 
 ## Context
 
@@ -33,7 +33,7 @@ This is `aguayluz-pr`'s position and is **pending hub confirmation**; a producer
 - An activity is **cross-repo** if its output leaves the repo (export), it depends on another repo's records, or it asserts equivalence or correlation between records of two repos.
 - Where an Accepted hub ADR expressly reaches repo-internal activity, that ADR governs for the repository it names. This ADR does not narrow it. Hub ADR 0006 is such a case for `skywatcher-pr`: it treats producer-local provider credentials and standalone acquisition as the defect.
 
-Basis: hub ADR 0009 limits the hub's authority to cross-producer identity equivalence and states that producers remain authoritative for their domain records; `spiderweb-pr/docs/REPO_BOUNDARY.md` says `spiderweb-pr` does not own federation orchestration or cross-producer correlation, and names the hub as the owner of the first and, with the downstream PRIIS consumer, of the second.
+Basis: hub ADR 0009 (status `Proposed` on `thehub-pr` at `9092f70`, 2026-12-05; not ratified) limits the hub's authority to cross-producer identity equivalence and states that producers remain authoritative for their domain records; `spiderweb-pr/docs/REPO_BOUNDARY.md` says `spiderweb-pr` does not own federation orchestration or cross-producer correlation, and names the hub as the owner of the first and, with the downstream PRIIS consumer, of the second.
 
 ## Record contract (no schema change)
 
@@ -64,7 +64,7 @@ EPA's September 2016 fact sheet "EPA's Work to Address Puerto Rico Landfills" li
 
 Not owned here. A per-site satellite timeline is `spiderweb-pr`'s deliverable, and dated scenes ride hub `observations` rows (hub ADR 0008 precedent), marked provisional.
 
-Hub ADR 0006 (Accepted) moves satellite-provider access, credentials and imagery caching into the hub, and the hub currently has contracts but no acquisition runtime. That ADR names `thehub-pr` and `skywatcher-pr`, not `spiderweb-pr`. Interim position: `spiderweb-pr` acquisition is repo-internal and its exported observations are provisional until hub certification. Trigger to revisit: the hub acquisition runtime ships.
+Hub ADR 0006 (Accepted) moves satellite-provider access, credentials and imagery caching into the hub, and the hub currently has contracts but no acquisition runtime (checked against `thehub-pr` at `9092f70`: the `schemas/contracts/skywatcher_ai/` namespace defines records only, with no provider SDK, model execution or network route, and `src` has no provider acquisition module). That ADR names `thehub-pr` and `skywatcher-pr`, not `spiderweb-pr`. Interim position: `spiderweb-pr` acquisition is repo-internal and its exported observations are provisional until hub certification. Trigger to revisit: the hub acquisition runtime ships.
 
 ## Consequences
 
@@ -74,7 +74,15 @@ Hub ADR 0006 (Accepted) moves satellite-provider access, credentials and imagery
 
 ## Open items
 
-1. Hub confirmation of the Precedence rule (a hub-side ADR clarification would make it binding).
+1. Hub confirmation of the Precedence rule (a hub-side ADR clarification would make it binding). The hub's own record of this question is its ADR 0013 (item 5).
 2. Whether hub ADR 0006 reaches `spiderweb-pr`'s `imagery/` package.
 3. `config/federation_manifest.yaml` says it mirrors `AGUAYLUZ_PR_SKILL.md`, which is not in this repository; that mirror cannot be updated here.
 4. `docs/adr/` already contains two `ADR-0003-*` files. Not renumbered here.
+5. Hub ADR 0013, "Cross-repository landfill registry ownership proposal" (`thehub-pr` at `9092f70`), has status "Proposed - NOT ACCEPTED". It submits this partition for hub review only and says no producer can ratify the hub's authority on its own. It sets six criteria before ratification. This repository's position on each, as of 2026-12-07:
+   1. A named hub architecture owner decides the producer and site-registry boundary, what counts as certified geometry, and the status of `spiderweb-pr`'s imagery seam: open; a hub decision.
+   2. Authoritative publishers and record namespaces confirmed, with contradictory attributions, unknown coverage and alternate geometries retained: partial. EPA LMOP and ECHO are frozen; the state authority's own site list and unauthorized dumps are not acquired.
+   3. Source bytes, schema and version, SHA-256, CRS, identity candidates, temporal bindings and negative tests frozen, with no name-only or location-only joins: partial. The LMOP workbook and the ECHO responses are hashed, controls fail closed, and every binding stays `CANDIDATE_NOT_IDENTITY`; but the `spiderweb-pr` pins are pinned by commit, not by byte hash, and the LMOP CRS is a stated, unverified assumption.
+   4. A duplicate-control check against hub, producer and finance policies: not done here.
+   5. Repository-specific reviews, exact-head CI, security and GUI parity, merged-head replay, consumer pin reconciliation and LOCKSTEP: CI, including the GUI parity job, was green on the merged heads of #403 and #404; replay, pin reconciliation and LOCKSTEP are hub-side and not done.
+   6. Reconcile #403 and #404 against current `main` after the hub's disposition: both were merged here on 2026-11-13, before any hub disposition (#403 at `ae99037`, #404 at `3e00d2f`), and the `.gitignore` conflict in #404 was resolved by merging `main`. ADR 0013 cites #403 at its merged head (`93725524`) but #404 at an earlier head (`cfaa8396`, an intermediate commit; the merged head is `ddaaad07`) and describes #404's conflict as open.
+   Two points are for the hub to settle, not this repository: ADR 0013 says it adds no production `source_truth.owns` declaration, while this repository's `federation.json` already lists `solid_waste_landfill_site_registry`; and its text says the declaration would be added "without implementing a certified ingestion or export", which predates the merged #404 (an ingestion and an export now exist; neither is certified, and the result stays OPEN).
