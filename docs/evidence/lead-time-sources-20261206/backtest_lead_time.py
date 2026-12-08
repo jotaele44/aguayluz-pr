@@ -673,11 +673,19 @@ def gauge_reaches() -> dict[str, dict[str, Any]]:
 
 
 def nwm_windows(usgs: dict[str, Any]) -> dict[str, tuple[datetime, datetime]]:
+    """Fiona, the warnings and the dry fortnight (María 2017 predates NWM coverage of Puerto Rico)."""
     out = {}
     for eid, ev in usgs["events"].items():
-        if eid == "fiona-2022" or ev["kind"] == "warning":
+        if eid == "fiona-2022" or ev["kind"] in ("warning", "quiet"):
             out[eid] = (parse_iso(ev["start"]), parse_iso(ev["end"]))
     return out
+
+
+def dry_stage_sites(args: argparse.Namespace, event: str) -> set[str]:
+    """Sites with stage readings in a dry window: only there could the detector open an episode,
+    so only there can a trigger without one count against a source."""
+    stage = json.loads((args.cache / "usgs" / f"{event}.series.json").read_text())["stage"]
+    return {site for site, series in stage.items() if series}
 
 
 def cmd_nwm(args: argparse.Namespace) -> int:
@@ -794,7 +802,10 @@ def cmd_stageiv(args: argparse.Namespace) -> int:
                    "radar_only_files": len(ro_vals),
                    "pass2_mm": round(sum(ms_vals), 1) if len(ms_vals) == 24 else None,
                    "pass2_files": len(ms_vals)}
-            for k in ("radar_only", "pass2"):
+            # Radar-only files with no valid cell in any basin (outages) make the complete sum
+            # impossible; the sum over the files present is kept separately as a lower bound.
+            row["radar_only_available_files_mm"] = round(sum(ro_vals), 1) if ro_vals else None
+            for k in ("radar_only", "pass2", "radar_only_available_files"):
                 if row[f"{k}_mm"] is not None and s4:
                     row[f"{k}_over_stageiv"] = round(row[f"{k}_mm"] / s4, 3)
             rows.append(row)
@@ -810,7 +821,11 @@ def cmd_stageiv(args: argparse.Namespace) -> int:
         "window": {"start": FIONA_24H[0], "end": FIONA_24H[1]},
         "stage_iv": {"url": url, "sha256": sha256(raw), "data_time_tag": tags.get("data_time")},
         "summary": {key: {f"{a}-{b}km": band(a, b, key) for a, b in bands} | {"all": band(0, 1000, key)}
-                    for key in ("radar_only_over_stageiv", "pass2_over_stageiv")},
+                    for key in ("radar_only_over_stageiv", "radar_only_available_files_over_stageiv",
+                                "pass2_over_stageiv")},
+        "radar_only_files_without_basin_coverage": sorted(
+            r["valid"] for r in read_jsonl(args.cache / "grid" / "qpe15.fiona-2022.jsonl")
+            if "values" in r and lo < parse_iso(r["valid"]) <= hi and all(v is None for v in r["values"].values())),
         "rows": rows,
     }
     write_json(args.out / "coherence_fiona_24h.json", payload)
@@ -858,7 +873,8 @@ def onsets(series: list[tuple[datetime, float]], threshold: float) -> list[datet
 
 
 def score_gridded(event_series: dict[str, Any], thresholds: tuple[float, ...], latency: timedelta,
-                  cadence: int, usgs: dict[str, Any], basin_sites: set[str], dry_cadence: int) -> dict[str, Any]:
+                  cadence: int, usgs: dict[str, Any], basin_sites: set[str], dry_cadence: int,
+                  dry_sites: dict[str, set[str]]) -> dict[str, Any]:
     """Lead-time metrics for one gridded source over every event (see module docstring)."""
     out: dict[str, Any] = {"latency_minutes_applied": minutes(latency), "thresholds": {}}
     for thr in thresholds:
@@ -935,7 +951,7 @@ def score_gridded(event_series: dict[str, Any], thresholds: tuple[float, ...], l
                 eps_by_site: dict[str, list[datetime]] = {}
                 for e in ev["episodes"]:
                     eps_by_site.setdefault(e["site"], []).append(parse_iso(e["opened_run"]))
-                scored = [s for s in basin_sites if ser.get(s)]
+                scored = sorted(s for s in basin_sites if ser.get(s) and s in dry_sites[eid])
                 total = false = 0
                 for site in scored:
                     for t in onsets(ser[site], thr):
@@ -946,7 +962,10 @@ def score_gridded(event_series: dict[str, Any], thresholds: tuple[float, ...], l
                             false += 1
                 days = (parse_iso(ev["end"]) - parse_iso(ev["start"])).total_seconds() / 86400
                 per = len(scored) * days / 30
-                res["dry_season"] = {"basins": len(scored), "days": days,
+                res["dry_season"] = {"basins": len(scored),
+                                     "basins_without_stage_readings": sorted(
+                                         s for s in basin_sites if ser.get(s) and s not in dry_sites[eid]),
+                                     "days": days,
                                      "sampling_minutes": dry_cadence,
                                      "trigger_onsets": total, "without_episode": false,
                                      "onsets_per_basin_30d": round(total / per, 3) if per else None,
@@ -1000,12 +1019,63 @@ def load_nwm(args: argparse.Namespace, event: str) -> tuple[dict[str, datetime],
             {c: {k: sorted(v) for k, v in reach.items()} for c, reach in fc.items() if c in complete}, books)
 
 
+def score_nwm_dry(args: argparse.Namespace, eid: str, ev: dict[str, Any], links: dict[str, Any],
+                  avail: dict[str, datetime], fc: dict[str, dict[str, list]]) -> dict[str, Any]:
+    """Dry-season specificity, as for the gridded sources: a trigger is a forecast valid time at or
+    above the NWPS action flow (from any complete cycle); onsets re-arm after REARM; an onset counts
+    against NWM when no detector episode opened at the site within ASSOC of it. Scored at linked
+    sites with an action flow and stage readings in the window. No discharge was read in this window,
+    so no contingency or peak skill is computed."""
+    lo, hi = parse_iso(ev["start"]), parse_iso(ev["end"])
+    staged = dry_stage_sites(args, eid)
+    eps_by_site: dict[str, list[datetime]] = {}
+    for e in ev["episodes"]:
+        eps_by_site.setdefault(e["site"], []).append(parse_iso(e["opened_run"]))
+    scored = sorted(s for s, link in links.items() if link["action_flow_cfs"] is not None and s in staged
+                    and any(fc.get(c, {}).get(link["reach"]) for c in avail))
+    days = (hi - lo).total_seconds() / 86400
+    per = len(scored) * days / 30
+
+    def rate(max_lead: timedelta, before: timedelta, after: timedelta) -> dict[str, Any]:
+        total = false = reach_cycles = 0
+        for site in scored:
+            link = links[site]
+            above: set[datetime] = set()
+            for c in avail:
+                start = parse_iso(c)
+                hits = [t for t, v in fc.get(c, {}).get(link["reach"], []) if lo <= t <= hi
+                        and v >= link["action_flow_cfs"] and t - start <= max_lead]
+                reach_cycles += bool(hits)
+                above.update(hits)
+            for t in onsets([(t, 1.0) for t in sorted(above)], 1.0):
+                total += 1
+                if not any(t - before <= o <= t + after for o in eps_by_site.get(site, [])):
+                    false += 1
+        return {"reach_cycles_forecasting_action_flow": reach_cycles,
+                "trigger_onsets": total, "without_episode": false,
+                "onsets_per_basin_30d": round(total / per, 3) if per else None,
+                "false_per_basin_30d": round(false / per, 3) if per else None}
+
+    # Post-hoc sensitivity (not used for the decision): shorter forecast leads, wider association.
+    sensitivity = {f"leads_le_{h}h_assoc_{int(b.total_seconds() // 3600)}h_{int(a.total_seconds() // 3600)}h":
+                   rate(timedelta(hours=h), b, a)
+                   for h in (12, 6) for b, a in ((ASSOC_BEFORE, ASSOC_AFTER), (timedelta(hours=24), timedelta(hours=24)))}
+    sensitivity["leads_le_48h_assoc_24h_24h"] = rate(timedelta(hours=NWM_STEPS), timedelta(hours=24),
+                                                     timedelta(hours=24))
+    return {"dry_season": {"reaches": len(scored), "days": days, "cycles": len(avail),
+                           **rate(timedelta(hours=NWM_STEPS), ASSOC_BEFORE, ASSOC_AFTER),
+                           "sensitivity_post_hoc": dict(sorted(sensitivity.items()))}}
+
+
 def score_nwm(args: argparse.Namespace, usgs: dict[str, Any]) -> dict[str, Any]:
     links = gauge_reaches()
     out: dict[str, Any] = {"events": {}}
     for eid in nwm_windows(usgs):
         ev = usgs["events"][eid]
         avail, fc, books = load_nwm(args, eid)
+        if ev["kind"] == "quiet":
+            out["events"][eid] = {"files": books, **score_nwm_dry(args, eid, ev, links, avail, fc)}
+            continue
         obs = json.loads((args.cache / "usgs" / f"{eid}.series.json").read_text())["discharge"]
         obs_s = {site: sorted((parse_iso(t), v) for t, v in s) for site, s in obs.items()}
         lo, hi = parse_iso(ev["start"]), parse_iso(ev["end"])
@@ -1121,13 +1191,15 @@ def cmd_score(args: argparse.Namespace) -> int:
 
     sources: dict[str, Any] = {}
     events = ["fiona-2022", "dry-2026-02"] + [e for e, ev in usgs["events"].items() if ev["kind"] == "warning"]
+    dry_sites = {e: dry_stage_sites(args, e) for e, ev in usgs["events"].items() if ev["kind"] == "quiet"}
     for key, product, thresholds in (
             ("mrms_radar_only_qpe", "qpe15", QPE_THRESHOLDS_MM),
             ("mrms_flash_crest_max_unit_streamflow", "flash", FLASH_THRESHOLDS),
             ("mrms_flash_qpe_to_ffg_ratio_01h", "ffg", FFG_THRESHOLDS)):
         series = {e: transform(product, grid_series(args, product, e)) for e in events}
         cadence, dry = SAMPLE_MINUTES[product]
-        sources[key] = score_gridded(series, thresholds, latency(product), cadence, usgs, basin_sites, dry)
+        sources[key] = score_gridded(series, thresholds, latency(product), cadence, usgs, basin_sites, dry,
+                                     dry_sites)
         inputs = {}
         for e in events:
             path = args.cache / "grid" / f"{product}.{e}.jsonl"

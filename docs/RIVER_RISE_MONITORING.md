@@ -205,7 +205,9 @@ dashboard show every class either way.
 ## Limits and blind spots
 
 - **About an hour behind.** Readings are 40–75 minutes old when they arrive, so the river may
-  already have crested.
+  already have crested. Radar rainfall, MRMS FLASH and NWM forecasts were assessed as earlier
+  signals in [ADR-0005](adr/ADR-0005-river-flash-flood-lead-time-sources.md). None is wired:
+  each gave lead at thresholds that also fire too often without a rise.
 - **Provisional data.** USGS revises it later. A sensor fault that passes the spike guard can
   grade as a rise.
 - **Dam releases** raise stage without rain (e.g. 50059050 below Carraizo).
