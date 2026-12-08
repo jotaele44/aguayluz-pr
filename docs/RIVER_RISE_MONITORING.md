@@ -137,7 +137,8 @@ Each episode promotes into one `WEATHER_HAZARD` alert (`_riverrise_`,
 
 The HUC10 comes from the hydro feature inventory ([`HYDRO_FEATURE_INVENTORY.md`](HYDRO_FEATURE_INVENTORY.md)).
 `scripts/build_alerts.py` reads `data/hydro/features_gauge.jsonl`, `features_intake.jsonl`
-and `features_treatment_plant.jsonl` (`--hydro-dir`), and the promoter looks the gauge up by
+and `features_treatment_plant.jsonl` (`--hydro-dir`) into a HUC10 index
+(`src/aguayluz/alert_promotion/watershed.py`), and the promoter looks the gauge up in it by
 its USGS site number.
 
 - Intakes and plants are linked by their inventory ids (`INTAKE:PRASA:…`, `PLANT:PRASA:…`),

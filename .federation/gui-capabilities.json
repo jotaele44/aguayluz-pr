@@ -1793,7 +1793,8 @@
           "src/aguayluz/hazard_adapters/nws_marine.py",
           "src/aguayluz/hazard_adapters/nws_surf_zone.py",
           "src/aguayluz/hazard_adapters/river_rise.py",
-          "src/aguayluz/alert_promotion/river_rise.py"
+          "src/aguayluz/alert_promotion/river_rise.py",
+          "src/aguayluz/alert_promotion/watershed.py"
         ],
         "endpoints": [
           "GET /hydromet/gauges",
@@ -1949,9 +1950,9 @@
           "src/aguayluz/alert_promotion/river_rise.py:flash_flood_windows",
           "src/aguayluz/alert_promotion/river_rise.py:river_rise_alert",
           "src/aguayluz/alert_promotion/river_rise.py:river_rise_alerts",
-          "src/aguayluz/alert_promotion/river_rise.py:WatershedFacility",
-          "src/aguayluz/alert_promotion/river_rise.py:WatershedIndex",
-          "src/aguayluz/alert_promotion/river_rise.py:build_watershed_index",
+          "src/aguayluz/alert_promotion/watershed.py:WatershedFacility",
+          "src/aguayluz/alert_promotion/watershed.py:WatershedIndex",
+          "src/aguayluz/alert_promotion/watershed.py:build_watershed_index",
           "server/backend/hydromet_api.py:hydromet_river_rise"
         ]
       },

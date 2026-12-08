@@ -43,7 +43,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import TYPE_CHECKING, Any, Literal
+from typing import Any, Literal
 
 from ..alerts import AlertEvent
 from ..hazard_adapters import stage_iv_qpe
@@ -62,9 +62,7 @@ from ..hazard_plane import HazardRecord
 from ..hydromet.store import current_by_event, revision_chains
 from ..impact import AssetIndex, in_alert_bounds, link_impact, merge_asset_ids
 from ..water_alerts import _centroid, _slug
-
-if TYPE_CHECKING:  # river_rise imports this module, so the type is only named here
-    from .river_rise import WatershedIndex
+from .watershed import WatershedIndex
 
 NWPS_FLOOD_MARKER = "_nwpsflood_"
 

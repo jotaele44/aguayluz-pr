@@ -26,11 +26,10 @@ from aguayluz.alert_promotion.hydromet import HydrometInputs
 from aguayluz.alert_promotion.river_rise import (
     CLOSED_RETENTION,
     RIVER_RISE_MARKER,
-    WatershedIndex,
-    build_watershed_index,
     flash_flood_windows,
     river_rise_alerts,
 )
+from aguayluz.alert_promotion.watershed import WatershedIndex, build_watershed_index
 from aguayluz.alert_validation import validate_alerts
 from aguayluz.hazard_adapters import nwps_gauges
 from aguayluz.hazard_adapters import river_rise as rr

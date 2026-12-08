@@ -56,7 +56,7 @@ from aguayluz.alert_promotion import (  # noqa: E402
     build_all_alerts,
     load_geo,
 )
-from aguayluz.alert_promotion.river_rise import build_watershed_index  # noqa: E402
+from aguayluz.alert_promotion.watershed import build_watershed_index  # noqa: E402
 from aguayluz.hazard_adapters import river_rise  # noqa: E402
 from aguayluz.hydromet import store as hydromet_store  # noqa: E402
 
