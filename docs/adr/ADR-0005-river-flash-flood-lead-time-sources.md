@@ -39,7 +39,7 @@ Evidence tiers:
 | MRMS MultiSensor_QPE_01H Pass1 / Pass2 | same tree | GRIB2.gz, 0.01° | 60 min | 14.85 / 55.9 min | whole island |
 | MRMS FLASH_CREST_MAXUNITSTREAMFLOW | same tree | GRIB2.gz, 0.005° (6000×3000), m³ s⁻¹ km⁻² | 10 min | 0.97 min (AWS mirror 1.42) | whole island |
 | MRMS FLASH_QPE_FFG01H | same tree | GRIB2.gz, 0.01° | 2 min | 4.47 min (AWS mirror 5.70) | 7543 of 7616 land cells valid |
-| NWM short-range via NWPS | `https://api.water.noaa.gov/nwps/v1/reaches/{reachId}/streamflow` | JSON, ft³/s, 48 hourly values | 4 cycles a day | AWS files complete 147–190 min after the cycle; NWPS adds at most 23 min (bound from the 2026-12-06 poll; see the evidence README) | 76 of 76 gauge reaches; medium and long range empty |
+| NWM short-range via NWPS | `https://api.water.noaa.gov/nwps/v1/reaches/{reachId}/streamflow` | JSON, ft³/s, 48 hourly values | 4 cycles a day | AWS files complete 147–199 min after the cycle; NWPS serves the cycle 12–18 min after that (2026-12-08 12Z; at most 23 min on 12-06) | 76 of 76 gauge reaches; medium and long range empty |
 
 Further T1 checks from the same probe:
 
@@ -138,10 +138,10 @@ A dry-season trigger with no river rise is **not proven false**: February 2026 c
 flood products. It is counted against the source because a river-rise trigger exists to predict
 a river rise.
 
-**NWM and the latency leg.** NWM files arrive 2.5–3 hours after the cycle, which is longer
-than the USGS feed. But each cycle forecasts 48 hours ahead, so for NWM the latency leg is read
-as "lead net of latency", which is what the crossing leg already measures. NWM fails on the dry
-leg, so this reading does not change its decision.
+**NWM and the latency leg.** NWM files arrive 2.5–3.5 hours after the cycle, and NWPS serves
+them 12–18 minutes later. That is longer than the USGS feed. But each cycle forecasts 48 hours
+ahead, so for NWM the latency leg is read as "lead net of latency", which is what the crossing
+leg already measures. NWM fails on the dry leg, so this reading does not change its decision.
 
 ## Results (T4; [`backtest_results.json`](../evidence/lead-time-sources-20261206/backtest_results.json))
 

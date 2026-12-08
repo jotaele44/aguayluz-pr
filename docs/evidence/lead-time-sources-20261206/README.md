@@ -78,11 +78,18 @@ Run 1 started 2026-12-06 15:32:57Z with a 7-hour window and polled every 5 minut
 - AWS had completed the 12Z cycle at 15:10:20Z.
 - A container restart ended it, so it never saw a cycle change.
 
-Run 1 still bounds the lag: NWPS was serving 12Z at 15:32:57Z, 22.6 minutes after AWS
-completed it, so the lag was at most 23 minutes.
+Run 1 still gives an upper bound: NWPS was serving 12Z at 15:32:57Z, 22.6 minutes after AWS
+completed it, so on 2026-12-06 the lag was at most 23 minutes.
 
-Run 2 started 2026-12-08 14:05Z and was still running at this commit; its result replaces
-this paragraph when it sees a cycle change.
+Run 2 started 2026-12-08 14:05Z and saw the 12Z cycle change:
+- AWS completed the 12Z cycle at 15:18:43Z, 198.7 minutes after the cycle time.
+- NWPS still served 06Z at 15:31:09Z and served 12Z at 15:36:10Z.
+- So the lag was between 12 min 26 s (15:31:09 − 15:18:43) and 17 min 27 s
+  (15:36:10 − 15:18:43). NWPS showed the cycle 211–216 minutes after its nominal time.
+
+From 14:45:59Z run 2 continued in a second process that wrote outside the repository,
+so that the polls did not keep changing a tracked file; its lines were appended here
+afterwards. No gap between polls exceeds the 5-minute interval (largest 5.03 minutes).
 
 The lag is the time NWPS first showed a new reference minus the time AWS completed that
 cycle, resolved to the 5-minute poll interval.
