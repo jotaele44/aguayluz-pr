@@ -10,9 +10,13 @@
 # Usage: scripts/push_to_main.sh NAME
 #   NAME     names the scratch branch bot/NAME the commit is staged on, so the
 #            status can be attached before main sees it.
-# Needs GH_TOKEN (the job's token, with `statuses: write` and `contents: write`)
-# and the commit to push at HEAD, one commit on top of the checked-out
-# $GITHUB_SHA. Exits 0 when there is nothing new to push.
+# Needs GH_TOKEN (the job's token, with `statuses: write`) and the commit to push
+# at HEAD, one commit on top of the checked-out $GITHUB_SHA. Every push goes
+# through `origin` with the credentials actions/checkout left there: the
+# MAIN_PUSH_DEPLOY_KEY deploy key when the workflow passes it as `ssh-key`, which
+# main's ruleset can let past required checks a data commit never runs, and
+# otherwise the job token, which then also needs `contents: write`. Exits 0 when
+# there is nothing new to push.
 #
 # DOCS_SYNC_CMD overrides the checker command (tests only).
 set -euo pipefail
