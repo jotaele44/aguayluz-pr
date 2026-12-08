@@ -1,10 +1,16 @@
 import { promises as fs } from 'node:fs'
+import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { expect, test } from '@playwright/test'
 
 const backendUrl = 'http://127.0.0.1:8000'
-const artifactPath = fileURLToPath(new URL('../../data/drought_usdm_footprint.json', import.meta.url))
+// gui-parity.playwright.config.mjs isolates each run in AGUAYLUZ_DATA_HOME, and the
+// backend then reads data/ from that workspace (server/backend/main.py,
+// src/aguayluz/__init__.py), so the fixture must be written there.
+const artifactPath = process.env.AGUAYLUZ_DATA_HOME
+  ? path.join(process.env.AGUAYLUZ_DATA_HOME, 'data', 'drought_usdm_footprint.json')
+  : fileURLToPath(new URL('../../data/drought_usdm_footprint.json', import.meta.url))
 
 const E2E_ARTIFACT = {
   schema_version: 'aguayluz.usdm-drought-operations/v0.1',
