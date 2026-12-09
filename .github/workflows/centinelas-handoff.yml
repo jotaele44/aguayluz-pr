@@ -23,6 +23,12 @@ jobs:
           # push_to_main.sh replays the data commit onto the current main and only
           # needs that commit's parent, which is the checkout itself.
           fetch-depth: 1
+          # Push with the MAIN_PUSH_DEPLOY_KEY deploy key when that secret is set: main's
+          # ruleset can let a deploy key past required CI checks that a data commit made
+          # here never runs, and the job token cannot be listed as a bypass. Unset, this
+          # is empty and checkout uses the job token, which can satisfy only the
+          # docs-sync check that scripts/push_to_main.sh records.
+          ssh-key: ${{ secrets.MAIN_PUSH_DEPLOY_KEY }}
       - id: ingest
         env:
           CENTINELAS_CLIENT_PAYLOAD: ${{ toJSON(github.event.client_payload) }}

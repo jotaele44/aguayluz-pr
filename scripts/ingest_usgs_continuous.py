@@ -17,6 +17,7 @@ import httpx
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 
+from aguayluz.hazard_adapters.river_rise import approval_status  # noqa: E402
 from aguayluz.usgs_water_api import (  # noqa: E402
     OGC_COLLECTIONS,
     PR_BBOX,
@@ -46,8 +47,9 @@ def rows_from_documents(documents: list[dict]) -> tuple[list[dict], dict[str, in
         value = safe_float(props.get("value"))
         observed_at = str(props.get("time") or props.get("datetime") or "").strip()
         unit = str(props.get("unit_of_measure") or "").strip()
-        approvals = [str(v).lower() for v in (props.get("approvals_status") or [])]
-        provisional = "approved" not in approvals if approvals else True
+        # The live API sends ``approval_status`` as a string; the helper falls back to the
+        # older ``approvals_status`` list and treats a missing value as provisional.
+        provisional = approval_status(props).strip().lower() != "approved"
         if value is None:
             skipped["missing_value"] += 1
             continue
