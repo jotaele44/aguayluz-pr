@@ -1,0 +1,210 @@
+{
+  "schema_version": "aguayluz.pr-iom-replacement-status/v0.1",
+  "investigation": "PR-IOM",
+  "captured_at": "2026-12-08",
+  "reading_rule": "Each entry is a later observation of a replacement or procurement programme for a registry component, in the source's own terms. A replacement programme is not evidence that the old component is obsolete, and a registry record's obsolescence_status is never changed from here. One component may have several entries.",
+  "states": [
+    "awarded",
+    "pending_award",
+    "procurement",
+    "sole_source_review",
+    "cancelled",
+    "reduced",
+    "in_progress",
+    "on_hold",
+    "completed"
+  ],
+  "state_meaning": {
+    "awarded": "contract or purchase order signed (source's own term)",
+    "pending_award": "evaluation complete, signature outstanding",
+    "procurement": "in procurement, no award",
+    "sole_source_review": "listed as sole source and under legal review",
+    "cancelled": "solicitation or order withdrawn, expected to be reissued",
+    "reduced": "quantity cut in a later version of the funded list",
+    "in_progress": "replacement under construction or partly installed",
+    "on_hold": "replacement started and suspended",
+    "completed": "replacement in service"
+  },
+  "entries": [
+    {
+      "component_id": "AYL_IOM_GEN_FY24CRP_02",
+      "observed_on": "2026-02-27",
+      "programme": "FEMA 673691 / PW 10710 (Critical Components)",
+      "state": "awarded",
+      "detail": "1000 HP condenser circulating water pump motors; procurement 220904, awarded 27 Nov 2024.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-02",
+      "page": 26
+    },
+    {
+      "component_id": "AYL_IOM_GEN_FY24CRP_02",
+      "observed_on": "2026-10-28",
+      "programme": "FEMA 673691 / PW 10710 (Critical Components)",
+      "state": "reduced",
+      "detail": "Version 10 cuts the motors from 9 to 7 units (-$3,682,855.00), pending FEMA approval.",
+      "source_id": "PREB-MI20210014-GENERA-PARTIAL-COMPLIANCE-2026-10",
+      "page": 10
+    },
+    {
+      "component_id": "AYL_IOM_GEN_FY24CRP_03",
+      "observed_on": "2026-02-27",
+      "programme": "FEMA 673691 / PW 10710 (Critical Components)",
+      "state": "awarded",
+      "detail": "500 HP main condensing pump vertical motors; procurement 221150, awarded 13 Nov 2025.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-02",
+      "page": 27
+    },
+    {
+      "component_id": "AYL_IOM_GEN_FY24CRP_04",
+      "observed_on": "2026-02-27",
+      "programme": "FEMA 673691 / PW 10710 (Critical Components)",
+      "state": "awarded",
+      "detail": "700 HP boiler circulating water pump vertical motors; procurement 221150, awarded 13 Nov 2025.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-02",
+      "page": 26
+    },
+    {
+      "component_id": "AYL_IOM_GEN_FY24CRP_05",
+      "observed_on": "2026-02-27",
+      "programme": "FEMA 673691 / PW 10710 (Critical Components)",
+      "state": "awarded",
+      "detail": "Listed as 4500 HP boiler feed pump horizontal motors (the December 2024 annex said 5000 HP); procurement 221150, awarded 13 Nov 2025.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-02",
+      "page": 26
+    },
+    {
+      "component_id": "AYL_IOM_GEN_FY24CRP_06",
+      "observed_on": "2026-02-27",
+      "programme": "FEMA 673691 / PW 10710 (Critical Components)",
+      "state": "awarded",
+      "detail": "IDF horizontal motors; procurement 221150, awarded 13 Nov 2025.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-02",
+      "page": 26
+    },
+    {
+      "component_id": "AYL_IOM_GEN_FY24CRP_20",
+      "observed_on": "2026-02-27",
+      "programme": "FEMA 673691 / PW 10710 (Critical Components)",
+      "state": "sole_source_review",
+      "detail": "Aguirre CC 2-3 'Turbine section Stage 1, 2 & 3': 'Sole Source', under 'Legal Division' review.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-02",
+      "page": 28
+    },
+    {
+      "component_id": "AYL_IOM_GEN_FY24CRP_24",
+      "observed_on": "2026-02-27",
+      "programme": "FEMA 673691 / PW 10710 (Critical Components)",
+      "state": "awarded",
+      "detail": "Aguirre CC 2-3 13 kV generator breaker; procurement 220839, awarded 8 Oct 2024.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-02",
+      "page": 25
+    },
+    {
+      "component_id": "AYL_IOM_GEN_FY24CRP_35",
+      "observed_on": "2026-02-27",
+      "programme": "FEMA 673691 / PW 10710 (Critical Components)",
+      "state": "procurement",
+      "detail": "Cambalache 13 kV generator breaker; procurement 221012, status Procurement.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-02",
+      "page": 29
+    },
+    {
+      "component_id": "AYL_IOM_GEN_FY24CRP_42",
+      "observed_on": "2026-02-27",
+      "programme": "FEMA 673691 / PW 10710 (Critical Components)",
+      "state": "sole_source_review",
+      "detail": "Mayagüez DCS: 'Sole Source', under 'Legal Division' review.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-02",
+      "page": 28
+    },
+    {
+      "component_id": "AYL_IOM_GEN_FY24CRP_46",
+      "observed_on": "2026-02-27",
+      "programme": "FEMA 673691 / PW 10710 (Critical Components)",
+      "state": "cancelled",
+      "detail": "Costa Sur 5&6 / Aguirre 1&2 boiler feed water pumps; procurement 225916, 'Cancel' (expected to be reissued). Rows are annotated '*Feed Water Heaters'.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-02",
+      "page": 27
+    },
+    {
+      "component_id": "AYL_IOM_GEN_FY24CRP_58",
+      "observed_on": "2026-02-27",
+      "programme": "FEMA 673691 / PW 10710 (Critical Components)",
+      "state": "awarded",
+      "detail": "San Juan 7 circulating pumps (2); procurement 4636, awarded 16 Jun 2025.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-02",
+      "page": 25
+    },
+    {
+      "component_id": "AYL_IOM_GEN_FY24CRP_60",
+      "observed_on": "2026-02-27",
+      "programme": "FEMA 673691 / PW 10710 (Critical Components)",
+      "state": "awarded",
+      "detail": "San Juan 7 cooling tower; awarded 21 Mar 2025.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-02",
+      "page": 25
+    },
+    {
+      "component_id": "AYL_IOM_GEN_FY24CRP_61",
+      "observed_on": "2026-02-27",
+      "programme": "FEMA 673691 / PW 10710 (Critical Components)",
+      "state": "pending_award",
+      "detail": "Aguirre CC 2-3 GT compressor rotor; procurement 221001, Pending Award.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-02",
+      "page": 29
+    },
+    {
+      "component_id": "AYL_IOM_GEN_FY24CRP_63",
+      "observed_on": "2026-02-27",
+      "programme": "FEMA 673691 / PW 10710 (Critical Components)",
+      "state": "cancelled",
+      "detail": "Aguirre CC boiler feed pumps; procurement 220846, 'Cancel'.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-02",
+      "page": 27
+    },
+    {
+      "component_id": "AYL_IOM_PREPA_10YIP_OCB_AGUIRRE_230",
+      "observed_on": "2026-07-28",
+      "programme": "LUMA BKRS T018 (Aguirre, nineteen breakers)",
+      "state": "on_hold",
+      "detail": "Three breakers replaced as an emergency (one 230 kV, two 115 kV); the rest on hold pending the protection, automation and control upgrade; expected April 2031. Which of the four 2021 breakers were replaced is not stated.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-07",
+      "page": 25
+    },
+    {
+      "component_id": "AYL_IOM_PREPA_10YIP_OCB_COSTASUR_230",
+      "observed_on": "2026-07-28",
+      "programme": "LUMA BKRS P001 (Costa Sur, thirteen breakers)",
+      "state": "in_progress",
+      "detail": "Eight of thirteen breakers completed, one pending energization, four remaining; expected May 2027. The programme spans the 230 kV and 115 kV yards; breakers are not identified individually.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-07",
+      "page": 25
+    },
+    {
+      "component_id": "AYL_IOM_PREPA_10YIP_OCB_COSTASUR_115",
+      "observed_on": "2026-07-28",
+      "programme": "LUMA BKRS P001 (Costa Sur, thirteen breakers)",
+      "state": "in_progress",
+      "detail": "Same programme as the 230 kV record; breakers not identified individually.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-07",
+      "page": 25
+    },
+    {
+      "component_id": "AYL_IOM_PREPA_10YIP_SWG_CENTRO_MEDICO",
+      "observed_on": "2026-07-28",
+      "programme": "LUMA Centro Médico 1 and 2 rebuild",
+      "state": "in_progress",
+      "detail": "Full rebuild in a new GIS enclosure; GIS under construction; expected April 2028.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-07",
+      "page": 26
+    },
+    {
+      "component_id": "AYL_IOM_PREPA_10YIP_SWG_LLORENS_TORRES",
+      "observed_on": "2026-07-28",
+      "programme": "LUMA Lloréns Torres metal-clad replacement",
+      "state": "in_progress",
+      "detail": "Metal-clad switchgear at Lloréns TC 1118 under construction; expected December 2026.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-07",
+      "page": 22
+    }
+  ]
+}

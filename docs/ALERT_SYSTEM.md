@@ -32,12 +32,12 @@ by `scripts/build_alerts.py`, see [`src/aguayluz/alert_promotion/`](../src/aguay
 | `CONTAMINATION` | EPA SDWIS health-based violations; explicitly sourced boil-water advisories | `water_alerts.contamination_alert` |
 | `HYDRO_OPS` | USGS reservoir levels (statistical low proxy, T2) | `water_alerts.reservoir_alerts` |
 | `SEISMIC_GEO` | USGS FDSN earthquakes (severity from magnitude) | `alert_promotion.seismic` |
-| `WEATHER_HAZARD` | NWS active hazard alerts (severity from hazard type + urgency) | `alert_promotion.weather` |
+| `WEATHER_HAZARD` | NWS active hazard alerts (severity from hazard type + urgency; a county-based product such as a Flood Advisory or Flash Flood Warning binds every municipio it names, with the `, PR` suffix stripped and USVI counties set aside; a zone-based product such as a Heat Advisory stays `(unscoped)` unless its first zone is a municipio) | `alert_promotion.weather` |
 | `WEATHER_HAZARD` | NWS NWPS gauge flood episodes (severity from the peak NWS flood category; closed on recession) | `alert_promotion.hydromet` |
 | `WEATHER_HAZARD` | NWS Stage IV heavy-rain days per municipio (1-day mean ≥ 3 in → 2, any cell ≥ 6 in → 3; active 72 h after the 12Z day, then closed) | `alert_promotion.hydromet` |
 | `WEATHER_HAZARD` | NWS Surf Zone Forecast rip current risk High per beach zone-day (3; closed when the day ends or a later forecast lowers the risk) | `alert_promotion.outdoor` |
 | `WEATHER_HAZARD` | NWS marine-zone alerts for Puerto Rico waters, one per VTEC event (advisory/watch 2, warning 3; closed when it leaves the active set) | `alert_promotion.outdoor` |
-| `WEATHER_HAZARD` | USGS river stage rate-of-rise episodes, one per stream gauge and onset (rapid 2, flash 3, +1 when an NWS Flash Flood Warning in the municipio, an NWPS flood category at minor or higher, or a minor-stage projection within 60 min corroborates it, capped at 4; uncorroborated ones are `needs_review`; raised only once `config/river_rise_thresholds.v1.json` enables promotion — [`RIVER_RISE_MONITORING.md`](RIVER_RISE_MONITORING.md)) | `alert_promotion.river_rise` |
+| `WEATHER_HAZARD` | USGS river stage rate-of-rise episodes, one per stream gauge and onset (rapid 2, flash 3, +1 when an NWS Flash Flood Warning in the municipio, an NWPS flood category at minor or higher, or a minor-stage projection within 60 min corroborates it, capped at 4; uncorroborated ones are `needs_review`; raised only once `config/river_rise_thresholds.v1.json` enables promotion; linked to the located PRASA intakes and filtration plants in the gauge's HUC10 — same watershed, not a flow path — with `intake_dependency` only when an intake shares that HUC10; [`RIVER_RISE_MONITORING.md`](RIVER_RISE_MONITORING.md#alerts-same-watershed-huc10-links)) | `alert_promotion.river_rise` |
 
 `POWER_OPS` and `INDUSTRIAL` promoters are ready in the registry but gated on their
 sources (live outage feed / EPA ECHO), which are currently unavailable. Every alert with

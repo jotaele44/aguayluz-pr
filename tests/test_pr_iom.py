@@ -32,6 +32,7 @@ TAXONOMY = _load("taxonomy.json")
 PLAN = _load("execution_plan.json")
 BASELINE = _load("asset_universe_baseline.json")
 REGISTRY = _load("component_registry.json")
+STATUS = _load("replacement_status.json")
 SCHEMA = json.loads(
     (ROOT / "schemas" / "pr-iom" / "v0.1" / "component_record.schema.json").read_text(
         encoding="utf-8"
@@ -206,6 +207,23 @@ def test_asset_ids_and_baseline_inputs_match_the_repository_data():
     for item in BASELINE["inputs"]:
         assert SHA.match(item["sha256"]) and item["rows"] > 0, item["path"]
     assert {d["state"] for d in BASELINE["unresolved_dependencies"]} == {"NOT_IN_REPOSITORY"}
+
+
+def test_replacement_status_points_at_real_records_and_read_sources():
+    records = {r["component_id"]: r for r in REGISTRY["records"]}
+    assert set(STATUS["state_meaning"]) == set(STATUS["states"])
+    for entry in STATUS["entries"]:
+        assert entry["component_id"] in records, entry
+        assert entry["state"] in STATUS["states"], entry
+        source = SOURCES[entry["source_id"]]
+        assert source["reached"] is True and entry["source_id"] in {
+            s["source_id"] for s in RECEIPTS["sources"] if s["supports"]
+        }, entry
+        assert isinstance(entry["page"], int) and entry["page"] >= 1, entry
+        assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", entry["observed_on"]), entry
+    # A replacement programme never upgrades a record's obsolescence status.
+    for cid in {e["component_id"] for e in STATUS["entries"]}:
+        assert records[cid]["obsolescence_status"] == "O0_UNVERIFIED", cid
 
 
 def _valid_record() -> dict:
