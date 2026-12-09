@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0.0",
+  "purpose": "Endpoint enumeration for the human infectious-disease and wastewater-surveillance source families in config/hazard_advisory_sources.v1.json. Discovery only: no case or sample data was acquired.",
+  "certification_state": "OPEN",
+  "probes": {
+    "cdc_nwss": {
+      "authority": "CDC",
+      "probed_at_utc": "2026-12-08T16:03:19Z",
+      "first_probed_at_utc": "2026-12-05",
+      "catalog_query": "https://data.cdc.gov/api/catalog/v1?domains=data.cdc.gov&q=NWSS",
+      "datasets": [
+        {"id": "2ew6-ywp6", "name": "NWSS Public SARS-CoV-2 Wastewater Metric Data", "filter": "wwtp_jurisdiction in ('Puerto Rico','PR')", "pr_rows": 0},
+        {"id": "g653-rqe2", "name": "NWSS Public SARS-CoV-2 Concentration in Wastewater Data", "filter": "state segment of key_plot_id == 'pr'", "pr_rows": 0, "note": "29 key_plot_id values match LIKE '%_pr_%' only through the word 'primary' (e.g. WWS_tx_1673_Treatment plant_primary sludge); none has state segment 'pr'"},
+        {"id": "atcp-73re", "name": "CDC Wastewater Viral Activity Level for SARS-CoV-2, Influenza A and RSV", "filter": "lower(state_territory) in ('pr','puerto rico')", "pr_rows": 0},
+        {"id": "j9g8-acpt", "name": "CDC Wastewater Data for SARS-CoV-2", "filter": "lower(state_territory) in ('pr','puerto rico')", "pr_rows": 0, "note": "jurisdictions present include gu and vi"},
+        {"id": "akvg-8vrb", "name": "CDC Wastewater Data for Measles", "filter": "lower(state_territory) in ('pr','puerto rico')", "pr_rows": 0},
+        {"id": "ymmh-divb", "name": "CDC Wastewater Data for Influenza A", "filter": "lower(state_territory) in ('pr','puerto rico')", "pr_rows": 0},
+        {"id": "mtpu-urpp", "name": "CDC Wastewater Data for Avian Influenza A (H5)", "filter": "lower(state_territory) in ('pr','puerto rico')", "pr_rows": 0},
+        {"id": "xpxn-rzgz", "name": "CDC Wastewater Data for Mpox", "filter": "lower(state_territory) in ('pr','puerto rico')", "pr_rows": 0},
+        {"id": "45cq-cw4i", "name": "CDC Wastewater Data for RSV", "filter": "lower(state_territory) in ('pr','puerto rico')", "pr_rows": 0}
+      ],
+      "conclusion": "SOURCE = RETAINED + EXCLUDED + UNRESOLVED holds with RETAINED = 0 for Puerto Rico. Absence from CDC's public datasets is not evidence that no Puerto Rico wastewater surveillance exists."
+    },
+    "prdoh_surveillance_index": {
+      "authority": "Puerto Rico Department of Health",
+      "probed_at_utc": "2026-12-05",
+      "index_page": "https://www.salud.pr.gov/CMS/496",
+      "index_title": "Resumen de Vigilancias",
+      "systems": [
+        {"cms": 365, "title": "Sistema de vigilancia de enfermedades arbovirales", "publication_page": "https://datos.salud.pr.gov/arbovirus/publications", "family": "PRDOH_ARBOVIRAL"},
+        {"cms": 92, "title": "Sistema de vigilancia de influenza", "publication_page": "https://datos.salud.pr.gov/flu/publications", "family": "PRDOH_INFLUENZA"},
+        {"cms": 214, "title": "Sistema de vigilancia de leptospirosis", "publication_page": "https://datos.salud.pr.gov/leptospirosis/publications", "family": "PRDOH_LEPTOSPIROSIS"},
+        {"cms": 234, "title": "Sistema de vigilancia de enfermedades transmisibles por alimentos y/o agua (ETAA)", "publication_page": "https://datos.salud.pr.gov/food-and-waterborne-diseases/publications", "family": "PRDOH_FOOD_WATERBORNE_ETAA", "note": "the CMS page links BioData through an Outlook safelinks wrapper; the slug is taken from datos.salud.pr.gov/robots.txt"},
+        {"cms": 631, "title": "Sistema de vigilancia de aguas residuales", "publication_page": "https://datos.salud.pr.gov/wastewater/publications", "family": "PRDOH_WASTEWATER"},
+        {"cms": 608, "title": "Sistema de vigilancia del virus respiratorio sincitial", "publication_page": "https://datos.salud.pr.gov/respiratory-syncytial-virus-rsv/publications", "family": null, "note": "listed, not registered: not water-relevant"},
+        {"cms": 588, "title": "Sistema de vigilancia de envenenamiento por plomo", "publication_page": null, "family": null, "note": "listed, not registered in this change; candidate for the environmental-exposure plane"}
+      ]
+    },
+    "prdoh_biodata": {
+      "probed_at_utc": "2026-12-05",
+      "portal": "https://datos.salud.pr.gov/",
+      "portal_kind": "Angular single-page app; every route returns the same HTML shell titled BioData",
+      "robots_txt": "Disallow: / with Allow entries only for the dashboard pages (/arbovirus, /flu, /leptospirosis, /wastewater, /food-and-waterborne-diseases, ...)",
+      "discovered_api": {
+        "base": "https://biostatistics.salud.pr.gov",
+        "list_publications": "GET /publications/",
+        "query_params": ["catalogName", "catalogTags", "fileTags", "startDate", "endDate"],
+        "pagination": "Pagination response header",
+        "file_routes": ["/publications/{id}/files", "/publications/{id}/files/{fileId}"],
+        "found_in": "the portal's compiled JavaScript bundle",
+        "called": false,
+        "access_authorization": "NOT_GRANTED",
+        "reason": "Not documented as a public API, and the portal's robots.txt disallows everything outside the dashboard pages. A test request was refused by this session's permission policy and was not retried."
+      }
+    }
+  },
+  "open_items": [
+    "PRDOH_BIODATA_MACHINE_READABLE_ACCESS_AUTHORIZATION: written permission from PRDOH, or the repository owner's explicit decision, before any call to biostatistics.salud.pr.gov",
+    "PRDOH_WASTEWATER_SITE_DENOMINATOR: Puerto Rico sampling sites and their treatment-plant identifiers"
+  ]
+}
