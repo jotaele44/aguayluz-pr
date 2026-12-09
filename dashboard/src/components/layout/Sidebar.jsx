@@ -229,7 +229,8 @@ export default function Sidebar() {
       aria-hidden={open ? undefined : true}
       inert={!open}
       style={{ '--fd-sidebar-opacity': opacity }}
-      onTouchStart={(e) => { touchStart.current = e.touches[0].clientX }}
+      // A drag that starts on the opacity slider (or another field) adjusts it; it never dismisses.
+      onTouchStart={(e) => { touchStart.current = e.target.closest?.('input, select, textarea, [role="slider"]') ? null : e.touches[0].clientX }}
       onTouchEnd={(e) => {
         if (mobile && touchStart.current !== null && touchStart.current - e.changedTouches[0].clientX >= 60) close()
         touchStart.current = null

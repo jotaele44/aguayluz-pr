@@ -9,6 +9,8 @@ import { scrollRegion } from '@/lib/scrollRegion';
 
 function Inner() {
   const { open, mobile, toggle } = useSidebar()
+  // Behind the full-screen mobile overlay nothing may take focus.
+  const covered = mobile && open
 
   // The floating panel pushes the page over while it is open on a wide screen.
   const paddingLeft = open && !mobile ? 'calc(var(--fd-layout-sidebar-panel) + 0.75rem)' : 0
@@ -18,6 +20,7 @@ function Inner() {
       <Sidebar />
 
       <div
+        inert={covered}
         className="flex flex-col flex-1 min-w-0 transition-[padding] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
         style={{ paddingLeft }}
       >

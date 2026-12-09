@@ -151,6 +151,23 @@ describe('Sidebar on mobile', () => {
   })
 })
 
+describe('Sidebar swipe to close', () => {
+  it('closes on a leftward swipe but not when the drag starts on the opacity slider', async () => {
+    await renderSidebar({ width: 500, open: true })
+    const aside = await screen.findByRole('complementary', { name: 'Navigation' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sidebar settings' }))
+    const slider = screen.getByRole('slider', { name: 'Sidebar opacity' })
+    fireEvent.touchStart(slider, { touches: [{ clientX: 200 }] })
+    fireEvent.touchEnd(aside, { changedTouches: [{ clientX: 100 }] })
+    expect(screen.getByRole('complementary', { name: 'Navigation' })).toBeInTheDocument()
+
+    fireEvent.touchStart(aside, { touches: [{ clientX: 200 }] })
+    fireEvent.touchEnd(aside, { changedTouches: [{ clientX: 100 }] })
+    expect(screen.queryByRole('complementary', { name: 'Navigation' })).not.toBeInTheDocument()
+  })
+})
+
 describe('Sidebar settings', () => {
   it('sets the panel opacity from 35 to 100 percent and resets it', async () => {
     const { container } = await renderSidebar()
