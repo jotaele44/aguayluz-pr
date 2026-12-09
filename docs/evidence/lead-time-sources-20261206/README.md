@@ -6,7 +6,7 @@ This is the evidence for [ADR-0005](../../adr/ADR-0005-river-flash-flood-lead-ti
 State: **ASSESSMENT ONLY.**
 - Live probe captured 2026-12-06 15:33:25–15:34:26Z.
 - NWPS lag polled on 2026-12-06 and 2026-12-08.
-- Backtest run 2026-12-08.
+- Backtest run 2026-12-08, and re-run on 2026-12-09 after a review fix (see below).
 - Nothing here is ingested or read by the application.
 
 ## Files
@@ -68,6 +68,32 @@ alone 207 MB), and the 2,640 NWM files to about 390 MB.
   | Dry fortnight | 1440 | 30 |
 
 - **Score.** Two runs from the same cache wrote byte-identical `backtest_results.json`.
+
+## Re-run of 2026-12-09
+
+A review finding (PR jotaele44/aguayluz-pr#494) noted that the NWM triggers also counted forecast
+points that were already past when their cycle was published. Those points are now dropped from
+every NWM trigger: the dry-season triggers, the Fiona crossing lead, the warning-window
+contingency and the warned-gauge forecast maximum. The peak-ratio diagnostic keeps them; it
+already sorts reach-cycles by lead, including peaks before availability. The whole pipeline was
+then re-run from the public archives into a fresh cache.
+
+- **Inputs.** Every MRMS and NWM reduction hashed the same as before (`inputs.*.sha256`).
+  `ffg_units_check.json` and `coherence_fiona_24h.json` came out byte-identical.
+- **Upstream drift, with no effect on any score:**
+  - USGS now returns 15,556 readings for the 19 Nov window instead of 15,020; 12,528 are kept
+    instead of 11,992. Episodes and the calibration check (93/82/70/30) are unchanged.
+  - In `basins.json` only the hash of the USGS monitoring-locations page changed. It still holds
+    1,083 features, and all 81 StreamStats responses hash the same.
+- **What changed in `backtest_results.json`:** only NWM entries.
+  - 19 Sep warned gauge 50147800: the forecast maximum drops from 7,030 to 1,283 cfs, below its
+    2,661 cfs action flow. That window turns from 1 hit to 1 miss.
+  - Post-hoc dry sensitivity: leads ≤ 12 h with ±24 h, 1.463 to 1.361; ≤ 12 h with −3/+6 h, 1.973
+    to 1.905; ≤ 6 h with ±24 h, 1.054 to 0.918; ≤ 6 h with −3/+6 h, 1.531 to 1.429.
+  - The pre-registered dry rate (4.966, 166 onsets, 146 without a rise) and the Fiona results
+    are unchanged.
+- **Checks.** Two `score` runs were byte-identical, and `probe_live.py verify` again found 0
+  mismatches in 30 responses.
 - **Probe hashes.** `probe_live.py verify` recomputed the hashes of all 30 stored responses: 0
   mismatches.
 

@@ -104,7 +104,10 @@ unchanged and run at a 45-minute latency. It reproduces the committed calibratio
 - **Gridded sources.** A trigger becomes available at its valid time plus the p90 latency of
   the NCEP listing, plus 1 minute because the listing is stamped to the minute. That makes QPE
   5 min, FLASH 2 min and FFG 6 min.
-- **NWM.** A cycle becomes available when the last of its 48 files was published.
+- **NWM.** A cycle becomes available when the last of its 48 files was published. Only
+  forecast points valid at or after that time count toward a trigger, because a wired trigger
+  could act only on those. The points already past (about f001–f003) are dropped. An exceedance
+  is matched to river-rise episodes at its forecast valid time.
 
 | Source | Trigger |
 |---|---|
@@ -175,15 +178,17 @@ first-trigger leads over the warning's issue time were:
 **NWM skill.**
 - **Fiona action-flow contingency:** 64 hits, 0 misses, 0 false alarms and **0 correct
   negatives**. Every gauge with an action flow reached it, so discrimination is not tested.
-- **The three FFWs, at the warned-area gauges** (`warned_reaches`): 1 hit, 1 miss, 1 correct
+- **The three FFWs, at the warned-area gauges** (`warned_reaches`): 0 hits, 2 misses, 1 correct
   negative.
   - 9 Aug: 50136400 peaked at 169 cfs against a 1,316 cfs action flow, and NWM forecast 64 cfs.
     Correct negative.
-  - 19 Sep: 50147800 reached 8,010 cfs against 2,661, and NWM forecast 7,030 cfs. Hit.
+  - 19 Sep: 50147800 reached 8,010 cfs against 2,661. The largest forecast point still ahead
+    of its cycle was 1,283 cfs. Miss. The 7,030 cfs that once scored this as a hit was in points
+    already past when their cycle was published.
   - 19 Nov: 50075500 reached its 137 cfs action flow exactly, and NWM forecast 94 cfs. Miss.
     50075000 had no observations.
 - **Island-wide during the three warning windows** (every gauge with an action flow, not only
-  the warned areas): 1 hit, 2 misses and 2 false alarms.
+  the warned areas): 0 hits, 3 misses and 2 false alarms.
 - **Peak ratio (forecast over observed).** The share of Fiona reach-cycles within 0.5–2:
 
   | Lead bucket | Share within 0.5–2 | Median absolute timing error |
@@ -198,8 +203,8 @@ first-trigger leads over the warning's issue time were:
   02-03 to 02-05 and 02-08; the river-rise episodes cluster on 02-02, 02-12 and 02-14.
 - **Post-hoc sensitivity, not used for the decision.** The dry-season rate stays above 0.5
   under every variant tried:
-  - 1.46 with only forecast leads ≤ 12 h and a ±24 h association window;
-  - 1.05 with only leads ≤ 6 h and ±24 h.
+  - 1.36 with only forecast leads ≤ 12 h and a ±24 h association window;
+  - 0.92 with only leads ≤ 6 h and ±24 h.
 
 **Rainfall coherence** ([`coherence_fiona_24h.json`](../evidence/lead-time-sources-20261206/coherence_fiona_24h.json)).
 Over 62 basins for Fiona's 24 hours ending 2022-09-19 12Z:
@@ -222,7 +227,7 @@ built.**
 | MRMS radar-only QPE | **Display only** | 75% | Coverage and latency are good (4 min). 10 mm leads on 75% of crossings but fires 0.81 times per basin per 30 days without a rise; 20 mm is quiet but leads on 21%. It under-reads Fiona by about a quarter and drops files at landfall. |
 | MRMS FLASH CREST max unit streamflow | **Display only** | 75% | Best latency (1 min), and the only gridded product with no gaps through landfall. 2 leads on 75% but fires 1.55 times per basin per 30 days; 6 is quiet but leads on 46%. Thresholds are CONUS-derived; dry counts at 30-minute sampling are a lower bound. |
 | MRMS FLASH QPE-to-FFG ratio | **Display only, lowest priority** | 80% | The PR FFG is static, its scale is inferred, and it fails the dry-season leg at both thresholds (4.11, 1.12). |
-| NWM short-range via NWPS | **Display only** | 85% | Long lead on Fiona came from the synoptic forecast; at the warned gauges of the three convective warnings it had 1 hit, 1 miss and 1 correct negative. It fires without a river rise 5 times per reach per 30 days, and at least once under every variant tried. Not "not usable": island-wide POD over every scored window is 65 of 67; at the warned gauges it is 1 of 2, too few to apply the 50% rule. Peak ratios fall within 0.5–2 for most reach-cycles up to 24 h, except Naguabo 12–24 h at 0.42. |
+| NWM short-range via NWPS | **Display only** | 80% | Long lead on Fiona came from the synoptic forecast; at the warned gauges of the three convective warnings it had 0 hits, 2 misses and 1 correct negative. It fires without a river rise 5 times per reach per 30 days, and at least once under every variant tried. Not "not usable": island-wide POD over every scored window is 64 of 67. At the warned gauges it is 0 of 2, too few to apply the 50% rule, and the reason confidence is not higher: more convective misses would make it not usable. Peak ratios fall within 0.5–2 for most reach-cycles up to 24 h, except Naguabo 12–24 h at 0.42. |
 
 Confidence is the estimated probability that the decision would stand with a second storm and
 another dry season. Every row has one hurricane, one fortnight and 28 to 43 crossings behind it.
@@ -269,7 +274,7 @@ another dry season. Every row has one hurricane, one fortnight and 28 to 43 cros
 - **Wire QPE ≥ 10 mm or FLASH ≥ 2 as an alert trigger.** Both fail the pre-registered
   false-alarm limit, by 1.6× and 3× respectively.
 - **Wire NWM exceedance of action flow.** Its dry-season rate is 10 times the limit, and at the
-  warned gauges it forecast 1 of the 2 convective warnings that reached action flow.
+  warned gauges it forecast neither of the 2 convective warnings that reached action flow.
 - **Use multi-sensor QPE.** Pass2's latency (56 min) is as long as the USGS feed it would have
   to beat. Pass1 (15 min) is hourly.
 - **Search thresholds on Fiona.** With one storm, that would choose the threshold from the

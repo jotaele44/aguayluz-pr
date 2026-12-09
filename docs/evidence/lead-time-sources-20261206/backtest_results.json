@@ -11,7 +11,7 @@
   "flash_trigger": "basin maximum CREST max unit streamflow >= threshold m3 s-1 km-2",
   "lookahead_h": 3.0,
   "lookback_h": 12.0,
-  "nwm_trigger": "any available short-range cycle forecasting >= NWPS action flow within ±6 h",
+  "nwm_trigger": "any available short-range cycle forecasting >= NWPS action flow within ±6 h, from points valid at or after the cycle became available",
   "nwm_window_h": 6.0,
   "qpe_trigger": "basin-mean radar-only 1-hour depth (sum of four 15-minute files) >= threshold mm",
   "rearm_h": 6.0,
@@ -6273,18 +6273,18 @@
       "reaches": 63,
       "sensitivity_post_hoc": {
        "leads_le_12h_assoc_24h_24h": {
-        "false_per_basin_30d": 1.463,
-        "onsets_per_basin_30d": 2.211,
-        "reach_cycles_forecasting_action_flow": 75,
-        "trigger_onsets": 65,
-        "without_episode": 43
+        "false_per_basin_30d": 1.361,
+        "onsets_per_basin_30d": 2.109,
+        "reach_cycles_forecasting_action_flow": 73,
+        "trigger_onsets": 62,
+        "without_episode": 40
        },
        "leads_le_12h_assoc_3h_6h": {
-        "false_per_basin_30d": 1.973,
-        "onsets_per_basin_30d": 2.211,
-        "reach_cycles_forecasting_action_flow": 75,
-        "trigger_onsets": 65,
-        "without_episode": 58
+        "false_per_basin_30d": 1.905,
+        "onsets_per_basin_30d": 2.109,
+        "reach_cycles_forecasting_action_flow": 73,
+        "trigger_onsets": 62,
+        "without_episode": 56
        },
        "leads_le_48h_assoc_24h_24h": {
         "false_per_basin_30d": 4.116,
@@ -6294,18 +6294,18 @@
         "without_episode": 121
        },
        "leads_le_6h_assoc_24h_24h": {
-        "false_per_basin_30d": 1.054,
-        "onsets_per_basin_30d": 1.735,
-        "reach_cycles_forecasting_action_flow": 51,
-        "trigger_onsets": 51,
-        "without_episode": 31
+        "false_per_basin_30d": 0.918,
+        "onsets_per_basin_30d": 1.599,
+        "reach_cycles_forecasting_action_flow": 47,
+        "trigger_onsets": 47,
+        "without_episode": 27
        },
        "leads_le_6h_assoc_3h_6h": {
-        "false_per_basin_30d": 1.531,
-        "onsets_per_basin_30d": 1.735,
-        "reach_cycles_forecasting_action_flow": 51,
-        "trigger_onsets": 51,
-        "without_episode": 45
+        "false_per_basin_30d": 1.429,
+        "onsets_per_basin_30d": 1.599,
+        "reach_cycles_forecasting_action_flow": 47,
+        "trigger_onsets": 47,
+        "without_episode": 42
        }
       },
       "trigger_onsets": 166,
@@ -6397,8 +6397,8 @@
      "action_flow_contingency": {
       "correct_negative": 61,
       "false_alarm": 1,
-      "hit": 1,
-      "miss": 0,
+      "hit": 0,
+      "miss": 1,
       "no_observation": 1
      },
      "cycles": [
@@ -6438,7 +6438,7 @@
        "latency_min": 168.8
       }
      ],
-     "far": 0.5,
+     "far": 1.0,
      "files": {
       "cycles_complete": 7,
       "cycles_incomplete": [],
@@ -6476,11 +6476,11 @@
        "timing_error_h_median": 4.2
       }
      },
-     "pod": 1.0,
+     "pod": 0.0,
      "warned_reaches": [
       {
        "action_flow_cfs": 2661.0,
-       "forecast_max_cfs": 7030.09,
+       "forecast_max_cfs": 1282.63,
        "observed_max_cfs": 8010.0,
        "reach": "800036908",
        "site": "50147800"

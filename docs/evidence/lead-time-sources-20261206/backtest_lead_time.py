@@ -1019,10 +1019,17 @@ def load_nwm(args: argparse.Namespace, event: str) -> tuple[dict[str, datetime],
             {c: {k: sorted(v) for k, v in reach.items()} for c, reach in fc.items() if c in complete}, books)
 
 
+def issued(fc: dict[str, dict[str, list]], avail: dict[str, datetime], cycle: str, reach: str) -> list:
+    """A cycle's forecast for a reach without the points already past when the cycle became
+    available (about f001-f003): a trigger can act only on the points still ahead of it."""
+    return [(t, v) for t, v in fc.get(cycle, {}).get(reach, []) if t >= avail[cycle]]
+
+
 def score_nwm_dry(args: argparse.Namespace, eid: str, ev: dict[str, Any], links: dict[str, Any],
                   avail: dict[str, datetime], fc: dict[str, dict[str, list]]) -> dict[str, Any]:
     """Dry-season specificity, as for the gridded sources: a trigger is a forecast valid time at or
-    above the NWPS action flow (from any complete cycle); onsets re-arm after REARM; an onset counts
+    above the NWPS action flow (from any complete cycle, counting only points valid at or after the
+    cycle became available); onsets re-arm after REARM; an onset counts
     against NWM when no detector episode opened at the site within ASSOC of it. Scored at linked
     sites with an action flow and stage readings in the window. No discharge was read in this window,
     so no contingency or peak skill is computed."""
@@ -1043,7 +1050,7 @@ def score_nwm_dry(args: argparse.Namespace, eid: str, ev: dict[str, Any], links:
             above: set[datetime] = set()
             for c in avail:
                 start = parse_iso(c)
-                hits = [t for t, v in fc.get(c, {}).get(link["reach"], []) if lo <= t <= hi
+                hits = [t for t, v in issued(fc, avail, c, link["reach"]) if lo <= t <= hi
                         and v >= link["action_flow_cfs"] and t - start <= max_lead]
                 reach_cycles += bool(hits)
                 above.update(hits)
@@ -1082,13 +1089,14 @@ def score_nwm(args: argparse.Namespace, usgs: dict[str, Any]) -> dict[str, Any]:
         cycles = sorted(avail)
         res: dict[str, Any] = {"files": books, "cycles": [{"cycle": c, "available": iso(avail[c]),
                                            "latency_min": minutes(avail[c] - parse_iso(c))} for c in cycles]}
-        # Reach-level contingency over the event window, against NWPS action flow.
+        # Reach-level contingency over the event window, against NWPS action flow; forecasts count
+        # only from points still ahead when their cycle became available.
         table = {"hit": 0, "miss": 0, "false_alarm": 0, "correct_negative": 0, "no_observation": 0}
         for site, link in sorted(links.items()):
             if link["action_flow_cfs"] is None:
                 continue
             q = [v for t, v in obs_s.get(site, []) if lo <= t <= hi]
-            f = [v for c in cycles for t, v in fc.get(c, {}).get(link["reach"], []) if lo <= t <= hi]
+            f = [v for c in cycles for t, v in issued(fc, avail, c, link["reach"]) if lo <= t <= hi]
             if not q:
                 table["no_observation"] += 1
                 continue
@@ -1128,7 +1136,8 @@ def score_nwm(args: argparse.Namespace, usgs: dict[str, Any]) -> dict[str, Any]:
                 "timing_error_h_median": round(statistics.median(v["timing_h"]), 1),
                 "abs_timing_error_h_median": round(statistics.median([abs(x) for x in v["timing_h"]]), 1)}
             for b, v in sorted(buckets.items())}
-        # Crossing lead (Fiona only): earliest available cycle forecasting action flow near it.
+        # Crossing lead (Fiona only): earliest available cycle forecasting action flow near it, from
+        # points still ahead when the cycle became available.
         if ev["kind"] == "storm":
             rows, unscored = [], {"no_reach_or_action_flow": 0, "no_forecast": 0}
             for c in ev["crossings"]:
@@ -1145,7 +1154,7 @@ def score_nwm(args: argparse.Namespace, usgs: dict[str, Any]) -> dict[str, Any]:
                 for cy in sorted(usable, key=lambda cy: avail[cy]):
                     if avail[cy] > crossing + LOOKAHEAD:
                         break
-                    near = [v for t, v in fc[cy][link["reach"]] if abs(t - crossing) <= NWM_WINDOW]
+                    near = [v for t, v in issued(fc, avail, cy, link["reach"]) if abs(t - crossing) <= NWM_WINDOW]
                     if near and max(near) >= link["action_flow_cfs"]:
                         first = avail[cy]
                         break
@@ -1165,7 +1174,7 @@ def score_nwm(args: argparse.Namespace, usgs: dict[str, Any]) -> dict[str, Any]:
             sites = [s for s in w["stream_sites_in_area"] if s in links]
             res["warned_reaches"] = [
                 {"site": s, "reach": links[s]["reach"], "action_flow_cfs": links[s]["action_flow_cfs"],
-                 "forecast_max_cfs": max((v for c in cycles for t, v in fc.get(c, {}).get(links[s]["reach"], [])
+                 "forecast_max_cfs": max((v for c in cycles for t, v in issued(fc, avail, c, links[s]["reach"])
                                           if lo <= t <= hi), default=None),
                  "observed_max_cfs": max((v for t, v in obs_s.get(s, []) if lo <= t <= hi), default=None)}
                 for s in sites]
@@ -1221,7 +1230,8 @@ def cmd_score(args: argparse.Namespace) -> int:
             "flash_trigger": "basin maximum CREST max unit streamflow >= threshold m3 s-1 km-2",
             "ffg_trigger": "basin maximum 1-hour QPE-to-FFG ratio (published percent / 100) >= threshold",
             "sample_minutes_event_dry": SAMPLE_MINUTES,
-            "nwm_trigger": "any available short-range cycle forecasting >= NWPS action flow within ±6 h",
+            "nwm_trigger": "any available short-range cycle forecasting >= NWPS action flow within ±6 h, "
+                           "from points valid at or after the cycle became available",
         },
         "basins_scored": len(basin_sites),
         "sources": sources,
