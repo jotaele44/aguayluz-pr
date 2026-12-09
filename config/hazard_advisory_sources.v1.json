@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "scope": "Puerto Rico food, agricultural, animal, human infectious-disease, wastewater, water-health and environmental-health advisory source-family denominator",
-  "as_of": "2026-10-21",
+  "as_of": "2026-12-08",
   "certification_state": "OPEN",
   "completeness_claimed": false,
   "product_capability_id": "hazard-advisory-plane",
@@ -28,25 +28,92 @@
       "family": "PRDOH_ARBOVIRAL",
       "authority": "Puerto Rico Department of Health",
       "hazard_family": "HUMAN_INFECTIOUS_DISEASE",
-      "access": "BioData surveillance publication/dashboard",
-      "url": "https://www.salud.pr.gov/",
-      "status": "BOUND_SOURCE_FAMILY_ENDPOINT_ENUMERATION_OPEN"
+      "access": "public surveillance-system page + BioData publication listing; machine-readable access not authorized",
+      "url": "https://www.salud.pr.gov/CMS/365",
+      "publication_page": "https://datos.salud.pr.gov/arbovirus/publications",
+      "discovered_api": "https://biostatistics.salud.pr.gov/publications/",
+      "access_authorization": "NOT_GRANTED",
+      "status": "BOUND_ENDPOINT_ENUMERATED_ACQUISITION_AUTHORIZATION_OPEN",
+      "binding_semantics": "case counts keep suspected/probable/confirmed class, case-definition version and provisional/final state; municipio reporting geography is not exposure",
+      "enumeration_evidence": "research/hazard_advisory/disease_endpoint_enumeration.v1.json"
     },
     {
       "family": "PRDOH_INFLUENZA",
       "authority": "Puerto Rico Department of Health",
       "hazard_family": "HUMAN_INFECTIOUS_DISEASE",
-      "access": "BioData surveillance publication/dashboard",
-      "url": "https://www.salud.pr.gov/",
-      "status": "BOUND_SOURCE_FAMILY_ENDPOINT_ENUMERATION_OPEN"
+      "access": "public surveillance-system page + BioData publication listing; machine-readable access not authorized",
+      "url": "https://www.salud.pr.gov/CMS/92",
+      "publication_page": "https://datos.salud.pr.gov/flu/publications",
+      "discovered_api": "https://biostatistics.salud.pr.gov/publications/",
+      "access_authorization": "NOT_GRANTED",
+      "status": "BOUND_ENDPOINT_ENUMERATED_ACQUISITION_AUTHORIZATION_OPEN",
+      "binding_semantics": "case counts keep suspected/probable/confirmed class, case-definition version and provisional/final state; municipio reporting geography is not exposure",
+      "enumeration_evidence": "research/hazard_advisory/disease_endpoint_enumeration.v1.json"
+    },
+    {
+      "family": "PRDOH_LEPTOSPIROSIS",
+      "authority": "Puerto Rico Department of Health",
+      "hazard_family": "HUMAN_INFECTIOUS_DISEASE",
+      "access": "public surveillance-system page + BioData publication listing; machine-readable access not authorized",
+      "url": "https://www.salud.pr.gov/CMS/214",
+      "publication_page": "https://datos.salud.pr.gov/leptospirosis/publications",
+      "discovered_api": "https://biostatistics.salud.pr.gov/publications/",
+      "access_authorization": "NOT_GRANTED",
+      "status": "BOUND_ENDPOINT_ENUMERATED_ACQUISITION_AUTHORIZATION_OPEN",
+      "binding_semantics": "case counts keep suspected/probable/confirmed class, case-definition version and provisional/final state; municipio reporting geography is not exposure; flood or rainfall co-occurrence is TEMPORALLY_OVERLAPS only",
+      "enumeration_evidence": "research/hazard_advisory/disease_endpoint_enumeration.v1.json"
+    },
+    {
+      "family": "PRDOH_FOOD_WATERBORNE_ETAA",
+      "authority": "Puerto Rico Department of Health",
+      "hazard_family": "HUMAN_INFECTIOUS_DISEASE",
+      "access": "public surveillance-system page + BioData publication listing; machine-readable access not authorized",
+      "url": "https://www.salud.pr.gov/CMS/234",
+      "publication_page": "https://datos.salud.pr.gov/food-and-waterborne-diseases/publications",
+      "discovered_api": "https://biostatistics.salud.pr.gov/publications/",
+      "access_authorization": "NOT_GRANTED",
+      "status": "BOUND_ENDPOINT_ENUMERATED_ACQUISITION_AUTHORIZATION_OPEN",
+      "binding_semantics": "case counts keep suspected/probable/confirmed class, case-definition version and provisional/final state; municipio reporting geography is not exposure; a case or outbreak binds to a PWSID only through an authoritative PRDOH/EPA attribution, never by municipio",
+      "enumeration_evidence": "research/hazard_advisory/disease_endpoint_enumeration.v1.json"
+    },
+    {
+      "family": "PRDOH_WASTEWATER",
+      "authority": "Puerto Rico Department of Health",
+      "hazard_family": "WASTEWATER_SURVEILLANCE",
+      "access": "public surveillance-system page + BioData publication listing; machine-readable access not authorized",
+      "url": "https://www.salud.pr.gov/CMS/631",
+      "publication_page": "https://datos.salud.pr.gov/wastewater/publications",
+      "discovered_api": "https://biostatistics.salud.pr.gov/publications/",
+      "access_authorization": "NOT_GRANTED",
+      "status": "BOUND_ENDPOINT_ENUMERATED_ACQUISITION_AUTHORIZATION_OPEN",
+      "binding_semantics": "sampling sites bind to wastewater assets only by an authoritative site identifier; the PR site denominator is not yet enumerated",
+      "enumeration_evidence": "research/hazard_advisory/disease_endpoint_enumeration.v1.json"
     },
     {
       "family": "CDC_NWSS",
       "authority": "CDC",
       "hazard_family": "WASTEWATER_SURVEILLANCE",
-      "access": "public surveillance datasets/dashboard",
+      "access": "public Socrata datasets on data.cdc.gov",
       "url": "https://www.cdc.gov/nwss/",
-      "status": "BOUND_PR_SITE_DENOMINATOR_OPEN"
+      "status": "ENUMERATED_ZERO_PR_ROWS_PUBLIC_DATASETS",
+      "bounded_scope": {
+        "probed_at_utc": "2026-12-08T16:03:19Z",
+        "datasets": [
+          "2ew6-ywp6",
+          "g653-rqe2",
+          "atcp-73re",
+          "j9g8-acpt",
+          "akvg-8vrb",
+          "ymmh-divb",
+          "mtpu-urpp",
+          "xpxn-rzgz",
+          "45cq-cw4i"
+        ],
+        "filter": "state_territory in ('pr','puerto rico'); 2ew6-ywp6 wwtp_jurisdiction in ('Puerto Rico','PR'); g653-rqe2 key_plot_id state segment == 'pr'",
+        "retained": 0,
+        "note": "Zero rows in CDC's public NWSS datasets. This does not show that Puerto Rico lacks wastewater surveillance; PRDOH runs its own program (PRDOH_WASTEWATER)."
+      },
+      "enumeration_evidence": "research/hazard_advisory/disease_endpoint_enumeration.v1.json"
     },
     {
       "family": "DRNA_BEACH_MONITORING",
@@ -255,8 +322,8 @@
     }
   ],
   "unresolved_material": [
-    "PRDOH_COMPLETE_MACHINE_READABLE_ENDPOINT_ENUMERATION",
-    "CDC_NWSS_PUERTO_RICO_SITE_DENOMINATOR",
+    "PRDOH_BIODATA_MACHINE_READABLE_ACCESS_AUTHORIZATION",
+    "PRDOH_WASTEWATER_SITE_DENOMINATOR",
     "APHIS_PUERTO_RICO_PLANT_AND_ANIMAL_ADVISORY_DENOMINATORS",
     "PR_DEPARTMENT_OF_AGRICULTURE_COMPLETE_ADVISORY_DENOMINATOR",
     "EPA_AND_PRASA_BOIL_WATER_DO_NOT_DRINK_DO_NOT_USE_EVENT_DENOMINATOR",

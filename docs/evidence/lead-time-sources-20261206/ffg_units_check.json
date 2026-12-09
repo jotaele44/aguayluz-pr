@@ -1,0 +1,37 @@
+{
+ "cells": 6279,
+ "ffg_value_max": 340.0,
+ "grib_ids_qpe_ffg": [
+  [
+   209,
+   6,
+   2
+  ],
+  [
+   209,
+   12,
+   26
+  ]
+ ],
+ "implied_ffg_mm_if_percent_p10_p50_p90": [
+  25.0,
+  34.8,
+  41.3
+ ],
+ "implied_ffg_mm_if_ratio_p50": 0.35,
+ "inputs": [
+  {
+   "sha256": "cab2770121719c5203924d85625d4ca3228e6a0e41efc5dbf9c77fb31cc2ac54",
+   "size": 152920,
+   "url": "https://noaa-mrms-pds.s3.amazonaws.com/CARIB/RadarOnly_QPE_01H_00.00/20220918/MRMS_RadarOnly_QPE_01H_00.00_20220918-180000.grib2.gz"
+  },
+  {
+   "sha256": "a2f4f711764609921f5cdb921329a20940fbe500b0b39232b258ac8b0ea6ffc7",
+   "size": 10145,
+   "url": "https://noaa-mrms-pds.s3.amazonaws.com/CARIB/FLASH_QPE_FFG01H_00.00/20220918/MRMS_FLASH_QPE_FFG01H_00.00_20220918-180000.grib2.gz"
+  }
+ ],
+ "method": "cells in the PR bbox with radar-only 1-h QPE >= 5 mm and FFG01H > 0; implied 1-h FFG = QPE / (value / 100) if the field is percent, QPE / value if it is a ratio",
+ "qpe_mm_max": 120.6,
+ "reference": "SERFC FFGSJU county 1-h FFG, 2026-12-06: 0.8-1.7 in (20-43 mm)"
+}

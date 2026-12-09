@@ -1,0 +1,3693 @@
+{
+ "arithmetic": {
+  "accepted": 62,
+  "accepted_after_snap_search": 47,
+  "accepted_at_published_point": 15,
+  "failed": 0,
+  "sites": 81,
+  "unresolved": 19
+ },
+ "method": "StreamStats PR delineation at the USGS site coordinates in data/river_rise_state.jsonl, then (if that basin fails the gate) at the nearest str900 stream pixels found by a bulk snap of a 90 m lattice within 600 m, at most 6 tried; area (Albers equal-area) accepted within ±25% of the USGS monitoring-location drainage_area",
+ "rows": [
+  {
+   "area_ratio": 1.034,
+   "centroid": [
+    -66.8643,
+    18.28247
+   ],
+   "delineations": [
+    {
+     "area_km2": 3.93,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "7a6fbc5c297bb1d4e87a034fcc08e21624ccee3c6d6a7c98f518b15aeda866aa"
+    },
+    {
+     "area_km2": 8.46,
+     "distance_m": 40,
+     "point": "snap0",
+     "sha256": "d9a05a95b3f475470501631cefbe47527438d5aac162472ac645bf7f603fcb4a"
+    }
+   ],
+   "distance_tjua_km": 86.5,
+   "lat": 18.299203,
+   "lon": -66.873864,
+   "municipio": "Lares",
+   "name": "Rio Guajataca At Lares, Pr",
+   "pour_point": "snap0",
+   "site": "50010500",
+   "snap_distance_m": 40,
+   "snap_search": {
+    "distinct_pixels": 45,
+    "points": 138,
+    "sha256": "de5423b93d4b1c277c0562a4a194131b8101e01e74c91dc4193d789050b1142a",
+    "snapped": 45
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 8.46,
+   "usgs_drainage_area_km2": 8.18
+  },
+  {
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "010135b95be3f926c8f596eb50c3ea9ed2a678731cb69f2bc3c131e4f3bd06fa"
+    }
+   ],
+   "distance_tjua_km": 95.1,
+   "lat": 18.400278,
+   "lon": -66.927778,
+   "municipio": "Quebradillas",
+   "name": "Rio Guajataca Blw Lago Guajataca, Pr",
+   "reason": "USGS publishes no drainage area",
+   "site": "50011200",
+   "status": "UNRESOLVED",
+   "usgs_drainage_area_km2": null
+  },
+  {
+   "delineations": [
+    {
+     "area_km2": 11.71,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "dbf52e73dbafc95622d16fd9ba25205323e82e818a7d093f9bacd0ab7d3f3e7a"
+    }
+   ],
+   "distance_tjua_km": 84.1,
+   "lat": 18.396436,
+   "lon": -66.817986,
+   "municipio": "Camuy",
+   "name": "Rio Camuy Nr Bayaney, Pr",
+   "reason": "USGS publishes no drainage area",
+   "site": "50014800",
+   "status": "UNRESOLVED",
+   "usgs_drainage_area_km2": null
+  },
+  {
+   "area_ratio": 1.013,
+   "centroid": [
+    -66.72172,
+    18.17362
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "6c881ca4b54246486e42af823a93891d2b72410b2ad3bb93108eed3285378141"
+    },
+    {
+     "area_km2": 94.41,
+     "distance_m": 82,
+     "point": "snap0",
+     "sha256": "e2cb99d5009f4dd9db42c6310cfb4af8e5dc44ca7670c3365ff8fc31f0f7e9f7"
+    }
+   ],
+   "distance_tjua_km": 69.5,
+   "lat": 18.244197,
+   "lon": -66.722292,
+   "municipio": "Utuado",
+   "name": "Rio Grande De Arecibo Abv Utuado, Pr",
+   "pour_point": "snap0",
+   "site": "50021700",
+   "snap_distance_m": 82,
+   "snap_search": {
+    "distinct_pixels": 38,
+    "points": 138,
+    "sha256": "926e982c1734b4d8cf516edf4c859aa860b8a74384a922f8c20af429ee1488a1",
+    "snapped": 38
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 94.41,
+   "usgs_drainage_area_km2": 93.24
+  },
+  {
+   "area_ratio": 0.999,
+   "centroid": [
+    -66.71333,
+    18.20988
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "e4146604ba2b2e93f63a4430125e47f2e7ce4389e6af5d46a31f8297c82ace77"
+    },
+    {
+     "area_km2": 10.82,
+     "distance_m": 196,
+     "point": "snap0",
+     "sha256": "11e0657af491026efffa8ce9a41d4a3c0ac276398f3ed2a1a6a35cce32cb28d7"
+    },
+    {
+     "area_km2": 10.83,
+     "distance_m": 197,
+     "point": "snap1",
+     "sha256": "15bcb3017cfcb202ffec06d39c16be03561e5d4167ace0ca111240301860272c"
+    },
+    {
+     "area_km2": 185.6,
+     "distance_m": 199,
+     "point": "snap2",
+     "sha256": "f3f4f0ad02417eb0926683a2aeaec791ef5ca78b8b57abe945ca05f19ad527e2"
+    }
+   ],
+   "distance_tjua_km": 69.3,
+   "lat": 18.302092,
+   "lon": -66.704097,
+   "municipio": "Utuado",
+   "name": "Rio Grande De Arecibo Blw Utuado, Pr",
+   "pour_point": "snap2",
+   "site": "50024950",
+   "snap_distance_m": 199,
+   "snap_search": {
+    "distinct_pixels": 38,
+    "points": 138,
+    "sha256": "fdde5acd09a2a2473ac0563605c5407d87bbb6a95d9760181dffb24ce69a3064",
+    "snapped": 38
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 185.6,
+   "usgs_drainage_area_km2": 185.7
+  },
+  {
+   "area_ratio": 1.048,
+   "centroid": [
+    -66.55334,
+    18.18667
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "038e3b38868ab25d2fe766edbdfb75135a69bf3edcc2a122c1bb43272e64fd06"
+    },
+    {
+     "area_km2": 0.25,
+     "distance_m": 96,
+     "point": "snap0",
+     "sha256": "2b6b444ce5dc6b95587003b015b6db96ec211e0d7152eb21ea34a1de1794e411"
+    },
+    {
+     "area_km2": 0.24,
+     "distance_m": 118,
+     "point": "snap1",
+     "sha256": "bc47e24138ee2d70f877107fadb1ceb91ed84af7d0f21adda864aae98ea4be2c"
+    },
+    {
+     "area_km2": 0.23,
+     "distance_m": 133,
+     "point": "snap2",
+     "sha256": "be56f6e2e1ab3d5c53163ae2d56fa2b1ecbe49458f9b6970d10cd8abaa00fe6a"
+    },
+    {
+     "area_km2": 0.25,
+     "distance_m": 144,
+     "point": "snap3",
+     "sha256": "e6adcf54d099979024f539390f1fc45ebf29522a45fddba56293309aea674bd9"
+    },
+    {
+     "area_km2": 24.05,
+     "distance_m": 151,
+     "point": "snap4",
+     "sha256": "5fdd2d5783366019515937ad24fadf3ffb34915b1b9342114cdeae948c28dc9d"
+    }
+   ],
+   "distance_tjua_km": 52.4,
+   "lat": 18.212817,
+   "lon": -66.563186,
+   "municipio": "Jayuya",
+   "name": "Rio Saliente At Coabey Nr Jayuya, Pr",
+   "pour_point": "snap4",
+   "site": "50025155",
+   "snap_distance_m": 151,
+   "snap_search": {
+    "distinct_pixels": 69,
+    "points": 138,
+    "sha256": "f96460790d18b331f2ec26709649e1b1a34bd74fd47675aa9a56c36bbcda4f72",
+    "snapped": 69
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 24.05,
+   "usgs_drainage_area_km2": 22.95
+  },
+  {
+   "area_ratio": 1.0,
+   "centroid": [
+    -66.59713,
+    18.19627
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "8a558370195bec4b6d70248dcc6529ea4a250a185d089d9ff7010cf333dc0e05"
+    },
+    {
+     "area_km2": 98.36,
+     "distance_m": 202,
+     "point": "snap0",
+     "sha256": "9359a7f5f6b105d41342aea10f7b592c79567c493854b77d8932a93b73179d65"
+    }
+   ],
+   "distance_tjua_km": 60.4,
+   "lat": 18.231417,
+   "lon": -66.637089,
+   "municipio": "Utuado",
+   "name": "Rio Caonillas At Paso Palma, Pr",
+   "pour_point": "snap0",
+   "site": "50026025",
+   "snap_distance_m": 202,
+   "snap_search": {
+    "distinct_pixels": 32,
+    "points": 138,
+    "sha256": "43858824076297f64d3c0b267e3c056c23271ad5214bbce358ad834cace822a7",
+    "snapped": 32
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 98.36,
+   "usgs_drainage_area_km2": 98.37
+  },
+  {
+   "area_ratio": 0.994,
+   "centroid": [
+    -66.58503,
+    18.28117
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.13,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "e27c7418f86db1b9912283c01038a7496308fc9d97375ebd3e8a5d9afeb23e2e"
+    },
+    {
+     "area_km2": 0.13,
+     "distance_m": 15,
+     "point": "snap0",
+     "sha256": "0f866cbcc91c750b4ab00c6db424c810e538867b659dcc9cdfbc52587a7e7a11"
+    },
+    {
+     "area_km2": 0.12,
+     "distance_m": 65,
+     "point": "snap1",
+     "sha256": "6ce00418e11d2ed3b316bbe496cef9b0b269c1e7c53e6e36c88dd7a372632253"
+    },
+    {
+     "area_km2": 0.13,
+     "distance_m": 66,
+     "point": "snap2",
+     "sha256": "d993fa08105233ecd4cb76c262473ee799b9906f0bce910261b5b83af7259eed"
+    },
+    {
+     "area_km2": 0.16,
+     "distance_m": 148,
+     "point": "snap3",
+     "sha256": "0d7a6f8dfa64dca4be71a4d5460d3e02cd9c9a05290320fa3fbeba7b777e250b"
+    },
+    {
+     "area_km2": 81.1,
+     "distance_m": 208,
+     "point": "snap4",
+     "sha256": "19146cf0dc78736f47b2558348e0922a3ca2cf293550090a3352a67c37f5d482"
+    }
+   ],
+   "distance_tjua_km": 61.9,
+   "lat": 18.326094,
+   "lon": -66.621028,
+   "municipio": "Utuado",
+   "name": "Rio Limon Abv Lago Dos Bocas, Pr",
+   "pour_point": "snap4",
+   "site": "50027000",
+   "snap_distance_m": 208,
+   "snap_search": {
+    "distinct_pixels": 33,
+    "points": 138,
+    "sha256": "8ff6b53576a62d96f13c578628fcbe5a1a75afb846c5ea69a226678ea58c87d6",
+    "snapped": 33
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 81.1,
+   "usgs_drainage_area_km2": 81.58
+  },
+  {
+   "area_ratio": 0.993,
+   "centroid": [
+    -66.65423,
+    18.23542
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.15,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "c33055aedbec6f65b3b72c2fdff9f719fad339d9dc3cbc0325695706e8854dd7"
+    },
+    {
+     "area_km2": 446.81,
+     "distance_m": 57,
+     "point": "snap0",
+     "sha256": "27236cfe801526a2f120714c97ed00f5ec3b51748f27b4de8f05a48c753dde8d"
+    }
+   ],
+   "distance_tjua_km": 72.0,
+   "lat": 18.398819,
+   "lon": -66.691558,
+   "municipio": "Arecibo",
+   "name": "Rio Grande De Arecibo Nr San Pedro, Pr",
+   "pour_point": "snap0",
+   "site": "50027600",
+   "snap_distance_m": 57,
+   "snap_search": {
+    "distinct_pixels": 32,
+    "points": 138,
+    "sha256": "239a4786a0b802603443b59891ca4928bd9f6f8796ed3ee69e9ce3a18454bc4e",
+    "snapped": 32
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 446.81,
+   "usgs_drainage_area_km2": 449.88
+  },
+  {
+   "area_ratio": 0.999,
+   "centroid": [
+    -66.78007,
+    18.24798
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "df1e7357c5483ae32bcb0d70e85d8d8b9a0050da90e97f42168ccfa2585d902e"
+    },
+    {
+     "area_km2": 46.59,
+     "distance_m": 139,
+     "point": "snap0",
+     "sha256": "2475d1a7d0f7198a8ae3c9cc7925fbed2eda4401ec41ce3d04842b54aad5da99"
+    }
+   ],
+   "distance_tjua_km": 77.2,
+   "lat": 18.300725,
+   "lon": -66.783014,
+   "municipio": "Utuado",
+   "name": "Rio Tanama Nr Utuado, Pr",
+   "pour_point": "snap0",
+   "site": "50028000",
+   "snap_distance_m": 139,
+   "snap_search": {
+    "distinct_pixels": 30,
+    "points": 138,
+    "sha256": "e8f14ff42c3b4ae140ce799746ca160eb41f14cf63ea705ebefbaa1a3476ca18",
+    "snapped": 30
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 46.59,
+   "usgs_drainage_area_km2": 46.62
+  },
+  {
+   "area_ratio": 1.001,
+   "centroid": [
+    -66.77371,
+    18.26799
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "c9d0494bee1544df9285aa69d5d4ce8dba79f30930c3d9fbc7147414220c5989"
+    },
+    {
+     "area_km2": 0.11,
+     "distance_m": 126,
+     "point": "snap0",
+     "sha256": "1f918dcba0a7b3de20fd0e97a090dc53776dc7b39012a0f1929b661e32b9a51f"
+    },
+    {
+     "area_km2": 0.15,
+     "distance_m": 134,
+     "point": "snap1",
+     "sha256": "45f4f8f5e19df2f19dccd18d53bc69124f63b59bc99a94fc47592cfc6c049bf9"
+    },
+    {
+     "area_km2": 0.16,
+     "distance_m": 183,
+     "point": "snap2",
+     "sha256": "9930b8cc12043c54805508b7fc9cc804b0a851312d7124fc41512d7486f87e4a"
+    },
+    {
+     "area_km2": 0.11,
+     "distance_m": 198,
+     "point": "snap3",
+     "sha256": "450286aab5f1f51d2bc8f9d46963f320265ed7ea87b01cb7a17a1a256f623b0d"
+    },
+    {
+     "area_km2": 57.54,
+     "distance_m": 222,
+     "point": "snap4",
+     "sha256": "2c84880dc9a37f28bfc2f4d823d509111a6060b57de6f12146385f8a773cbcf3"
+    }
+   ],
+   "distance_tjua_km": 75.0,
+   "lat": 18.414097,
+   "lon": -66.714708,
+   "municipio": "Arecibo",
+   "name": "Rio Tanama At Charco Hondo, Pr",
+   "pour_point": "snap4",
+   "site": "50028400",
+   "snap_distance_m": 222,
+   "snap_search": {
+    "distinct_pixels": 31,
+    "points": 138,
+    "sha256": "c24edb369156060bac5f9ab70af13c124d3a15abf141fc439bbcaac6ce352378",
+    "snapped": 31
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 57.54,
+   "usgs_drainage_area_km2": 57.5
+  },
+  {
+   "area_ratio": 0.002,
+   "centroid": [
+    -66.41167,
+    18.30238
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.26,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "fa5de25c685fb9056d19448c1e31f8825def4e0928f2a59bfca4071a7404b92e"
+    },
+    {
+     "area_km2": 0.26,
+     "distance_m": 45,
+     "point": "snap0",
+     "sha256": "fa5de25c685fb9056d19448c1e31f8825def4e0928f2a59bfca4071a7404b92e"
+    },
+    {
+     "area_km2": 0.22,
+     "distance_m": 76,
+     "point": "snap1",
+     "sha256": "d1ef543295d58d54101703ccc0bdbf963cb8c8a1dd8d12f3a402c6d04d6c7a58"
+    },
+    {
+     "area_km2": 0.28,
+     "distance_m": 98,
+     "point": "snap2",
+     "sha256": "2f100a45e429d21be39b19a45ffc7c3df23b7d86ad7c46d3df83d40200ede903"
+    },
+    {
+     "area_km2": 0.3,
+     "distance_m": 139,
+     "point": "snap3",
+     "sha256": "1710c61282fe2aeb77b4f267482e52083eb1d8456411f28277c7ad5695a90336"
+    },
+    {
+     "area_km2": 0.22,
+     "distance_m": 140,
+     "point": "snap4",
+     "sha256": "c0063fe8e83e7e7e112c5962576e417f65d19fdf185379a5bf4f42acd2cc0acd"
+    },
+    {
+     "area_km2": 0.31,
+     "distance_m": 194,
+     "point": "snap5",
+     "sha256": "11376d0d6a81046dc9d0246ae4dd52f3f15c6efa8a92f68c5e079dce348abbc3"
+    }
+   ],
+   "distance_tjua_km": 40.6,
+   "lat": 18.299444,
+   "lon": -66.41,
+   "municipio": "Morovis",
+   "name": "Rio Grande De Manati At Hwy 155 Nr Morovis, Pr",
+   "pour_point": "snap5",
+   "reason": "best area ratio 0.00 outside ±0.25 after 7 delineations",
+   "site": "50031000",
+   "snap_distance_m": 194,
+   "snap_search": {
+    "distinct_pixels": 49,
+    "points": 138,
+    "sha256": "b5a2345350258b7f342cb89d914edcd1ddf579254d7b1e18a1eee4a405c91447",
+    "snapped": 49
+   },
+   "status": "UNRESOLVED",
+   "streamstats_area_km2": 0.31,
+   "usgs_drainage_area_km2": 138.82
+  },
+  {
+   "area_ratio": 1.001,
+   "centroid": [
+    -66.43357,
+    18.19871
+   ],
+   "delineations": [
+    {
+     "area_km2": 43.28,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "630d702fce616d006d330467d6cbe61647bb897343c7dca19d998e60691da65d"
+    }
+   ],
+   "distance_tjua_km": 42.0,
+   "lat": 18.235956,
+   "lon": -66.454828,
+   "municipio": "Orocovis",
+   "name": "Rio Bauta Nr Orocovis, Pr",
+   "pour_point": "published",
+   "site": "50034000",
+   "snap_distance_m": 0,
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 43.28,
+   "usgs_drainage_area_km2": 43.25
+  },
+  {
+   "area_ratio": 0.999,
+   "centroid": [
+    -66.4191,
+    18.23651
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "489166496699a03fb930322485841afaffda3c44965feeac189a2f3ab2195b57"
+    },
+    {
+     "area_km2": 0.1,
+     "distance_m": 127,
+     "point": "snap0",
+     "sha256": "76b234eccc0af6cb238a3f37fe3d8838a4e6df8de4adbb71ea14888ac255ebb3"
+    },
+    {
+     "area_km2": 0.13,
+     "distance_m": 165,
+     "point": "snap1",
+     "sha256": "14859a2f78b2b0d3f17d39960863f3518b233e96a604b2c192456cb3935344bb"
+    },
+    {
+     "area_km2": 0.12,
+     "distance_m": 171,
+     "point": "snap2",
+     "sha256": "f70972e56459a8e5f9342381c2f7d3587ca1b58056597a17f45b8ce2af662f29"
+    },
+    {
+     "area_km2": 346.59,
+     "distance_m": 175,
+     "point": "snap3",
+     "sha256": "0ef0c74a9c0aacc5fb4a99018955f2bed230e6e40659b1e4aad161303ee0d44c"
+    }
+   ],
+   "distance_tjua_km": 46.5,
+   "lat": 18.324431,
+   "lon": -66.459953,
+   "municipio": "Ciales",
+   "name": "Rio Grande De Manati At Ciales, Pr",
+   "pour_point": "snap3",
+   "site": "50035000",
+   "snap_distance_m": 175,
+   "snap_search": {
+    "distinct_pixels": 33,
+    "points": 138,
+    "sha256": "9e8e120ae49e05b6bd8dc978c8650116107adc2264d9273586560806380c4921",
+    "snapped": 33
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 346.59,
+   "usgs_drainage_area_km2": 347.06
+  },
+  {
+   "area_ratio": 1.002,
+   "centroid": [
+    -66.43245,
+    18.24709
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "746e1c8358102f56d4455dae794cf5f5c99851f7e1834ccf300078be41090695"
+    },
+    {
+     "area_km2": 0.09,
+     "distance_m": 177,
+     "point": "snap0",
+     "sha256": "88f2e365b11bb637b0a66ed450d7d03681ee91375a4ba886829d89da4aec5df2"
+    },
+    {
+     "area_km2": 0.14,
+     "distance_m": 186,
+     "point": "snap1",
+     "sha256": "55f34fef8865cfdcadb1783931bf97d83b66b04bd2ff93207616e8076aa5cd19"
+    },
+    {
+     "area_km2": 409.95,
+     "distance_m": 227,
+     "point": "snap2",
+     "sha256": "4ed2b9e8fcb75dcaf40b49723ecf9a7dad235ea0e2b6e8892b967056772d7a55"
+    }
+   ],
+   "distance_tjua_km": 54.3,
+   "lat": 18.399444,
+   "lon": -66.496944,
+   "municipio": "Manatí",
+   "name": "Rio Grande De Manati Nr Manati, Pr",
+   "pour_point": "snap2",
+   "site": "50037000",
+   "snap_distance_m": 227,
+   "snap_search": {
+    "distinct_pixels": 46,
+    "points": 138,
+    "sha256": "42d0a274aa0abcf3ad57f1c7cd33818fe731220b57a47aa0d6070f6e3612fe13",
+    "snapped": 46
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 409.95,
+   "usgs_drainage_area_km2": 409.22
+  },
+  {
+   "area_ratio": 1.015,
+   "centroid": [
+    -66.32115,
+    18.31398
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.15,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "3a11fb84c524db272f960f49de50b7d04cbeb9d44d1bbfd8425d9ffba954fc73"
+    },
+    {
+     "area_km2": 0.15,
+     "distance_m": 29,
+     "point": "snap0",
+     "sha256": "fbe35f8b3d99ffc9d9bbb9f27926edbf00df2b4ead8f955736d25de011530e6f"
+    },
+    {
+     "area_km2": 0.16,
+     "distance_m": 90,
+     "point": "snap1",
+     "sha256": "7467c372021f471db9d4805e3762b5d3d4b84f554881b97ad79b032cd513584a"
+    },
+    {
+     "area_km2": 0.12,
+     "distance_m": 124,
+     "point": "snap2",
+     "sha256": "630657e5dbe484686b1c2e3294da21e691bfbabc5ad52f86327afa2f7d196ade"
+    },
+    {
+     "area_km2": 0.21,
+     "distance_m": 161,
+     "point": "snap3",
+     "sha256": "d527c30b531c4253bbdd3539037a97b83b69d83db5bc6c0f87f7aebe297b9ee3"
+    },
+    {
+     "area_km2": 24.72,
+     "distance_m": 183,
+     "point": "snap4",
+     "sha256": "7a1cf574a4d57cbd61970bf8430d63b354b11af8efbd8e4664ecc21e0795f1a1"
+    }
+   ],
+   "distance_tjua_km": 36.2,
+   "lat": 18.344583,
+   "lon": -66.322333,
+   "municipio": "Corozal",
+   "name": "Rio Corozal At Corozal, Pr",
+   "pour_point": "snap4",
+   "site": "50038300",
+   "snap_distance_m": 183,
+   "snap_search": {
+    "distinct_pixels": 32,
+    "points": 138,
+    "sha256": "b4daa582a9ae2495974c5cc4f857616c0fff48d4442341d350e424adc36724f8",
+    "snapped": 32
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 24.72,
+   "usgs_drainage_area_km2": 24.35
+  },
+  {
+   "area_ratio": 0.939,
+   "centroid": [
+    -66.35396,
+    18.34876
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "6299ee6926a9b58bf11caf2da837ab45dfe75b7cb65dee623a87c256b083acd9"
+    },
+    {
+     "area_km2": 207.12,
+     "distance_m": 59,
+     "point": "snap0",
+     "sha256": "216e8f2f68d674f102e7d9a2ec3e19a78c0df33952527e5d86e226e60a8ab525"
+    }
+   ],
+   "distance_tjua_km": 48.4,
+   "lat": 18.447328,
+   "lon": -66.374375,
+   "municipio": "Vega Baja",
+   "name": "Rio Cibuco At Vega Baja, Pr",
+   "pour_point": "snap0",
+   "site": "50039500",
+   "snap_distance_m": 59,
+   "snap_search": {
+    "distinct_pixels": 36,
+    "points": 138,
+    "sha256": "4129a42e89d3045fcb3a06f91c1117039ba0c2c1fbbd209c68c5642c549dc83f",
+    "snapped": 36
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 207.12,
+   "usgs_drainage_area_km2": 220.67
+  },
+  {
+   "area_ratio": 1.007,
+   "centroid": [
+    -66.10629,
+    18.1076
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.29,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "39ea14b8730d21468ba65b1dfa1e9e8dd4a7d502168a7ab0d59d767c5d0688da"
+    },
+    {
+     "area_km2": 97.51,
+     "distance_m": 60,
+     "point": "snap0",
+     "sha256": "d2e0a8ad772a84cee00d069078177c304a53e73c98143d9eb38a19e789483f5d"
+    }
+   ],
+   "distance_tjua_km": 6.8,
+   "lat": 18.136389,
+   "lon": -66.138611,
+   "municipio": "Cidra",
+   "name": "Rio De La Plata At Cayey, Pr",
+   "pour_point": "snap0",
+   "site": "50040800",
+   "snap_distance_m": 60,
+   "snap_search": {
+    "distinct_pixels": 50,
+    "points": 138,
+    "sha256": "ac70b73fd54d0246b2225d0e15b6f798c566d71cb13d2441e184fbf892948a1b",
+    "snapped": 50
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 97.51,
+   "usgs_drainage_area_km2": 96.87
+  },
+  {
+   "area_ratio": 1.044,
+   "centroid": [
+    -66.14239,
+    18.11657
+   ],
+   "delineations": [
+    {
+     "area_km2": 170.7,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "493bc6f1da97135e76e4297f0b536fc85fe79c8bb465b5a7688cc2665b7044b6"
+    }
+   ],
+   "distance_tjua_km": 16.7,
+   "lat": 18.16,
+   "lon": -66.228889,
+   "municipio": "Aibonito",
+   "name": "Rio De La Plata At Proyecto La Plata, Pr",
+   "pour_point": "published",
+   "site": "50043000",
+   "snap_distance_m": 0,
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 170.7,
+   "usgs_drainage_area_km2": 163.43
+  },
+  {
+   "area_ratio": 0.301,
+   "centroid": [
+    -66.33169,
+    18.16609
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.1,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "1c9b604bd279e7b3c8c35eee47e0ec85cc707ee6cb9d9f24e46841dae31910b7"
+    },
+    {
+     "area_km2": 0.1,
+     "distance_m": 38,
+     "point": "snap0",
+     "sha256": "f7fb58661f84e4c1dd67aaba87943a9237e78b0e7db6089cd87ebac27c7d7b76"
+    },
+    {
+     "area_km2": 0.1,
+     "distance_m": 44,
+     "point": "snap1",
+     "sha256": "6475a5d18f5cd120063ce39b8bf57e12684a328b65641beee44524be3af9ebab"
+    },
+    {
+     "area_km2": 0.1,
+     "distance_m": 55,
+     "point": "snap2",
+     "sha256": "fbf5dd26a7f327581f5c78c862bb57e9639d781258541baf376bef4678316b7a"
+    },
+    {
+     "area_km2": 0.11,
+     "distance_m": 56,
+     "point": "snap3",
+     "sha256": "da74be99b8eaf6ed86e228a59bcd39617ff0f07ad1b47b40b5ee0da3b0c71e4e"
+    },
+    {
+     "area_km2": 0.13,
+     "distance_m": 150,
+     "point": "snap4",
+     "sha256": "3d5fbc4371efeafc2138ef58769e3037d549b98064978abe4f03f1eff7443d6a"
+    },
+    {
+     "area_km2": 6.67,
+     "distance_m": 156,
+     "point": "snap5",
+     "sha256": "c49f1d46d3fdfbf8acfafdec5eb8f6bf5905f9138c0fd37bc44ea0fd199d623f"
+    }
+   ],
+   "distance_tjua_km": 25.0,
+   "lat": 18.161539,
+   "lon": -66.309422,
+   "municipio": "Barranquitas",
+   "name": "Rio Usabon At Hwy 162 Nr Barranquitas, Pr",
+   "pour_point": "snap5",
+   "reason": "best area ratio 0.30 outside ±0.25 after 7 delineations",
+   "site": "50043197",
+   "snap_distance_m": 156,
+   "snap_search": {
+    "distinct_pixels": 57,
+    "points": 138,
+    "sha256": "87df4827931431f62e7b76b4e3f01b135e16263474e9d3984d8c998f2781643e",
+    "snapped": 57
+   },
+   "status": "UNRESOLVED",
+   "streamstats_area_km2": 6.67,
+   "usgs_drainage_area_km2": 22.17
+  },
+  {
+   "area_ratio": 0.998,
+   "centroid": [
+    -66.20121,
+    18.14223
+   ],
+   "delineations": [
+    {
+     "area_km2": 302.54,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "9538869ca18fc5b1107c718c04b2564faacf083b98bd1b466ba1efc54c1956e4"
+    }
+   ],
+   "distance_tjua_km": 19.5,
+   "lat": 18.222158,
+   "lon": -66.224619,
+   "municipio": "Comerío",
+   "name": "Rio De La Plata At Comerio, Pr",
+   "pour_point": "published",
+   "site": "50043800",
+   "snap_distance_m": 0,
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 302.54,
+   "usgs_drainage_area_km2": 303.03
+  },
+  {
+   "area_ratio": 1.041,
+   "centroid": [
+    -66.18635,
+    18.18045
+   ],
+   "delineations": [
+    {
+     "area_km2": 25.39,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "949c0195765bf492d8f710d916b0624907de7d07a6e4e23f8de154ef278060c6"
+    }
+   ],
+   "distance_tjua_km": 16.8,
+   "lat": 18.201111,
+   "lon": -66.209444,
+   "municipio": "Comerío",
+   "name": "Rio Arroyata At Hwy 7774 Nr Cidra, Pr",
+   "pour_point": "published",
+   "site": "50043950",
+   "snap_distance_m": 0,
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 25.39,
+   "usgs_drainage_area_km2": 24.4
+  },
+  {
+   "area_ratio": 1.002,
+   "centroid": [
+    -66.20153,
+    18.15622
+   ],
+   "delineations": [
+    {
+     "area_km2": 373.77,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "fd679bd98c1d867d49e4d46492acc51446d9a873e22bc5d92e3f1bf917151925"
+    }
+   ],
+   "distance_tjua_km": 22.2,
+   "lat": 18.274275,
+   "lon": -66.206078,
+   "municipio": "Comerío",
+   "name": "Rio De La Plata Blw Represa Comerio, Pr",
+   "pour_point": "published",
+   "site": "50044210",
+   "snap_distance_m": 0,
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 373.77,
+   "usgs_drainage_area_km2": 372.96
+  },
+  {
+   "area_ratio": 1.004,
+   "centroid": [
+    -66.24945,
+    18.28131
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "64789f8f6924b9fde44de45a14592ea277e3c6d2fab19f0a4ec54c8a8b987ce4"
+    },
+    {
+     "area_km2": 20.96,
+     "distance_m": 167,
+     "point": "snap0",
+     "sha256": "e18bc813ff21ed9ababe99b0841e938091012e04023902ae377b506bff440284"
+    }
+   ],
+   "distance_tjua_km": 26.1,
+   "lat": 18.301403,
+   "lon": -66.228581,
+   "municipio": "Naranjito",
+   "name": "Rio Guadiana Nr Guadiana, Naranjito Pr",
+   "pour_point": "snap0",
+   "site": "50044810",
+   "snap_distance_m": 167,
+   "snap_search": {
+    "distinct_pixels": 43,
+    "points": 138,
+    "sha256": "cc481526608e6b6febee75f3ba4e3bb625395cfa9936d4044b2a603d12f44555",
+    "snapped": 43
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 20.96,
+   "usgs_drainage_area_km2": 20.88
+  },
+  {
+   "area_ratio": 0.998,
+   "centroid": [
+    -66.2058,
+    18.18493
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "8d008e3e1f4cf733572d391de8853cc4a19becfc648ec6a1ec0506ac90fefda7"
+    },
+    {
+     "area_km2": 0.19,
+     "distance_m": 68,
+     "point": "snap0",
+     "sha256": "89354af1fc15fc5275b1263d92e9a24b96b73d9bf1d9b7447ffbb001d2baf2cd"
+    },
+    {
+     "area_km2": 0.21,
+     "distance_m": 91,
+     "point": "snap1",
+     "sha256": "1518df9b8063450a8b5edb430de1f85079a0fed521d7f25f7b1648b236113040"
+    },
+    {
+     "area_km2": 0.18,
+     "distance_m": 119,
+     "point": "snap2",
+     "sha256": "a2fb3818a16b722f0fd4093f98de5be088933f959ffa900fb984d20fe60005a2"
+    },
+    {
+     "area_km2": 0.22,
+     "distance_m": 124,
+     "point": "snap3",
+     "sha256": "d8876e9d69f5c9378f83442b39d253bb2156956e47d1a3a219c28e89b84cfb0a"
+    },
+    {
+     "area_km2": 467.63,
+     "distance_m": 188,
+     "point": "snap4",
+     "sha256": "b39e260763b0559b517536b3c53c4b3b91f1e9d199b993c0cebdb619fa8bef8c"
+    }
+   ],
+   "distance_tjua_km": 30.7,
+   "lat": 18.346006,
+   "lon": -66.238814,
+   "municipio": "Toa Alta",
+   "name": "Rio De La Plata Blw La Plata Damsite, Pr",
+   "pour_point": "snap4",
+   "site": "50045010",
+   "snap_distance_m": 188,
+   "snap_search": {
+    "distinct_pixels": 49,
+    "points": 138,
+    "sha256": "3ca4be6ff9940a1c90593a8e1771178be01a1cf235423b107e431b4ce98cccb4",
+    "snapped": 49
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 467.63,
+   "usgs_drainage_area_km2": 468.79
+  },
+  {
+   "area_ratio": 0.998,
+   "centroid": [
+    -66.21137,
+    18.2093
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "34d6d9e71f764a5c079cb1299f45c83465178a75ce65ba6d4a1db81b8f4cd249"
+    },
+    {
+     "area_km2": 3.49,
+     "distance_m": 113,
+     "point": "snap0",
+     "sha256": "c69546b23237de61549a50f62a24449ebdf4eaa80e9a7fef6b9c2429225891ee"
+    },
+    {
+     "area_km2": 3.39,
+     "distance_m": 121,
+     "point": "snap1",
+     "sha256": "e67aff15ce3831358140dbba12103761172b3c2d793ef9e7185ad4d2dfbe1bb1"
+    },
+    {
+     "area_km2": 3.38,
+     "distance_m": 124,
+     "point": "snap2",
+     "sha256": "2aefb15b45ee941fa80ed415093a4e2c40274df59cc4eab5b38872ff1be2120d"
+    },
+    {
+     "area_km2": 3.54,
+     "distance_m": 143,
+     "point": "snap3",
+     "sha256": "43a7a45b0443601c579fcd40544a7020685a01127a6e526e11668434c9e325f7"
+    },
+    {
+     "area_km2": 3.55,
+     "distance_m": 161,
+     "point": "snap4",
+     "sha256": "63ace567e78fba6dc9b3cfee5a5629aefaab94bf3772490e842a1f807e0dca72"
+    },
+    {
+     "area_km2": 537.63,
+     "distance_m": 167,
+     "point": "snap5",
+     "sha256": "ef6fdcd41323e205a25b6ab64760ea26086da6e898398e0ff4c70fc7deab65e5"
+    }
+   ],
+   "distance_tjua_km": 38.1,
+   "lat": 18.411589,
+   "lon": -66.260958,
+   "municipio": "Dorado",
+   "name": "Rio De La Plata At Hwy 2 Nr Toa Alta, Pr",
+   "pour_point": "snap5",
+   "site": "50046000",
+   "snap_distance_m": 167,
+   "snap_search": {
+    "distinct_pixels": 59,
+    "points": 138,
+    "sha256": "f3b0c109e9176acc8ce9b923da431bd0872104ca3b39d9f3f1a109d3214aa821",
+    "snapped": 59
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 537.63,
+   "usgs_drainage_area_km2": 538.72
+  },
+  {
+   "area_ratio": 1.092,
+   "centroid": [
+    -66.11408,
+    18.16502
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "b1baa469fd5900553a94e9917a2bee1855ecb3d94564ac4bc26a14a6ae066a49"
+    },
+    {
+     "area_km2": 1.19,
+     "distance_m": 94,
+     "point": "snap0",
+     "sha256": "ea8298494e7effb089b27cbc132f247f9faa70dfb9f5a493ee0da120a0773041"
+    }
+   ],
+   "distance_tjua_km": 7.5,
+   "lat": 18.169167,
+   "lon": -66.121944,
+   "municipio": "Cidra",
+   "name": "Rio De Bayamon At Arenas, Pr",
+   "pour_point": "snap0",
+   "site": "50047535",
+   "snap_distance_m": 94,
+   "snap_search": {
+    "distinct_pixels": 49,
+    "points": 138,
+    "sha256": "333d0ea1b398d465e18e3e16c7af298738cb6a076fab9f1e8a6478ec98e564d9",
+    "snapped": 49
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 1.19,
+   "usgs_drainage_area_km2": 1.09
+  },
+  {
+   "area_ratio": 1.004,
+   "centroid": [
+    -66.13406,
+    18.17941
+   ],
+   "delineations": [
+    {
+     "area_km2": 21.63,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "6de032f6b782b932334089e4b50608401acdd21714e97e256ac34412b67e0dec"
+    }
+   ],
+   "distance_tjua_km": 11.6,
+   "lat": 18.202778,
+   "lon": -66.139167,
+   "municipio": "Cidra",
+   "name": "Rio De Bayamon Blw Lago De Cidra Dam, Pr",
+   "pour_point": "published",
+   "site": "50047560",
+   "snap_distance_m": 0,
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 21.63,
+   "usgs_drainage_area_km2": 21.55
+  },
+  {
+   "area_ratio": 0.007,
+   "centroid": [
+    -66.1433,
+    18.33624
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.73,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "af1fe28bfbc7c5da3986220e5adbca02699c743c784040109753ff902d2f4739"
+    },
+    {
+     "area_km2": 0.74,
+     "distance_m": 61,
+     "point": "snap0",
+     "sha256": "3d758fe06ba10556ffc81fc6bc3162d036594015e67c32b75b62c12d9429d05d"
+    },
+    {
+     "area_km2": 0.71,
+     "distance_m": 66,
+     "point": "snap1",
+     "sha256": "41fbaff723dbcd2e86e11d9f5609bc059e0d698d6e4d5e5242d16d90c16aad98"
+    },
+    {
+     "area_km2": 0.78,
+     "distance_m": 96,
+     "point": "snap2",
+     "sha256": "78e86207a1ef8e1619093eec44963da75b7cbec3feded6caa505db7c47aeba4d"
+    },
+    {
+     "area_km2": 0.79,
+     "distance_m": 130,
+     "point": "snap3",
+     "sha256": "d3928aa2fca2e046f3501a76568a0929c90a3c0246a5763bc2118b155eacdd5d"
+    },
+    {
+     "area_km2": 0.65,
+     "distance_m": 133,
+     "point": "snap4",
+     "sha256": "f8af6d6fef6f9c39cfa3f643bf5009a5a5fbecd574a695f6aa744fb1252d8a4a"
+    },
+    {
+     "area_km2": 0.8,
+     "distance_m": 169,
+     "point": "snap5",
+     "sha256": "ae9628599ddff57e488a43422149ddb4723ced62e182a78a2fc7a226b86e3473"
+    }
+   ],
+   "distance_tjua_km": 25.2,
+   "lat": 18.334278,
+   "lon": -66.139478,
+   "municipio": "Bayamón",
+   "name": "Rio De Bayamon Nr Bayamon, Pr",
+   "pour_point": "snap5",
+   "reason": "best area ratio 0.01 outside ±0.25 after 7 delineations",
+   "site": "50047850",
+   "snap_distance_m": 169,
+   "snap_search": {
+    "distinct_pixels": 47,
+    "points": 138,
+    "sha256": "37e7095ea6701b9190bd6da0d17f51992e421143370e2c7cb57077ccb66c21ee",
+    "snapped": 47
+   },
+   "status": "UNRESOLVED",
+   "streamstats_area_km2": 0.8,
+   "usgs_drainage_area_km2": 108.26
+  },
+  {
+   "area_ratio": 1.176,
+   "centroid": [
+    -66.12146,
+    18.40398
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "d973e287dd2918ae369d65367da73d60324ff5971732d81f81ad0cd358b9699a"
+    },
+    {
+     "area_km2": 1.0,
+     "distance_m": 133,
+     "point": "snap0",
+     "sha256": "8d40900f2de4c275256bdcb6bd693e1d5dcc17fe9656ac06632e896c14a3e8f3"
+    }
+   ],
+   "distance_tjua_km": 32.9,
+   "lat": 18.409028,
+   "lon": -66.118472,
+   "municipio": "Guaynabo",
+   "name": "Quebrada Santa Catalina Near Guaynabo, Pr",
+   "pour_point": "snap0",
+   "site": "50048565",
+   "snap_distance_m": 133,
+   "snap_search": {
+    "distinct_pixels": 32,
+    "points": 138,
+    "sha256": "a515dcf790471b8fcf77a61b9edf381be0e60aba6c732e34d378755533fc7a26",
+    "snapped": 32
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 1.0,
+   "usgs_drainage_area_km2": 0.85
+  },
+  {
+   "area_ratio": 1.047,
+   "centroid": [
+    -66.05696,
+    18.36029
+   ],
+   "delineations": [
+    {
+     "area_km2": 41.22,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "0b09b56497c4ea4944aff0096dee70c282d6570b1535b976164d8a1095031e26"
+    }
+   ],
+   "distance_tjua_km": 32.7,
+   "lat": 18.40955,
+   "lon": -66.069333,
+   "municipio": "San Juan",
+   "name": "Rio Piedras At Hato Rey, Pr",
+   "pour_point": "published",
+   "site": "50049100",
+   "snap_distance_m": 0,
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 41.22,
+   "usgs_drainage_area_km2": 39.37
+  },
+  {
+   "area_ratio": 1.008,
+   "centroid": [
+    -66.0868,
+    18.38987
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "a4cc7414aec4883445b33b5095fa67c60379f4197059d2ff9ca62241ce09445b"
+    },
+    {
+     "area_km2": 9.84,
+     "distance_m": 76,
+     "point": "snap0",
+     "sha256": "a65760af9964803baadb864174f68d4f225cd2325ac9a5edc08ca16f36038c94"
+    }
+   ],
+   "distance_tjua_km": 32.6,
+   "lat": 18.409167,
+   "lon": -66.075556,
+   "municipio": "San Juan",
+   "name": "Quebrada Josefina At Pinero Avenue, Pr",
+   "pour_point": "snap0",
+   "site": "50049310",
+   "snap_distance_m": 76,
+   "snap_search": {
+    "distinct_pixels": 52,
+    "points": 138,
+    "sha256": "f9ecdca39f8db359f2150db92e88fb6cb15e6c604c791167c421324af0b5e00e",
+    "snapped": 52
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 9.84,
+   "usgs_drainage_area_km2": 9.76
+  },
+  {
+   "area_ratio": 0.172,
+   "centroid": [
+    -66.11037,
+    18.4112
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "6a1ed0c9453cb0a97139b588fd9d6ea341303fef4f2a62209acabb087fd76227"
+    },
+    {
+     "area_km2": 0.89,
+     "distance_m": 73,
+     "point": "snap0",
+     "sha256": "69f732bdadeff2039d0e17a5714f2c798b6da38af46cd507e1db5144ade47c81"
+    },
+    {
+     "area_km2": 0.2,
+     "distance_m": 115,
+     "point": "snap1",
+     "sha256": "c488aabe42dead7b02ba77be92613cb21dc3d0fd530667e92740bf5b867af577"
+    },
+    {
+     "area_km2": 0.14,
+     "distance_m": 120,
+     "point": "snap2",
+     "sha256": "cfb5d1c885e047ae2759aaed836faa7030ce66e23a14ac07710d965a2e158524"
+    },
+    {
+     "area_km2": 0.88,
+     "distance_m": 126,
+     "point": "snap3",
+     "sha256": "1ac50144c555abb54ef18c04a4bc74b83d9cdf91536c62fc77035a0ba95477e9"
+    },
+    {
+     "area_km2": 0.13,
+     "distance_m": 135,
+     "point": "snap4",
+     "sha256": "607aba22989a9dc0c45eb97bf3c0bc46a2b085cf5df1bfda841451b96542dcfa"
+    },
+    {
+     "area_km2": 0.9,
+     "distance_m": 135,
+     "point": "snap5",
+     "sha256": "06c02e8f4c89eee91cb38e3d2095a9c2b45f9e00088005ac95875ec205486afb"
+    }
+   ],
+   "distance_tjua_km": 33.4,
+   "lat": 18.415528,
+   "lon": -66.103361,
+   "municipio": "Guaynabo",
+   "name": "Qda. Margarita At Caparra Inter. Nr Guaynabo, Pr",
+   "pour_point": "snap5",
+   "reason": "best area ratio 0.17 outside ±0.25 after 7 delineations",
+   "site": "50049620",
+   "snap_distance_m": 135,
+   "snap_search": {
+    "distinct_pixels": 44,
+    "points": 138,
+    "sha256": "a8c6f485e07409be241b12eb6092294b013364a35bd64104da23354a944811cd",
+    "snapped": 44
+   },
+   "status": "UNRESOLVED",
+   "streamstats_area_km2": 0.9,
+   "usgs_drainage_area_km2": 5.23
+  },
+  {
+   "area_ratio": 1.026,
+   "centroid": [
+    -66.01917,
+    18.12086
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "ce0502526ff5684f5084769894928049df454dd4c9d0b0f7b2a1597fa14cba17"
+    },
+    {
+     "area_km2": 15.94,
+     "distance_m": 76,
+     "point": "snap0",
+     "sha256": "86a17efbdc8e07a2d98456f2c473fd80d6adf143c5ef821aef5cb35b3b8166e2"
+    }
+   ],
+   "distance_tjua_km": 9.5,
+   "lat": 18.12,
+   "lon": -65.988611,
+   "municipio": "San Lorenzo",
+   "name": "Rio Grande De Loiza At Quebrada Arenas, Pr",
+   "pour_point": "snap0",
+   "site": "50050900",
+   "snap_distance_m": 76,
+   "snap_search": {
+    "distinct_pixels": 52,
+    "points": 138,
+    "sha256": "619c776bbe23bc8a08aa1d3f7e2d933c4134960cf4bf5d48ff59787bc213931b",
+    "snapped": 52
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 15.94,
+   "usgs_drainage_area_km2": 15.54
+  },
+  {
+   "area_ratio": 1.008,
+   "centroid": [
+    -65.94892,
+    18.11948
+   ],
+   "delineations": [
+    {
+     "area_km2": 26.37,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "7d4b5929af9386d4fec10415073c3e012f50fdb508419b988e5285a3a374482f"
+    }
+   ],
+   "distance_tjua_km": 13.5,
+   "lat": 18.153864,
+   "lon": -65.956706,
+   "municipio": "San Lorenzo",
+   "name": "Rio Cayaguas At Cerro Gordo, Pr",
+   "pour_point": "published",
+   "site": "50051310",
+   "snap_distance_m": 0,
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 26.37,
+   "usgs_drainage_area_km2": 26.16
+  },
+  {
+   "area_ratio": 1.001,
+   "centroid": [
+    -65.98135,
+    18.13342
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.01,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "4cffae63147b08d5a20aad89cb7ef41c1eed7c4e3314a507236328da08290751"
+    },
+    {
+     "area_km2": 106.51,
+     "distance_m": 92,
+     "point": "snap0",
+     "sha256": "efb66650e2754e9d56b72c57bbd4ef36515d1af31eee6bc86d842cd2fc8d3aa5"
+    }
+   ],
+   "distance_tjua_km": 14.6,
+   "lat": 18.185706,
+   "lon": -65.961447,
+   "municipio": "San Lorenzo",
+   "name": "Rio Grande De Loiza At Hwy 183 San Lorenzo, Pr",
+   "pour_point": "snap0",
+   "site": "50051800",
+   "snap_distance_m": 92,
+   "snap_search": {
+    "distinct_pixels": 33,
+    "points": 138,
+    "sha256": "546d06dba2befceb61ad4362c5860b96377f87db179bc8b8f2828aff3f7061b8",
+    "snapped": 33
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 106.51,
+   "usgs_drainage_area_km2": 106.42
+  },
+  {
+   "area_ratio": 1.031,
+   "centroid": [
+    -66.0454,
+    18.13948
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "f59feb99a3da1e22fe4f247755990ac50346618b39ca4c140edd7d53d95f608d"
+    },
+    {
+     "area_km2": 19.11,
+     "distance_m": 56,
+     "point": "snap0",
+     "sha256": "ae7cfa1649376f91d429babf84efe50e9c9e544dc034728505aa5440e512562c"
+    }
+   ],
+   "distance_tjua_km": 6.6,
+   "lat": 18.162222,
+   "lon": -66.04,
+   "municipio": "Caguas",
+   "name": "Rio Turabo Abv Borinquen, Pr",
+   "pour_point": "snap0",
+   "site": "50053025",
+   "snap_distance_m": 56,
+   "snap_search": {
+    "distinct_pixels": 24,
+    "points": 138,
+    "sha256": "aeb8c5ba5d943e33f87ce2142f1399de66b4b6191b6d5c9ec0c7fede40c8afe6",
+    "snapped": 24
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 19.11,
+   "usgs_drainage_area_km2": 18.54
+  },
+  {
+   "area_ratio": 0.998,
+   "centroid": [
+    -66.00682,
+    18.1616
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "b024b0eeb642df2bcb38902c1d7c0c9485d42882fd5ad9032c742aad8c69d5cb"
+    },
+    {
+     "area_km2": 232.23,
+     "distance_m": 145,
+     "point": "snap0",
+     "sha256": "de78af652561adcbf855dd88ec09cf03024cbb2d28ddb7a8e2a145fed53f8450"
+    }
+   ],
+   "distance_tjua_km": 15.9,
+   "lat": 18.242694,
+   "lon": -66.009589,
+   "municipio": "Gurabo",
+   "name": "Rio Grande De Loiza At Caguas, Pr",
+   "pour_point": "snap0",
+   "site": "50055000",
+   "snap_distance_m": 145,
+   "snap_search": {
+    "distinct_pixels": 49,
+    "points": 138,
+    "sha256": "9b62419e9c9c6b65a65acc7edd6b059d88fad8a89dc74bca808fd66dc3a56cf5",
+    "snapped": 49
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 232.23,
+   "usgs_drainage_area_km2": 232.58
+  },
+  {
+   "area_ratio": 0.031,
+   "centroid": [
+    -66.03415,
+    18.24637
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.27,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "13c362443c7935f4031ec6853ffec45dbda79147fa8b2f0fbbeed0b3f2cb06da"
+    },
+    {
+     "area_km2": 0.27,
+     "distance_m": 60,
+     "point": "snap0",
+     "sha256": "be4836dcaf3530819fba84cb59aaf53efeb5a5ec2609fe4a45c5bb41fd1ce007"
+    },
+    {
+     "area_km2": 1.33,
+     "distance_m": 64,
+     "point": "snap1",
+     "sha256": "4c424120847ffc9630ff6fa4e4c1bb54c9c8a267510395cbf44b36ceb0e1a9fa"
+    },
+    {
+     "area_km2": 1.05,
+     "distance_m": 89,
+     "point": "snap2",
+     "sha256": "e8647a40c2ed6b0be46cdb7867658b458c0a177175597fed1e731e499daa70eb"
+    },
+    {
+     "area_km2": 0.24,
+     "distance_m": 145,
+     "point": "snap3",
+     "sha256": "144478630fadb4208e6a34877815b02120d00a8dbf1c4c31771a54408b465ea6"
+    },
+    {
+     "area_km2": 1.05,
+     "distance_m": 155,
+     "point": "snap4",
+     "sha256": "68060669a48302d479b57b8f4461b6f82ca1dbdd7d9197654db4109537da4b8b"
+    },
+    {
+     "area_km2": 0.24,
+     "distance_m": 194,
+     "point": "snap5",
+     "sha256": "0fd9425c1de603a0422a66769435a3166c46c8934001eb27d62e05ca2a87551b"
+    }
+   ],
+   "distance_tjua_km": 15.7,
+   "lat": 18.248703,
+   "lon": -66.027633,
+   "municipio": "Caguas",
+   "name": "Rio Caguitas At Villa Blanca At Caguas, Pr",
+   "pour_point": "snap1",
+   "reason": "best area ratio 0.03 outside ±0.25 after 7 delineations",
+   "site": "50055225",
+   "snap_distance_m": 64,
+   "snap_search": {
+    "distinct_pixels": 48,
+    "points": 138,
+    "sha256": "cc778e2d5e2f573e19f3718ec30f4138a9b656f6a441bd66e10fa4ed018ee523",
+    "snapped": 48
+   },
+   "status": "UNRESOLVED",
+   "streamstats_area_km2": 1.33,
+   "usgs_drainage_area_km2": 42.99
+  },
+  {
+   "area_ratio": 0.055,
+   "centroid": [
+    -66.04852,
+    18.26472
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "4db62442dac6aa12d15c8ba7c099347e87a228c7458fb251591aac399456c569"
+    },
+    {
+     "area_km2": 0.11,
+     "distance_m": 81,
+     "point": "snap0",
+     "sha256": "34f0ffd6ba5b369a77989dbe414da97eed87ad93a3a6ff3c49f45f4c763e12cd"
+    },
+    {
+     "area_km2": 0.09,
+     "distance_m": 85,
+     "point": "snap1",
+     "sha256": "59f06d7fd429f35a18b3b8b00d1f60727b0708e4973dabf88e397354157320bd"
+    },
+    {
+     "area_km2": 0.65,
+     "distance_m": 108,
+     "point": "snap2",
+     "sha256": "fc6fca6bb40ba74d80bb0e59c2009720d8b4338453d71fc0c5e8add63fdbfe0f"
+    },
+    {
+     "area_km2": 0.64,
+     "distance_m": 128,
+     "point": "snap3",
+     "sha256": "263436bf4649bc18d1e1cea848aeea1d822d9b63cf23606daecdeb911f74e5ea"
+    },
+    {
+     "area_km2": 0.63,
+     "distance_m": 132,
+     "point": "snap4",
+     "sha256": "b22ccd10e233b952eb8780ba42e580275f0831a0da9dd33d1a92da884c7c1034"
+    },
+    {
+     "area_km2": 0.67,
+     "distance_m": 149,
+     "point": "snap5",
+     "sha256": "46f4084aea2ae83fb9232b5563d18edfcda4d1c32c7a258892b6fc7bc326e189"
+    }
+   ],
+   "distance_tjua_km": 16.3,
+   "lat": 18.258289,
+   "lon": -66.044292,
+   "municipio": "Caguas",
+   "name": "Rio Bairoa Abv Bairoa, Caguas, Pr",
+   "pour_point": "snap5",
+   "reason": "best area ratio 0.06 outside ±0.25 after 7 delineations",
+   "site": "50055380",
+   "snap_distance_m": 149,
+   "snap_search": {
+    "distinct_pixels": 40,
+    "points": 138,
+    "sha256": "aa45ae2d3e4f3c7ff7597b0d13f2523247a3aef1e0c043c4f9ed935d84704d2a",
+    "snapped": 40
+   },
+   "status": "UNRESOLVED",
+   "streamstats_area_km2": 0.67,
+   "usgs_drainage_area_km2": 12.25
+  },
+  {
+   "area_ratio": 0.993,
+   "centroid": [
+    -65.85165,
+    18.22439
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "309ad7bbaa107b0530a2262f65e2647ce572b950125fb68ff95164418b2a98cb"
+    },
+    {
+     "area_km2": 57.33,
+     "distance_m": 121,
+     "point": "snap0",
+     "sha256": "cc5747f5cc47283ef448592ff4b24393296fea65cbac9b33b1ebb2afc25e728e"
+    }
+   ],
+   "distance_tjua_km": 24.3,
+   "lat": 18.234153,
+   "lon": -65.885331,
+   "municipio": "Juncos",
+   "name": "Rio Gurabo Blw El Mango, Pr",
+   "pour_point": "snap0",
+   "site": "50055750",
+   "snap_distance_m": 121,
+   "snap_search": {
+    "distinct_pixels": 49,
+    "points": 138,
+    "sha256": "980755ddc7ed6f4d8996388e7b047e7680b93e7969662fdf44b1101e261e069b",
+    "snapped": 49
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 57.33,
+   "usgs_drainage_area_km2": 57.76
+  },
+  {
+   "area_ratio": 1.006,
+   "centroid": [
+    -65.90657,
+    18.17521
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "2a5c94115504955c1ea0f539cea9ed7edfef14891ee6fa3899a8a9a8d177878e"
+    },
+    {
+     "area_km2": 0.09,
+     "distance_m": 100,
+     "point": "snap0",
+     "sha256": "4101ddc39337117eb7e44c0b7bbe409c8bad38bdd990dbaf81596a974de0ed8b"
+    },
+    {
+     "area_km2": 0.1,
+     "distance_m": 109,
+     "point": "snap1",
+     "sha256": "de17bc3974ab5fb040eb9f3495db22bc3f6c862308edf5703b9ecd2619e2a91f"
+    },
+    {
+     "area_km2": 0.09,
+     "distance_m": 112,
+     "point": "snap2",
+     "sha256": "ca52a712f75805a480e6b96ea9afd6fd34968ab083e1eb4d9d6d163b9b44995a"
+    },
+    {
+     "area_km2": 42.74,
+     "distance_m": 117,
+     "point": "snap3",
+     "sha256": "def31b49e2019ef688d64fe277d00526a3efe154544c6284f3c12fae21c7d15f"
+    }
+   ],
+   "distance_tjua_km": 19.6,
+   "lat": 18.216072,
+   "lon": -65.926169,
+   "municipio": "Juncos",
+   "name": "Rio Valenciano Nr Juncos, Pr",
+   "pour_point": "snap3",
+   "site": "50056400",
+   "snap_distance_m": 117,
+   "snap_search": {
+    "distinct_pixels": 38,
+    "points": 138,
+    "sha256": "d636d09d64bc9e9aa83b1516c70bee693dc9a7428b9d8347cdb2d1f5e943dddc",
+    "snapped": 38
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 42.74,
+   "usgs_drainage_area_km2": 42.48
+  },
+  {
+   "area_ratio": 0.997,
+   "centroid": [
+    -65.89289,
+    18.21686
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.01,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "7ffa3363451b011b8e0f930eb6c5b14b8a6f4d728186b9e0ce72cc6db2aa5a4f"
+    },
+    {
+     "area_km2": 0.16,
+     "distance_m": 76,
+     "point": "snap0",
+     "sha256": "c41a7e3642b9ac0544905eb23a0a7990a84f5ff08ea780749db814b89c036905"
+    },
+    {
+     "area_km2": 0.18,
+     "distance_m": 84,
+     "point": "snap1",
+     "sha256": "694993edeeb608b21511d37c494f27160ecaba967864dfbfb1dce5330b9e3fb9"
+    },
+    {
+     "area_km2": 0.19,
+     "distance_m": 96,
+     "point": "snap2",
+     "sha256": "8664905bbe92606c90ef38b04d934fb2a460db459ac61d32c2c0272566bed109"
+    },
+    {
+     "area_km2": 0.16,
+     "distance_m": 117,
+     "point": "snap3",
+     "sha256": "4978a4465a19eb3c756444a6c5769ffd4430138041882f0293344594a54a5541"
+    },
+    {
+     "area_km2": 155.53,
+     "distance_m": 168,
+     "point": "snap4",
+     "sha256": "c7440ee371e212b96691b551ada36ae3a2203b4624b760cd69c475b026ef01a5"
+    }
+   ],
+   "distance_tjua_km": 19.7,
+   "lat": 18.258489,
+   "lon": -65.968075,
+   "municipio": "Gurabo",
+   "name": "Rio Gurabo At Gurabo, Pr",
+   "pour_point": "snap4",
+   "site": "50057000",
+   "snap_distance_m": 168,
+   "snap_search": {
+    "distinct_pixels": 53,
+    "points": 138,
+    "sha256": "702354daa32bb0793c75e13302d96904f8f01eff2928125899513bef0014723a",
+    "snapped": 53
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 155.53,
+   "usgs_drainage_area_km2": 155.92
+  },
+  {
+   "area_ratio": 0.996,
+   "centroid": [
+    -66.06943,
+    18.29115
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.08,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "268accdac6cad822acfe34c159049917c599c9fde3f7af065b078d1037055dc2"
+    },
+    {
+     "area_km2": 19.43,
+     "distance_m": 124,
+     "point": "snap0",
+     "sha256": "2dc5b6e7d70136d10352e935ec959d60b02c747a9c27ec36a828167ed7909848"
+    }
+   ],
+   "distance_tjua_km": 20.2,
+   "lat": 18.2945,
+   "lon": -66.045089,
+   "municipio": "Caguas",
+   "name": "Rio Canas At Rio Canas, Pr",
+   "pour_point": "snap0",
+   "site": "50058350",
+   "snap_distance_m": 124,
+   "snap_search": {
+    "distinct_pixels": 43,
+    "points": 138,
+    "sha256": "953325ca5ffbae7f40710d50d9a46a3d6b7b1d3f82b762c189ff6e0307407328",
+    "snapped": 43
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 19.43,
+   "usgs_drainage_area_km2": 19.5
+  },
+  {
+   "area_ratio": 0.001,
+   "centroid": [
+    -66.01339,
+    18.3413
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "da4b469f807043cdf9f4666733f8a4c5b2c2b6209d007e4de652655394adda02"
+    },
+    {
+     "area_km2": 0.71,
+     "distance_m": 123,
+     "point": "snap0",
+     "sha256": "f062c1d669b8d336907ccdd13547d3cfa42a7bdbd1b799d4b2b79680116b9e25"
+    },
+    {
+     "area_km2": 0.67,
+     "distance_m": 130,
+     "point": "snap1",
+     "sha256": "e997387cd3bd7e0ae3e3ca711a3ac8a20b055fdc28352f35a583b061d28faa69"
+    },
+    {
+     "area_km2": 0.09,
+     "distance_m": 138,
+     "point": "snap2",
+     "sha256": "592d492eb156bfc97f9ad6fe2872e228ca8709452eb671f6212ff1936c088747"
+    },
+    {
+     "area_km2": 0.73,
+     "distance_m": 150,
+     "point": "snap3",
+     "sha256": "f64b91efc36148b16e5ba0d39e5653fb5a6c450d35d0e6876b0a5c3388e5b77e"
+    },
+    {
+     "area_km2": 0.11,
+     "distance_m": 182,
+     "point": "snap4",
+     "sha256": "748510c28c4cfe3a76f6306b4891045a869a67374ffbc56d4af995dcccaa1114"
+    },
+    {
+     "area_km2": 0.66,
+     "distance_m": 183,
+     "point": "snap5",
+     "sha256": "be1e8ac1c98aa2bd936952d4411ba9876bae28da873d1b7085a3ebb219fd7c9d"
+    }
+   ],
+   "distance_tjua_km": 26.3,
+   "lat": 18.342269,
+   "lon": -66.005975,
+   "municipio": "Trujillo Alto",
+   "name": "Rio Grande De Loiza Blw Loiza Damsite, Pr",
+   "pour_point": "snap3",
+   "reason": "best area ratio 0.00 outside ±0.25 after 7 delineations",
+   "site": "50059050",
+   "snap_distance_m": 150,
+   "snap_search": {
+    "distinct_pixels": 40,
+    "points": 138,
+    "sha256": "935d03f0d89bffa8026d24bf1c87d20a142aa94b981e6cf268373c4f7907a6d6",
+    "snapped": 40
+   },
+   "status": "UNRESOLVED",
+   "streamstats_area_km2": 0.73,
+   "usgs_drainage_area_km2": 541.31
+  },
+  {
+   "area_ratio": 1.0,
+   "centroid": [
+    -65.98139,
+    18.31418
+   ],
+   "delineations": [
+    {
+     "area_km2": 33.4,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "88c37cdf2ed639c7d4ceba523c40607a2f7aefa7318d37307860d3e9d7f7a358"
+    }
+   ],
+   "distance_tjua_km": 27.7,
+   "lat": 18.350444,
+   "lon": -65.990461,
+   "municipio": "Trujillo Alto",
+   "name": "Quebrada Grande At Bo. Dos Bocas, Pr",
+   "pour_point": "published",
+   "site": "50059210",
+   "snap_distance_m": 0,
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 33.4,
+   "usgs_drainage_area_km2": 33.41
+  },
+  {
+   "area_ratio": 1.003,
+   "centroid": [
+    -65.86741,
+    18.28378
+   ],
+   "delineations": [
+    {
+     "area_km2": 2.12,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "06d851eadba5f7fd4d81a214eacaa25180403cc26f9bbc8ce12e4d9b2c159a40"
+    },
+    {
+     "area_km2": 2.12,
+     "distance_m": 54,
+     "point": "snap0",
+     "sha256": "1573b3d0081d295d9e44284d8c913e4eef53f1dc539d9224b54d3c2f2003ef27"
+    },
+    {
+     "area_km2": 26.51,
+     "distance_m": 60,
+     "point": "snap1",
+     "sha256": "af8579c3d9be5ad9844b058b0f6ff4cf8906955374a849afc32d122fd178f34c"
+    }
+   ],
+   "distance_tjua_km": 30.1,
+   "lat": 18.318478,
+   "lon": -65.888914,
+   "municipio": "Canóvanas",
+   "name": "Rio Canovanas Nr Campo Rico, Pr",
+   "pour_point": "snap1",
+   "site": "50061800",
+   "snap_distance_m": 60,
+   "snap_search": {
+    "distinct_pixels": 62,
+    "points": 138,
+    "sha256": "c5d75e3cb2ac50bac7cbb8bbf0b7d708efcc87798a962655432c1d4b3f77733f",
+    "snapped": 62
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 26.51,
+   "usgs_drainage_area_km2": 26.42
+  },
+  {
+   "area_ratio": 1.005,
+   "centroid": [
+    -65.81372,
+    18.32227
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "9be1f7441946c5d147b4b404a1e6f31830e896dd3286afd21e9cb8ea82f17454"
+    },
+    {
+     "area_km2": 0.1,
+     "distance_m": 151,
+     "point": "snap0",
+     "sha256": "7f7201ef4b9e140e0afedca4d149ca1a81d5bd67f8e7658305d3d62ad65cf636"
+    },
+    {
+     "area_km2": 31.77,
+     "distance_m": 173,
+     "point": "snap1",
+     "sha256": "c21b7036d65e611abb7e19244e3cebb6a77be9e96001332f002efb6cc778adc5"
+    },
+    {
+     "area_km2": 31.76,
+     "distance_m": 179,
+     "point": "snap2",
+     "sha256": "5f5c7a7075c48d1a041ad89d271b79281a401b90ac999360453a3fc6441ffb37"
+    },
+    {
+     "area_km2": 22.44,
+     "distance_m": 192,
+     "point": "snap3",
+     "sha256": "9242dd3ae3065b5a210bb239000606193e4679f206da3daea319d8f74a1b8e81"
+    }
+   ],
+   "distance_tjua_km": 38.9,
+   "lat": 18.359908,
+   "lon": -65.814,
+   "municipio": "Río Grande",
+   "name": "Rio Espiritu Santo Nr Rio Grande, Pr",
+   "pour_point": "snap3",
+   "site": "50063800",
+   "snap_distance_m": 192,
+   "snap_search": {
+    "distinct_pixels": 53,
+    "points": 138,
+    "sha256": "690ca4376da32c5a622e327b1565f0e5f96cd9e553356a54028b80cbf5f727de",
+    "snapped": 53
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 22.44,
+   "usgs_drainage_area_km2": 22.33
+  },
+  {
+   "area_ratio": 0.018,
+   "centroid": [
+    -65.84431,
+    18.34652
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.29,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "5c97b7daa90c9197b4014f206e0773209ab2ae2ad8715713089eeab06a2e2169"
+    },
+    {
+     "area_km2": 0.21,
+     "distance_m": 17,
+     "point": "snap0",
+     "sha256": "cbd82c87e867d8264371555afe114d09c80f628939fb04601897676d8390190d"
+    },
+    {
+     "area_km2": 0.2,
+     "distance_m": 75,
+     "point": "snap1",
+     "sha256": "480fd4947eb6e5ada90bb0833d7c167dbfad71ee4c28c63b8c5edd2c8c9f59b9"
+    },
+    {
+     "area_km2": 0.32,
+     "distance_m": 115,
+     "point": "snap2",
+     "sha256": "9200f74398ac3570450e2561687d512489380cf1e1856540dc0caed91079179a"
+    },
+    {
+     "area_km2": 0.19,
+     "distance_m": 132,
+     "point": "snap3",
+     "sha256": "85846ab00a8ef13cf1ea9962cd1f991be302d2d0707451dede1ded063f1427a2"
+    },
+    {
+     "area_km2": 0.34,
+     "distance_m": 171,
+     "point": "snap4",
+     "sha256": "2bcf217aa185998f2dc983d57ecbc0ed6c725fc90fb5068b9a4cb4f1e1d2efe5"
+    },
+    {
+     "area_km2": 0.35,
+     "distance_m": 194,
+     "point": "snap5",
+     "sha256": "45ef726d658fe1a312bf921ff3158cb42f3269823d80ad672e9b14e6503b2328"
+    }
+   ],
+   "distance_tjua_km": 35.7,
+   "lat": 18.345408,
+   "lon": -65.841983,
+   "municipio": "Río Grande",
+   "name": "Rio Grande Nr El Verde, Pr",
+   "pour_point": "snap5",
+   "reason": "best area ratio 0.02 outside ±0.25 after 7 delineations",
+   "site": "50064200",
+   "snap_distance_m": 194,
+   "snap_search": {
+    "distinct_pixels": 49,
+    "points": 138,
+    "sha256": "6a8b08a46ca2e5c87001bb292abd56c7a4f3631973c9e3d33ed57790a42f34a7",
+    "snapped": 49
+   },
+   "status": "UNRESOLVED",
+   "streamstats_area_km2": 0.35,
+   "usgs_drainage_area_km2": 18.93
+  },
+  {
+   "area_ratio": 0.989,
+   "centroid": [
+    -65.76806,
+    18.30599
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "2467148e95216c0fb2b2a6109a793e0c83febb041207ee4e7afdd915bc5eb884"
+    },
+    {
+     "area_km2": 17.63,
+     "distance_m": 118,
+     "point": "snap0",
+     "sha256": "66d724913ac685d70a5054994a2215b1f811ec3834576e160948a16c9a6a4576"
+    }
+   ],
+   "distance_tjua_km": 41.9,
+   "lat": 18.328814,
+   "lon": -65.750814,
+   "municipio": "Luquillo",
+   "name": "Rio Mameyes Nr Sabana, Pr",
+   "pour_point": "snap0",
+   "site": "50065500",
+   "snap_distance_m": 118,
+   "snap_search": {
+    "distinct_pixels": 34,
+    "points": 138,
+    "sha256": "f9d7689ba5ffe57b5ebe370013bfa2c27fc58845e4bbaf17e6a682361d629a3b",
+    "snapped": 34
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 17.63,
+   "usgs_drainage_area_km2": 17.82
+  },
+  {
+   "area_ratio": 0.993,
+   "centroid": [
+    -65.73315,
+    18.31121
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.21,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "f1dc57ece536e5313bbe19cbd1b7342ff3b55005be494fa6e6c1ed9af925c635"
+    },
+    {
+     "area_km2": 0.21,
+     "distance_m": 48,
+     "point": "snap0",
+     "sha256": "3611863638d93bb860007b84809921edcca47d7c4ff60e190ad0481600182ede"
+    },
+    {
+     "area_km2": 0.21,
+     "distance_m": 68,
+     "point": "snap1",
+     "sha256": "5fbe1aac803b207ac7a4cfce2815f9b16f980835420550a2a0ef3e2316bfcaf6"
+    },
+    {
+     "area_km2": 10.19,
+     "distance_m": 85,
+     "point": "snap2",
+     "sha256": "836dd368ae2e55842d8d197bc8d8a342478a767f137cad5bd9ba530915e0baac"
+    }
+   ],
+   "distance_tjua_km": 43.8,
+   "lat": 18.330961,
+   "lon": -65.731011,
+   "municipio": "Luquillo",
+   "name": "Rio Sabana At Sabana, Pr",
+   "pour_point": "snap2",
+   "site": "50067000",
+   "snap_distance_m": 85,
+   "snap_search": {
+    "distinct_pixels": 27,
+    "points": 138,
+    "sha256": "cda01635913e491a6eeb2c964ed07c25a915096a601aec74ccf9bbc3918fc91e",
+    "snapped": 27
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 10.19,
+   "usgs_drainage_area_km2": 10.26
+  },
+  {
+   "area_ratio": 0.01,
+   "centroid": [
+    -65.70436,
+    18.28464
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "ed8adb48239c7a876048fb231f12cb6245bcadc39480173809e9b24e6a7eeaa4"
+    },
+    {
+     "area_km2": 0.25,
+     "distance_m": 68,
+     "point": "snap0",
+     "sha256": "a99b806b04ff725a449c8c15be05ecf221b127967f78f277f2416293feb83df2"
+    },
+    {
+     "area_km2": 0.25,
+     "distance_m": 88,
+     "point": "snap1",
+     "sha256": "df599c7d816237b73a87550c07f0df439d858e6ee1a540db7cbd09b10b226b23"
+    },
+    {
+     "area_km2": 0.26,
+     "distance_m": 103,
+     "point": "snap2",
+     "sha256": "8b032f08bf4e41ddaed2ec0f70dbbdd986851bc4a68a90a5e39326371f6d12dd"
+    },
+    {
+     "area_km2": 0.25,
+     "distance_m": 122,
+     "point": "snap3",
+     "sha256": "bb0bc1bd1cccb5c8389f727eeb5a9c9078b65374dea6eba8e6d6eb74507f13d1"
+    },
+    {
+     "area_km2": 0.15,
+     "distance_m": 131,
+     "point": "snap4",
+     "sha256": "feeb54605086d21853cac7ef0aaf8f6859144a7386c2ed1c1181321ca3c310ec"
+    },
+    {
+     "area_km2": 0.29,
+     "distance_m": 136,
+     "point": "snap5",
+     "sha256": "33bb053b0f6cbc8e11d39506f64a472b3f8da67809b50ce5863253bdd515604f"
+    }
+   ],
+   "distance_tjua_km": 43.9,
+   "lat": 18.282814,
+   "lon": -65.701067,
+   "municipio": "Fajardo",
+   "name": "Rio Fajardo At Paraiso Nr Fajardo, Pr",
+   "pour_point": "snap5",
+   "reason": "best area ratio 0.01 outside ±0.25 after 7 delineations",
+   "site": "50070900",
+   "snap_distance_m": 136,
+   "snap_search": {
+    "distinct_pixels": 57,
+    "points": 138,
+    "sha256": "1e5ae23bfa90da8e7cc62e82d51bd583669dddd167ca41d800f8c804074d4b0d",
+    "snapped": 57
+   },
+   "status": "UNRESOLVED",
+   "streamstats_area_km2": 0.29,
+   "usgs_drainage_area_km2": 28.49
+  },
+  {
+   "area_ratio": 0.031,
+   "centroid": [
+    -65.70028,
+    18.30436
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "b19fadf35f7ffdad84f21732ec95a80487a629fc3f360834710846917c5598fb"
+    },
+    {
+     "area_km2": 0.91,
+     "distance_m": 87,
+     "point": "snap0",
+     "sha256": "c2894280e93761e935232cc7ca8744034ca5a13bc3b80ae44ba342745935a6d8"
+    },
+    {
+     "area_km2": 0.89,
+     "distance_m": 89,
+     "point": "snap1",
+     "sha256": "03e74b57fe91fe4f03ee3bd2ddeefa3ae351c4b0f1b10e482b858b05b2f4c454"
+    },
+    {
+     "area_km2": 0.94,
+     "distance_m": 127,
+     "point": "snap2",
+     "sha256": "38c98ccb3acd73e4a10acbc1aa596ea81603afd8dd5f4e0a8f00fb9164eaefab"
+    },
+    {
+     "area_km2": 0.88,
+     "distance_m": 155,
+     "point": "snap3",
+     "sha256": "6b121305554461aa9400893c6da701b5228009d989447d6f758a33677ca37c35"
+    },
+    {
+     "area_km2": 1.18,
+     "distance_m": 173,
+     "point": "snap4",
+     "sha256": "7d9a59d84352d73770d8826123b9058f051ec1108d1fdf8689560196a1f03f72"
+    },
+    {
+     "area_km2": 0.22,
+     "distance_m": 210,
+     "point": "snap5",
+     "sha256": "575b7655e213de9c17caf09418f11c51eaa1756fe1b888a8064d4c2934c0623d"
+    }
+   ],
+   "distance_tjua_km": 45.4,
+   "lat": 18.29895,
+   "lon": -65.693828,
+   "municipio": "Fajardo",
+   "name": "Rio Fajardo Nr Fajardo, Pr",
+   "pour_point": "snap4",
+   "reason": "best area ratio 0.03 outside ±0.25 after 7 delineations",
+   "site": "50071000",
+   "snap_distance_m": 173,
+   "snap_search": {
+    "distinct_pixels": 64,
+    "points": 138,
+    "sha256": "3060e2c2be63ebbd1907a1ac1668244176c7f5a93a88218a53a0b4785530c503",
+    "snapped": 64
+   },
+   "status": "UNRESOLVED",
+   "streamstats_area_km2": 1.18,
+   "usgs_drainage_area_km2": 38.59
+  },
+  {
+   "area_ratio": 0.939,
+   "centroid": [
+    -65.79296,
+    18.26724
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.26,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "1d8310a33a1078e295486d7adaf128940c55f30a4aaf845ea056304efa4782bc"
+    },
+    {
+     "area_km2": 0.23,
+     "distance_m": 45,
+     "point": "snap0",
+     "sha256": "2583846c8e0cc6888fc231ffba4572933b3912acd76e382fb45dd13d342a8053"
+    },
+    {
+     "area_km2": 26.75,
+     "distance_m": 70,
+     "point": "snap1",
+     "sha256": "3c4c0971f6d6574074bac091487f2521bfb36173071cdbbf6f292f16672ec705"
+    }
+   ],
+   "distance_tjua_km": 33.9,
+   "lat": 18.240833,
+   "lon": -65.785,
+   "municipio": "Naguabo",
+   "name": "Rio Blanco At Florida, Pr",
+   "pour_point": "snap1",
+   "site": "50075500",
+   "snap_distance_m": 70,
+   "snap_search": {
+    "distinct_pixels": 51,
+    "points": 138,
+    "sha256": "63e0e96ca9876aeadced26d20da68fef79132bf9d640c1f299b7baa5084dc4e2",
+    "snapped": 51
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 26.75,
+   "usgs_drainage_area_km2": 28.49
+  },
+  {
+   "area_ratio": 0.992,
+   "centroid": [
+    -65.88652,
+    18.14046
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "dd0d71988655480e28ee7827388189eedede4508ce00c79a0bbb7b78d335e0df"
+    },
+    {
+     "area_km2": 17.09,
+     "distance_m": 191,
+     "point": "snap0",
+     "sha256": "5caa1acd617bd6d92aef41abefb42448c4712e8071b9e5bd57394bb4634e8d99"
+    }
+   ],
+   "distance_tjua_km": 23.0,
+   "lat": 18.174058,
+   "lon": -65.869439,
+   "municipio": "Las Piedras",
+   "name": "Rio Humacao At Las Piedras, Pr",
+   "pour_point": "snap0",
+   "site": "50081000",
+   "snap_distance_m": 191,
+   "snap_search": {
+    "distinct_pixels": 46,
+    "points": 138,
+    "sha256": "a1c62a3b765e7ea653bc018bbb4b3723c1b88abf58fe5c7aec84830cbaeb94ee",
+    "snapped": 46
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 17.09,
+   "usgs_drainage_area_km2": 17.22
+  },
+  {
+   "area_ratio": 0.036,
+   "centroid": [
+    -65.90416,
+    18.06527
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.77,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "07503eb8d070c9872378d8ba2f1347d962c9f6122a6177c919cf351aed21c28f"
+    },
+    {
+     "area_km2": 0.72,
+     "distance_m": 48,
+     "point": "snap0",
+     "sha256": "23e80000acd05197343d2b24b2a8a79e6552a178f76836ae513a7470412a757a"
+    },
+    {
+     "area_km2": 0.77,
+     "distance_m": 72,
+     "point": "snap1",
+     "sha256": "b9317f093bde39f98a0d4c199740f62170b8edf65b88281f0ece44878d8a2221"
+    },
+    {
+     "area_km2": 1.5,
+     "distance_m": 74,
+     "point": "snap2",
+     "sha256": "0468fc76a365a06ff6e6a02e04f951613ec3883788940c2c6e5c61ae33cf9872"
+    },
+    {
+     "area_km2": 0.69,
+     "distance_m": 121,
+     "point": "snap3",
+     "sha256": "5e644a0bfc7555c2430032fdcd26d4b85e939eb3997bdf209b87a5bee6b6b732"
+    },
+    {
+     "area_km2": 0.76,
+     "distance_m": 130,
+     "point": "snap4",
+     "sha256": "51300e416b56f1bdb1935e352ab1c33b5d91e7228e01e35e3135102c9e1641fe"
+    },
+    {
+     "area_km2": 1.51,
+     "distance_m": 160,
+     "point": "snap5",
+     "sha256": "ebbab3b4d1b0601761317ae6d2844f4d5467f9aa6bf6157cefb17d583d17cd80"
+    }
+   ],
+   "distance_tjua_km": 19.7,
+   "lat": 18.058889,
+   "lon": -65.901111,
+   "municipio": "Yabucoa",
+   "name": "Rio Guayanes Nr Yabucoa, Pr",
+   "pour_point": "snap5",
+   "reason": "best area ratio 0.04 outside ±0.25 after 7 delineations",
+   "site": "50083500",
+   "snap_distance_m": 160,
+   "snap_search": {
+    "distinct_pixels": 52,
+    "points": 138,
+    "sha256": "ca083439e359995f94a1fe456de48a7762d04c18921806d55d582da1f35b671c",
+    "snapped": 52
+   },
+   "status": "UNRESOLVED",
+   "streamstats_area_km2": 1.51,
+   "usgs_drainage_area_km2": 42.48
+  },
+  {
+   "area_ratio": 0.999,
+   "centroid": [
+    -65.93637,
+    18.07608
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "b1a8895422ffff5a4dac147ac4570f247091bb2b61a8eb8bd1ec572981df0573"
+    },
+    {
+     "area_km2": 0.09,
+     "distance_m": 166,
+     "point": "snap0",
+     "sha256": "f9fa802ba4568b34514d7eca9b615ad99a70b1dc7d6e3ccbb8454d4fd0299d2e"
+    },
+    {
+     "area_km2": 0.1,
+     "distance_m": 192,
+     "point": "snap1",
+     "sha256": "65654d17fda9657ddc60711f521422b96fa6098dfe7b2b10ed75db23daba82a7"
+    },
+    {
+     "area_km2": 0.1,
+     "distance_m": 211,
+     "point": "snap2",
+     "sha256": "11474a4036a8a5dcd755232f426642c713626d48384f632ac1cd5512dddf5e91"
+    },
+    {
+     "area_km2": 0.1,
+     "distance_m": 227,
+     "point": "snap3",
+     "sha256": "c32d95dad385d4a1bcf13740f68dada7233775269d138c9e501ff5fbc8a2f769"
+    },
+    {
+     "area_km2": 67.8,
+     "distance_m": 245,
+     "point": "snap4",
+     "sha256": "0d83a89953a10dc27a000b10edac270e045d354af4dfe566d10301d5f5d51baf"
+    }
+   ],
+   "distance_tjua_km": 22.2,
+   "lat": 18.066389,
+   "lon": -65.874167,
+   "municipio": "Yabucoa",
+   "name": "Rio Guayanes At Central Roig, Pr",
+   "pour_point": "snap4",
+   "site": "50085100",
+   "snap_distance_m": 245,
+   "snap_search": {
+    "distinct_pixels": 44,
+    "points": 138,
+    "sha256": "b02d9f7eee2f070a8c9c4d62529f664156a31bc6a1f43cbe6306c6074edfa2e4",
+    "snapped": 44
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 67.8,
+   "usgs_drainage_area_km2": 67.86
+  },
+  {
+   "area_ratio": 0.982,
+   "centroid": [
+    -65.96257,
+    18.03962
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "68653869d38bd24344c196bff7b002846463360b7deb8bb653b98003ce8e43e8"
+    },
+    {
+     "area_km2": 0.16,
+     "distance_m": 103,
+     "point": "snap0",
+     "sha256": "e6d30c7c20ddc77958c8dfa19004e82af3acd67802e4a463e6143ff2361b7b58"
+    },
+    {
+     "area_km2": 0.22,
+     "distance_m": 115,
+     "point": "snap1",
+     "sha256": "339fb95f0f5b8562a26eeadae6af101cb203c72f308af82b34e0a9a042227036"
+    },
+    {
+     "area_km2": 13.68,
+     "distance_m": 126,
+     "point": "snap2",
+     "sha256": "da4352242c8fb9e6521f71f670138585a1627043a3201e164976f079f97b89ee"
+    }
+   ],
+   "distance_tjua_km": 17.6,
+   "lat": 18.027222,
+   "lon": -65.94,
+   "municipio": "Maunabo",
+   "name": "Rio Maunabo At Lizas, Pr",
+   "pour_point": "snap2",
+   "site": "50090500",
+   "snap_distance_m": 126,
+   "snap_search": {
+    "distinct_pixels": 43,
+    "points": 138,
+    "sha256": "279ab2db6aa8b8480b7723f0d4e0fb3e0490f9dca1850364348d7070c0e23786",
+    "snapped": 43
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 13.68,
+   "usgs_drainage_area_km2": 13.93
+  },
+  {
+   "area_ratio": 0.976,
+   "centroid": [
+    -66.04746,
+    18.06803
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "7b1981468d211344303a3ab7ce74e118768a26711e564139d7497af3698fa207"
+    },
+    {
+     "area_km2": 46.27,
+     "distance_m": 142,
+     "point": "snap0",
+     "sha256": "eea2951d0baaf136ccc695386ce7ac95ec78407f69fc1a539116ab8e15f2bb74"
+    }
+   ],
+   "distance_tjua_km": 10.3,
+   "lat": 18.034167,
+   "lon": -66.0325,
+   "municipio": "Patillas",
+   "name": "Rio Grande De Patillas Nr Patillas, Pr",
+   "pour_point": "snap0",
+   "site": "50092000",
+   "snap_distance_m": 142,
+   "snap_search": {
+    "distinct_pixels": 55,
+    "points": 138,
+    "sha256": "7a5c754b3ed4e3421e9ad708a1f5089db4cd6deff168f96c21237a8a48c1b567",
+    "snapped": 55
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 46.27,
+   "usgs_drainage_area_km2": 47.4
+  },
+  {
+   "area_ratio": 0.483,
+   "centroid": [
+    -66.00824,
+    18.05291
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "5ebd014e6a98a1e1e4aede0e9999acc41aa8cb358ec9f45009a50359aba4998c"
+    },
+    {
+     "area_km2": 5.12,
+     "distance_m": 84,
+     "point": "snap0",
+     "sha256": "e08a69cc8aa6f2c45a2316e099f830a3f16476cc240f2d32ba211ab28b703349"
+    },
+    {
+     "area_km2": 5.1,
+     "distance_m": 118,
+     "point": "snap1",
+     "sha256": "332f12920a3526c60661318c1e669512c2e3b4e403c5e5f3c73067fcd6d3999d"
+    },
+    {
+     "area_km2": 0.22,
+     "distance_m": 121,
+     "point": "snap2",
+     "sha256": "d91efecf79d1d4544e6c2389f51bffaf5081f881e7d24121f5cc11bed2eeba8e"
+    },
+    {
+     "area_km2": 5.13,
+     "distance_m": 134,
+     "point": "snap3",
+     "sha256": "3fedb1f2fa462fdd79bd8d5fbff9a0275ac4db61607503cb010970a85d74736b"
+    },
+    {
+     "area_km2": 4.82,
+     "distance_m": 166,
+     "point": "snap4",
+     "sha256": "659dd59795aa648a2d9998f2f93296b051da7497a9508818fcec15d0a269b0ec"
+    },
+    {
+     "area_km2": 0.21,
+     "distance_m": 182,
+     "point": "snap5",
+     "sha256": "26d12689e4d8ebfd5cd2f6d60acaf7e7f4101768b78426affc570b6f6435b548"
+    }
+   ],
+   "distance_tjua_km": 11.3,
+   "lat": 18.037778,
+   "lon": -66.009722,
+   "municipio": "Patillas",
+   "name": "Rio Marin Nr Patillas, Pr",
+   "pour_point": "snap3",
+   "reason": "best area ratio 0.48 outside ±0.25 after 7 delineations",
+   "site": "50093000",
+   "snap_distance_m": 134,
+   "snap_search": {
+    "distinct_pixels": 59,
+    "points": 138,
+    "sha256": "29e6665a36577b4fe8d82995b08a6a71c01d04159b442c6927e7b44098826be1",
+    "snapped": 59
+   },
+   "status": "UNRESOLVED",
+   "streamstats_area_km2": 5.13,
+   "usgs_drainage_area_km2": 10.62
+  },
+  {
+   "area_ratio": 1.005,
+   "centroid": [
+    -66.22549,
+    18.08018
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "d0c0963f939aeec7f86b83fbff56c6fc2ea8c789ee62801d19b72eeb09f3d2df"
+    },
+    {
+     "area_km2": 25.81,
+     "distance_m": 131,
+     "point": "snap0",
+     "sha256": "f02622f4da740ecd77cbb6c34e32865af396719e2ace7d6dbc8e0baedf3b0fb3"
+    }
+   ],
+   "distance_tjua_km": 18.3,
+   "lat": 18.059722,
+   "lon": -66.241111,
+   "municipio": "Salinas",
+   "name": "Rio Lapa Nr Rabo Del Buey, Pr",
+   "pour_point": "snap0",
+   "site": "50100200",
+   "snap_distance_m": 131,
+   "snap_search": {
+    "distinct_pixels": 49,
+    "points": 138,
+    "sha256": "d88b18e741efcd7140738984e18283315ac01e97abb9b1d305a30e64fc79063b",
+    "snapped": 49
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 25.81,
+   "usgs_drainage_area_km2": 25.69
+  },
+  {
+   "area_ratio": 0.992,
+   "centroid": [
+    -66.1731,
+    18.05542
+   ],
+   "delineations": [
+    {
+     "area_km2": 42.9,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "9baf4e1069f7bc112ef3366256c146b0325ab374aeed8362b2641fdca7ad0254"
+    }
+   ],
+   "distance_tjua_km": 15.8,
+   "lat": 18.044722,
+   "lon": -66.2075,
+   "municipio": "Salinas",
+   "name": "Rio Majada At La Plena, Pr",
+   "pour_point": "published",
+   "site": "50100450",
+   "snap_distance_m": 0,
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 42.9,
+   "usgs_drainage_area_km2": 43.25
+  },
+  {
+   "area_ratio": 1.001,
+   "centroid": [
+    -66.32067,
+    18.10686
+   ],
+   "delineations": [
+    {
+     "area_km2": 32.03,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "4dfac1e0ee43252f07afe0c9ade306d377a32f6de0c56850c43581903f20a045"
+    },
+    {
+     "area_km2": 32.02,
+     "distance_m": 61,
+     "point": "snap0",
+     "sha256": "971cd1215026d0c26df759c33fc0675330964019f53e1fa1bf427a9b5b76a64b"
+    },
+    {
+     "area_km2": 32.03,
+     "distance_m": 67,
+     "point": "snap1",
+     "sha256": "729e4dbbfb1f6de7047635fe0653ccffb3ae4e1878634ccd8f9c648dcc67ab6c"
+    },
+    {
+     "area_km2": 80.73,
+     "distance_m": 75,
+     "point": "snap2",
+     "sha256": "89a93be79740af1464a9596c51b665a9678fbed6c3f86636aa3c894a65c38abf"
+    },
+    {
+     "area_km2": 80.7,
+     "distance_m": 97,
+     "point": "snap3",
+     "sha256": "f2bf55c1d4b5124e46808e39df0516953b8fc2ee8d943297124b8b016fa9d081"
+    },
+    {
+     "area_km2": 112.78,
+     "distance_m": 118,
+     "point": "snap4",
+     "sha256": "607dafd2c8c9950f77841467eded1f73bb38ad4a3a1cb45762efd13171eec944"
+    }
+   ],
+   "distance_tjua_km": 29.5,
+   "lat": 18.083506,
+   "lon": -66.354819,
+   "municipio": "Coamo",
+   "name": "Rio Coamo At Hwy 14 At Coamo, Pr",
+   "pour_point": "snap4",
+   "site": "50106100",
+   "snap_distance_m": 118,
+   "snap_search": {
+    "distinct_pixels": 40,
+    "points": 138,
+    "sha256": "cd43ae4b38eae34ad196196a7a4093bd5c71fcdd69747ce0129ce2a31e3c6de1",
+    "snapped": 40
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 112.78,
+   "usgs_drainage_area_km2": 112.66
+  },
+  {
+   "area_ratio": 0.992,
+   "centroid": [
+    -66.48307,
+    18.14759
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "6c5db5bf1bc134deeab1fea2e2c55c7003b86804734c4bfbe04b2ee99877ffed"
+    },
+    {
+     "area_km2": 0.1,
+     "distance_m": 71,
+     "point": "snap0",
+     "sha256": "13c2e3ffb2d6d84ac7a537ec0c508ccaa1587abd8a9603681437945ddd77c4db"
+    },
+    {
+     "area_km2": 0.46,
+     "distance_m": 103,
+     "point": "snap1",
+     "sha256": "1df5549257ec97a0b8b4dc8d2782c1d51ad1fdcc401c21036bc5dd3f05d1bc9d"
+    },
+    {
+     "area_km2": 0.43,
+     "distance_m": 104,
+     "point": "snap2",
+     "sha256": "a4eb6b3adfe8b216eef836dc987905a35c242ae45279e5e7c2504e9f007e7480"
+    },
+    {
+     "area_km2": 35.31,
+     "distance_m": 123,
+     "point": "snap3",
+     "sha256": "7742fddb694993d50b828fe4a2127bc4f3ced9f1dbe8eba18fb8c91e4362150b"
+    }
+   ],
+   "distance_tjua_km": 45.1,
+   "lat": 18.116589,
+   "lon": -66.504653,
+   "municipio": "Villalba",
+   "name": "Rio Jacaguas Abv Lago Guayabal",
+   "pour_point": "snap3",
+   "site": "50110650",
+   "snap_distance_m": 123,
+   "snap_search": {
+    "distinct_pixels": 40,
+    "points": 138,
+    "sha256": "912dfdad55542dda61c49a45049a83cc4a408b36ae7e5780cbefa610c4bed800",
+    "snapped": 40
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 35.31,
+   "usgs_drainage_area_km2": 35.61
+  },
+  {
+   "area_ratio": 0.008,
+   "centroid": [
+    -66.46079,
+    18.12848
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.26,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "b3bc3a537befd7145b3ba76c9819d585fb9e9e139be5fc0c15ecf4fb04dcf063"
+    },
+    {
+     "area_km2": 0.26,
+     "distance_m": 49,
+     "point": "snap0",
+     "sha256": "c3988a1b0ec793f066cab35f49fd643a10841e9b02888f44f67b96ffb5340f15"
+    },
+    {
+     "area_km2": 0.27,
+     "distance_m": 82,
+     "point": "snap1",
+     "sha256": "b84febc1e236f166f1cdcd5d3d4870c4dbf82fe741c752dd315d24ebd4329404"
+    },
+    {
+     "area_km2": 0.2,
+     "distance_m": 108,
+     "point": "snap2",
+     "sha256": "2f35b1205afe1b69668587bfc5db0b0ccbf1c6af38f7d2f385da08535654b2c9"
+    },
+    {
+     "area_km2": 0.28,
+     "distance_m": 148,
+     "point": "snap3",
+     "sha256": "0097d68b46e4dcf7f58f7dfe41a1cd9e39ce407232db5729d26c1dda71e893b7"
+    },
+    {
+     "area_km2": 0.19,
+     "distance_m": 165,
+     "point": "snap4",
+     "sha256": "5aacfcebd34ec8cb1d6e111f1e00a2ed65e63a34d5e278f753c1faadc565f476"
+    },
+    {
+     "area_km2": 0.19,
+     "distance_m": 190,
+     "point": "snap5",
+     "sha256": "31db47de8d3736e782c52ec0961ee236f03e4aa8cc2c94db2609e93ff10f442e"
+    }
+   ],
+   "distance_tjua_km": 40.1,
+   "lat": 18.1265,
+   "lon": -66.457783,
+   "municipio": "Villalba",
+   "name": "Rio Toa Vaca Abv Lago Toa Vaca, Pr",
+   "pour_point": "snap3",
+   "reason": "best area ratio 0.01 outside ±0.25 after 7 delineations",
+   "site": "50110900",
+   "snap_distance_m": 148,
+   "snap_search": {
+    "distinct_pixels": 57,
+    "points": 138,
+    "sha256": "d429f1e6820ed98fc60af578a2fdc0f5acf5fee0d7183612f9718e038e68c251",
+    "snapped": 57
+   },
+   "status": "UNRESOLVED",
+   "streamstats_area_km2": 0.28,
+   "usgs_drainage_area_km2": 36.78
+  },
+  {
+   "delineations": [
+    {
+     "area_km2": 112.18,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "ec5b61e5b26730b88cb775521e999ede1696e27e1ea2fe2be86ba27417df0ec9"
+    }
+   ],
+   "distance_tjua_km": 45.2,
+   "lat": 18.0831,
+   "lon": -66.503936,
+   "municipio": "Juana Díaz",
+   "name": "Rio Jacaguas Blw Hwy 149 Nr Villalba, Pr",
+   "reason": "USGS publishes no drainage area",
+   "site": "50111315",
+   "status": "UNRESOLVED",
+   "usgs_drainage_area_km2": null
+  },
+  {
+   "area_ratio": 0.028,
+   "centroid": [
+    -66.51858,
+    18.0651
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.46,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "2ac4b2d4ddec909c78641f4286e718f40513cfe107d412194b6b0e4e43e63b81"
+    },
+    {
+     "area_km2": 0.45,
+     "distance_m": 62,
+     "point": "snap0",
+     "sha256": "86b6e6c05968454c482345bc75d1a486aee21bc12a0d3b72c1fd723aa44db49e"
+    },
+    {
+     "area_km2": 3.75,
+     "distance_m": 73,
+     "point": "snap1",
+     "sha256": "da6f1deace59a3428dfb08733272d042b3c5a479cc4f01871d791c9e2216ea94"
+    },
+    {
+     "area_km2": 3.76,
+     "distance_m": 84,
+     "point": "snap2",
+     "sha256": "1bede2b7d52f39868a998b8ef28ec73d0718fbe0900a1dcb9bb651c19bf43d21"
+    },
+    {
+     "area_km2": 0.44,
+     "distance_m": 124,
+     "point": "snap3",
+     "sha256": "bc8872a3ef6f3ff7e3dfda60f558837598b0287e40b672eab70bb075155a21b7"
+    },
+    {
+     "area_km2": 0.18,
+     "distance_m": 142,
+     "point": "snap4",
+     "sha256": "492913366f5f4ec42f294e62cec833ff919264e013d7c8ec9edcd73cce55de7f"
+    },
+    {
+     "area_km2": 3.27,
+     "distance_m": 153,
+     "point": "snap5",
+     "sha256": "72ffcb83996abae09d83b1131b75d3fae7fc306f59dd08fb212ddd0124682045"
+    }
+   ],
+   "distance_tjua_km": 46.3,
+   "lat": 18.054297,
+   "lon": -66.511025,
+   "municipio": "Juana Díaz",
+   "name": "Rio Jacaguas At Juana Diaz, Pr",
+   "pour_point": "snap2",
+   "reason": "best area ratio 0.03 outside ±0.25 after 7 delineations",
+   "site": "50111500",
+   "snap_distance_m": 84,
+   "snap_search": {
+    "distinct_pixels": 55,
+    "points": 138,
+    "sha256": "b715602fb46084e0696f5dc3c80a0b6b4f3bded9b6906259b2f0ac1a4d20f56e",
+    "snapped": 55
+   },
+   "status": "UNRESOLVED",
+   "streamstats_area_km2": 3.76,
+   "usgs_drainage_area_km2": 133.38
+  },
+  {
+   "area_ratio": 0.979,
+   "centroid": [
+    -66.57388,
+    18.12991
+   ],
+   "delineations": [
+    {
+     "area_km2": 24.6,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "438e5371b5a872980e846f70c59cdd7cbf52e85196f925f1c0b14525635a0a32"
+    }
+   ],
+   "distance_tjua_km": 51.4,
+   "lat": 18.086478,
+   "lon": -66.563075,
+   "municipio": "Ponce",
+   "name": "Rio Inabon At Real Abajo, Pr",
+   "pour_point": "published",
+   "site": "50112500",
+   "snap_distance_m": 0,
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 24.6,
+   "usgs_drainage_area_km2": 25.12
+  },
+  {
+   "area_ratio": 0.991,
+   "centroid": [
+    -66.62271,
+    18.14196
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "228e25393c2a115f6bd19697f65655853327e1a305e434e96cbd9cd74e4ccda7"
+    },
+    {
+     "area_km2": 0.18,
+     "distance_m": 125,
+     "point": "snap0",
+     "sha256": "bb3c4c856a9615ece412bb6e077b3b620bf0ca5664662dbaa7bceb28e7085724"
+    },
+    {
+     "area_km2": 0.17,
+     "distance_m": 126,
+     "point": "snap1",
+     "sha256": "c6138e0bfbb95e888e2beca79c7022049a437f8bd0883e35780e9128807d32d5"
+    },
+    {
+     "area_km2": 0.18,
+     "distance_m": 156,
+     "point": "snap2",
+     "sha256": "6b81108517f67f16bcbbdefb075392a88ec4e92e8373b28e3d19f69622ae4a8a"
+    },
+    {
+     "area_km2": 30.53,
+     "distance_m": 159,
+     "point": "snap3",
+     "sha256": "4766c570c5da484aa27f53f26d9d5270060c7819d1785ddc7dac756b60528b54"
+    }
+   ],
+   "distance_tjua_km": 55.7,
+   "lat": 18.116786,
+   "lon": -66.604889,
+   "municipio": "Ponce",
+   "name": "Rio Cerrillos Abv Lago Cerrillos Nr Ponce, Pr",
+   "pour_point": "snap3",
+   "site": "50113800",
+   "snap_distance_m": 159,
+   "snap_search": {
+    "distinct_pixels": 51,
+    "points": 138,
+    "sha256": "f072d3e0f5ab1c6bfd514cc854177bbfb6a7b6b85f407e5bf086cb8eeadb1169",
+    "snapped": 51
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 30.53,
+   "usgs_drainage_area_km2": 30.82
+  },
+  {
+   "area_ratio": 0.993,
+   "centroid": [
+    -66.61176,
+    18.12779
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "06c3b658f8a2f614d7102884f7a335402b53aecb594cff8c8d7f0171a262bcd9"
+    },
+    {
+     "area_km2": 0.33,
+     "distance_m": 66,
+     "point": "snap0",
+     "sha256": "0a65e3744a440fc7672fe8a94a2fac165351bd66a193e93d4c735c81306c5157"
+    },
+    {
+     "area_km2": 0.31,
+     "distance_m": 74,
+     "point": "snap1",
+     "sha256": "d917b841d4e8acb143c3032bc723b3e896f9b6fa01e20d7c11f184a7881a9d02"
+    },
+    {
+     "area_km2": 45.78,
+     "distance_m": 81,
+     "point": "snap2",
+     "sha256": "cea9d5764e1c015ae7e3c7957d66f2370871c2e90f06a174e5a72a4ec203bb86"
+    }
+   ],
+   "distance_tjua_km": 53.4,
+   "lat": 18.07285,
+   "lon": -66.581392,
+   "municipio": "Ponce",
+   "name": "Rio Cerrillos Blw Lago Cerrillos Nr Ponce, Pr",
+   "pour_point": "snap2",
+   "site": "50114000",
+   "snap_distance_m": 81,
+   "snap_search": {
+    "distinct_pixels": 33,
+    "points": 138,
+    "sha256": "cd093db87e1b85b9b098bc1c3894b04b3711259d1110cfe9dadd11c236824034",
+    "snapped": 33
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 45.78,
+   "usgs_drainage_area_km2": 46.1
+  },
+  {
+   "area_ratio": 1.001,
+   "centroid": [
+    -66.66159,
+    18.12728
+   ],
+   "delineations": [
+    {
+     "area_km2": 18.84,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "3b3a2ed8b35e27b8049789c1465144bbc267314b1e6ebb4d7f4e6f32c42e74ef"
+    }
+   ],
+   "distance_tjua_km": 59.7,
+   "lat": 18.099878,
+   "lon": -66.642869,
+   "municipio": "Ponce",
+   "name": "Rio Portugues Nr Tibes, Pr",
+   "pour_point": "published",
+   "site": "50114900",
+   "snap_distance_m": 0,
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 18.84,
+   "usgs_drainage_area_km2": 18.83
+  },
+  {
+   "area_ratio": 1.006,
+   "centroid": [
+    -66.65148,
+    18.10627
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "5f01c0c6d42746bf024104dee5544a8bd951dc4928faabe616d705f901a68745"
+    },
+    {
+     "area_km2": 30.48,
+     "distance_m": 182,
+     "point": "snap0",
+     "sha256": "4454c41c4b36132d23b563491c458771447b24516accfb2bb1bc87df46eb2292"
+    }
+   ],
+   "distance_tjua_km": 58.0,
+   "lat": 18.043569,
+   "lon": -66.621508,
+   "municipio": "Ponce",
+   "name": "Rio Portugues At Parque Ceremonial Tibes Nr Ponce",
+   "pour_point": "snap0",
+   "site": "50115240",
+   "snap_distance_m": 182,
+   "snap_search": {
+    "distinct_pixels": 45,
+    "points": 138,
+    "sha256": "09e23946d3ae37d8cc4fea3c6f32fdc3077bf07e2d2e60d76f1bb76db5abc413",
+    "snapped": 45
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 30.48,
+   "usgs_drainage_area_km2": 30.3
+  },
+  {
+   "area_ratio": 0.986,
+   "centroid": [
+    -66.79473,
+    18.08806
+   ],
+   "delineations": [
+    {
+     "area_km2": 48.25,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "7c2d750a7bcdeb4e85c4a6a4d62d5958e156cbaca5e1bc97fbd125dcff125756"
+    }
+   ],
+   "distance_tjua_km": 76.5,
+   "lat": 18.044239,
+   "lon": -66.798164,
+   "municipio": "Guayanilla",
+   "name": "Rio Guayanilla Near Guayanilla, Pr",
+   "pour_point": "published",
+   "site": "50124200",
+   "snap_distance_m": 0,
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 48.25,
+   "usgs_drainage_area_km2": 48.95
+  },
+  {
+   "area_ratio": 0.948,
+   "centroid": [
+    -66.86088,
+    18.10719
+   ],
+   "delineations": [
+    {
+     "area_km2": 78.82,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "82ddc37f5b781e0d75c32015650c56441d63aa8a501dcf10438e5f130851012c"
+    }
+   ],
+   "distance_tjua_km": 81.1,
+   "lat": 18.049194,
+   "lon": -66.841864,
+   "municipio": "Yauco",
+   "name": "Rio Yauco Abv Diversion Monserrate Nr Yauco, Pr",
+   "pour_point": "published",
+   "site": "50126150",
+   "snap_distance_m": 0,
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 78.82,
+   "usgs_drainage_area_km2": 83.14
+  },
+  {
+   "area_ratio": 1.006,
+   "centroid": [
+    -66.90012,
+    18.08458
+   ],
+   "delineations": [
+    {
+     "area_km2": 22.14,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "a40e41987fccbe10c5b5d423198f140134f0cc07f87e8f0dc179d26ae16750b5"
+    }
+   ],
+   "distance_tjua_km": 86.0,
+   "lat": 18.039964,
+   "lon": -66.887953,
+   "municipio": "Yauco",
+   "name": "Rio Loco Nr Yauco, Pr",
+   "pour_point": "published",
+   "site": "50129000",
+   "snap_distance_m": 0,
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 22.14,
+   "usgs_drainage_area_km2": 22.01
+  },
+  {
+   "delineations": [
+    {
+     "area_km2": 33.26,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "b713bd0bed2eac725d93d0083546da518e9a16e30e63b7cec2fd20bdf3af126c"
+    }
+   ],
+   "distance_tjua_km": 85.3,
+   "lat": 18.009161,
+   "lon": -66.8767,
+   "municipio": "Guánica",
+   "name": "Rio Loco At Las Latas Nr La Joya Nr Guanica, Pr",
+   "reason": "USGS publishes no drainage area",
+   "site": "50129254",
+   "status": "UNRESOLVED",
+   "usgs_drainage_area_km2": null
+  },
+  {
+   "area_ratio": 1.014,
+   "centroid": [
+    -67.02188,
+    18.17976
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "d886cf27dd843da3747d9d1bc19aabf283b2183a592d685387a9ec92f22b636b"
+    },
+    {
+     "area_km2": 48.07,
+     "distance_m": 131,
+     "point": "snap0",
+     "sha256": "b252129e7b14b02da3c9dcc531537014490c163efdbe5368ca30e8480df96317"
+    }
+   ],
+   "distance_tjua_km": 106.6,
+   "lat": 18.160086,
+   "lon": -67.085764,
+   "municipio": "Mayagüez",
+   "name": "Rio Rosario Nr Hormigueros, Pr",
+   "pour_point": "snap0",
+   "site": "50136400",
+   "snap_distance_m": 131,
+   "snap_search": {
+    "distinct_pixels": 48,
+    "points": 138,
+    "sha256": "dd3f4d5d6568083b7bea59740c4c9bbcf5fe9afdd721b0fb30685df6cc3e4b09",
+    "snapped": 48
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 48.07,
+   "usgs_drainage_area_km2": 47.4
+  },
+  {
+   "area_ratio": 0.002,
+   "centroid": [
+    -67.14296,
+    18.1449
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.57,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "8f25cf9fd105ff44763817d91d88986e28294f33ec40391f43ba6853655ed7bf"
+    },
+    {
+     "area_km2": 0.56,
+     "distance_m": 35,
+     "point": "snap0",
+     "sha256": "753d2828a1faa50702f089e1984742a25a7a436d832fc67fcd62cec57b651675"
+    },
+    {
+     "area_km2": 0.59,
+     "distance_m": 66,
+     "point": "snap1",
+     "sha256": "159dae030c905aa6db5068d6a4097b0022a30362bb62f9bec49889552c98861d"
+    },
+    {
+     "area_km2": 0.55,
+     "distance_m": 119,
+     "point": "snap2",
+     "sha256": "fb65469208862ffff356b998870ee44c7ea185e8c78f8377fe9a3bbd5f341ac5"
+    },
+    {
+     "area_km2": 0.6,
+     "distance_m": 121,
+     "point": "snap3",
+     "sha256": "2d00453df5c3eabb456ed528207e33ae5ff5af336fd8cd0270252027f0f61efc"
+    },
+    {
+     "area_km2": 0.69,
+     "distance_m": 143,
+     "point": "snap4",
+     "sha256": "a093d1669bcd7ed3f8ccddf08387acb2961ac615700d86e5e113ccc00fd316bf"
+    },
+    {
+     "area_km2": 0.68,
+     "distance_m": 150,
+     "point": "snap5",
+     "sha256": "450497fbfd8abdc516a0f8b2e40395756df7bda5a7dddcee5c8aa79ee9e11b62"
+    }
+   ],
+   "distance_tjua_km": 113.2,
+   "lat": 18.142681,
+   "lon": -67.14875,
+   "municipio": "Hormigueros",
+   "name": "Rio Guanajibo Nr Hormigueros, Pr",
+   "pour_point": "snap4",
+   "reason": "best area ratio 0.00 outside ±0.25 after 7 delineations",
+   "site": "50138000",
+   "snap_distance_m": 143,
+   "snap_search": {
+    "distinct_pixels": 58,
+    "points": 138,
+    "sha256": "625400f05637904337e728202619e98c097ec7c8a63cc3714f3cf2f279205a8c",
+    "snapped": 58
+   },
+   "status": "UNRESOLVED",
+   "streamstats_area_km2": 0.69,
+   "usgs_drainage_area_km2": 310.8
+  },
+  {
+   "area_ratio": 1.001,
+   "centroid": [
+    -66.90243,
+    18.212
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "61fd8ee0cb89ba4776c2574af77c89d20b7fbf19311202e752f18e6bc801e548"
+    },
+    {
+     "area_km2": 347.39,
+     "distance_m": 95,
+     "point": "snap0",
+     "sha256": "5eb85edf41050fa084bb043f3fe050fd843dc50f29322d71806dd7ad26925b00"
+    }
+   ],
+   "distance_tjua_km": 104.5,
+   "lat": 18.284167,
+   "lon": -67.050961,
+   "municipio": "Añasco",
+   "name": "Rio Grande De Anasco Nr San Sebastian, Pr",
+   "pour_point": "snap0",
+   "site": "50144000",
+   "snap_distance_m": 95,
+   "snap_search": {
+    "distinct_pixels": 38,
+    "points": 138,
+    "sha256": "ecb655c2b67ecaf292fbd271c54e132e9c40392a572bdd28df0b23b0f6d704d5",
+    "snapped": 38
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 347.39,
+   "usgs_drainage_area_km2": 347.06
+  },
+  {
+   "area_ratio": 0.991,
+   "centroid": [
+    -67.0083,
+    18.33788
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "b831a8d58b34677a309cc8f4ac192bc574dc55a0e6eaa42714ab6820b02f8042"
+    },
+    {
+     "area_km2": 182.69,
+     "distance_m": 121,
+     "point": "snap0",
+     "sha256": "58883031f20161dbd2e6ae2c8120c32524aaf9536e59ed6bb3a91238bf82a9b0"
+    }
+   ],
+   "distance_tjua_km": 110.6,
+   "lat": 18.361739,
+   "lon": -67.092544,
+   "municipio": "Moca",
+   "name": "Rio Culebrinas At Hwy 404 Nr Moca, Pr",
+   "pour_point": "snap0",
+   "site": "50147800",
+   "snap_distance_m": 121,
+   "snap_search": {
+    "distinct_pixels": 58,
+    "points": 138,
+    "sha256": "18d69687acb6528c43509037d308d1f7dfc97cfea3e88c07b105d089df0d48c2",
+    "snapped": 58
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 182.69,
+   "usgs_drainage_area_km2": 184.41
+  },
+  {
+   "area_ratio": 0.993,
+   "centroid": [
+    -67.0371,
+    18.34415
+   ],
+   "delineations": [
+    {
+     "area_km2": 0.0,
+     "distance_m": 0,
+     "point": "published",
+     "sha256": "08ed68a14019ebd5de5b749bb40eda7ecb90389e7b6c44750357a76dfbf10515"
+    },
+    {
+     "area_km2": 243.21,
+     "distance_m": 82,
+     "point": "snap0",
+     "sha256": "dc188b8cb5fefe868575ac3dfb877e38c36cfbc96fea3265d446b055f91bb0c5"
+    }
+   ],
+   "distance_tjua_km": 117.5,
+   "lat": 18.394503,
+   "lon": -67.1512,
+   "municipio": "Aguadilla",
+   "name": "Rio Culebrinas At Margarita Damsite Nr Aguada, Pr",
+   "pour_point": "snap0",
+   "site": "50148890",
+   "snap_distance_m": 82,
+   "snap_search": {
+    "distinct_pixels": 44,
+    "points": 138,
+    "sha256": "a59fd476b577cb7cfdede3c392cc56f3069885408a6a87b42dbcd5bd431a191c",
+    "snapped": 44
+   },
+   "status": "ACCEPTED",
+   "streamstats_area_km2": 243.21,
+   "usgs_drainage_area_km2": 245.01
+  }
+ ],
+ "snap_service": "https://streamstats.usgs.gov/pourpoint/v1/snap/str900",
+ "streamstats": "https://streamstats.usgs.gov/ss-delineate/v1/delineate/sshydro/PR",
+ "usgs_monitoring_locations_pages": [
+  {
+   "features": 1083,
+   "sha256": "ecdb004067beb14421f9f1e247ec349a151a760b48713bcf06c7f488762d4956",
+   "url": "https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations/items?f=json&bbox=-67.95%2C17.85%2C-65.20%2C18.55&site_type_code=ST&limit=10000&skipGeometry=true&properties=monitoring_location_number%2Cdrainage_area"
+  }
+ ]
+}
