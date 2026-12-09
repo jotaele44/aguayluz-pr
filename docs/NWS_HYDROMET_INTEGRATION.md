@@ -28,9 +28,21 @@ Rico (live probes, 2026-10-06/07):
 | Drought Outlook | Planned (CPC, "US and Puerto Rico" layer) | PR polygons present |
 | Watches, Warnings and Advisories | **Display-only overlay** (not data) | already ingested from `api.weather.gov`; the CloudGIS layer is shown on the map, off by default |
 | Radar Base Reflectivity | **Display-only overlay** (not data) | MRMS mosaic covers PR (TJUA); shown on the map, off by default |
-| WPC excessive rainfall / QPF / winter, RFC flash-flood guidance, CPC hazards and temperature outlooks, NDFD, SPC, NOHRSC, APRFC | Not wired | CONUS-only per their own extents |
+| WPC excessive rainfall / QPF / winter, CPC hazards and temperature outlooks, NDFD, SPC, NOHRSC, APRFC | Not wired | CONUS-only per their own extents |
+| RFC flash-flood guidance | Not wired | not CONUS-only after all: SERFC issues a county FFG for PR (FFGSJU, 0.8–1.7 in per hour), and MRMS FLASH carries a static PR copy. Assessed as the FLASH QPE-to-FFG ratio in [ADR-0005](adr/ADR-0005-river-flash-flood-lead-time-sources.md): display only, lowest priority |
 | NDGD air quality (PM2.5, ozone, dust, smoke) | Not wired | PR coverage unverified; air quality comes from AirNow instead (outdoor-conditions layer, below) |
 | Reference maps (zones, CWA, NWM lakes) | Not wired | no utility signal by themselves |
+
+Three lead-time sources outside that catalog were assessed against the USGS river-rise
+detector in [ADR-0005](adr/ADR-0005-river-flash-flood-lead-time-sources.md) (live probes
+2026-12-06, backtest on Fiona 2022, three 2026 flash-flood warnings and a February 2026 dry
+fortnight). None is wired; each passed one leg of the pre-registered test but not both.
+
+| Source | Decision | Reason |
+|---|---|---|
+| MRMS radar-only QPE (CARIB domain, `mrms.ncep.noaa.gov/2D/CARIB/`) | Not wired (display only, ADR-0005) | 4 min p90 latency, whole island. A 10 mm basin hour leads the detector on 75% of Fiona crossings but fires 0.81 times per basin per 30 dry days without a rise; 20 mm is quiet but leads on 21% |
+| MRMS FLASH CREST max unit streamflow (CARIB) | Not wired (display only, ADR-0005) | 1 min p90 latency, no gaps at Fiona landfall. A basin maximum of 2 m³ s⁻¹ km⁻² leads on 75% but fires 1.55 times per basin per 30 dry days; 6 is quiet but leads on 46%. Thresholds are CONUS-derived |
+| NWM short-range for PR via NWPS reaches (`/nwps/v1/reaches/{reachId}/streamflow`) | Not wired (display only, ADR-0005) | 76 of 76 gauge reaches, 48 hourly values, four cycles a day, served by NWPS about 3.5 h after the cycle time (AWS files complete 147–199 min after it, NWPS 12–18 min later). Fiona was forecast a day or more ahead, but at the warned gauges it forecast neither of the 2 convective warnings that reached action flow, and it forecast the action flow without a river rise 5 times per reach per 30 dry days |
 
 ## NWPS river gauges (wired)
 
@@ -201,8 +213,12 @@ backend, no ingestion, no alerts.
 ## Known limitations
 
 - NWS issues no stage forecasts for Puerto Rico points; only observations are carried.
-  NWM v3 short-range streamflow exists for 76 of the gauges' reaches
-  (`/nwps/v1/reaches/{reachId}/streamflow`) and is a candidate follow-up.
+  NWM short-range streamflow exists for all 76 of the gauges' reaches
+  (`/nwps/v1/reaches/{reachId}/streamflow`). [ADR-0005](adr/ADR-0005-river-flash-flood-lead-time-sources.md)
+  found it, MRMS radar-only QPE and MRMS FLASH display-only: none gave both lead over the
+  river-rise detector and a tolerable dry-season false-trigger rate. The NWS flash-flood
+  warning remains the only lead-time signal carried. Showing NWM guidance and basin rainfall
+  on River rise, without alerts, is described there as a follow-up.
 - Gauges without published thresholds report `not_defined` and never raise a flood-category
   alert; the USGS river-rise source still grades how fast they rise.
 - The first observed revision of a flood already in progress starts the episode at that
