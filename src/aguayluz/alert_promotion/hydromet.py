@@ -62,6 +62,7 @@ from ..hazard_plane import HazardRecord
 from ..hydromet.store import current_by_event, revision_chains
 from ..impact import AssetIndex, in_alert_bounds, link_impact, merge_asset_ids
 from ..water_alerts import _centroid, _slug
+from .watershed import WatershedIndex
 
 NWPS_FLOOD_MARKER = "_nwpsflood_"
 
@@ -92,6 +93,10 @@ class HydrometInputs:
     #: ``promotion.enabled`` of ``config/river_rise_thresholds.v1.json``: rise episodes
     #: raise alerts only once the calibration backtest has passed.
     river_rise_promotion: bool = False
+    #: HUC10 index from the hydro feature inventory (``data/hydro/features_gauge``,
+    #: ``features_intake``, ``features_treatment_plant``): links each rise alert to the
+    #: located intakes and treatment plants in the gauge's HUC10. ``None`` = not loaded.
+    watershed: WatershedIndex | None = None
 
 
 @dataclass(frozen=True)

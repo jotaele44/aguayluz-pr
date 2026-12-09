@@ -36,8 +36,22 @@ if (!parityWorkspace) {
   process.env.AGUAYLUZ_GUI_PARITY_WORKSPACE = parityWorkspace;
   // The copy is about 90 MB. Only the process that created this mkdtemp workspace
   // removes it, on exit, after globalTeardown has dealt with the seeded fixture.
+  // It removes the data/ copy, then exports/ and the workspace only if they are
+  // empty: when gui_parity_teardown.py refuses cleanup it leaves the fixture and
+  // its ownership marker in exports/ as evidence, and those must survive.
   const createdWorkspace = parityWorkspace;
-  process.on("exit", () => fs.rmSync(createdWorkspace, { recursive: true, force: true }));
+  process.on("exit", () => {
+    fs.rmSync(path.join(createdWorkspace, "data"), { recursive: true, force: true });
+    for (const directory of [path.join(createdWorkspace, "exports"), createdWorkspace]) {
+      try {
+        fs.rmdirSync(directory);
+      } catch (error) {
+        if (error.code === "ENOENT") continue;
+        console.error(`gui-parity: kept ${createdWorkspace} (${error.code}): inspect exports/`);
+        return;
+      }
+    }
+  });
 }
 process.env.AGUAYLUZ_DATA_HOME = parityWorkspace;
 process.env.AGUAYLUZ_GUI_PARITY_RUN_ID = randomUUID();
