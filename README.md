@@ -210,6 +210,12 @@ python scripts/validate_repo.py              # validation gates G01-G08
 python3 scripts/federation_export.py --mode test   # export_canonical
 ```
 
+CI installs through `scripts/ci_locked_install.sh` instead of the setup line
+above. It applies the versions recorded in `uv.lock` as constraints, so a new
+upstream release (ruff, FastAPI) reaches CI only when Dependabot updates the
+lock, not on the day it ships. Packages the lock does not record, such as
+uvicorn and mypy, still install at their newest compatible version.
+
 After resolving a merge conflict, `python tools/check_merge_integrity.py` and
 `npm --prefix dashboard run check:merge-integrity` catch what keeping both sides
 leaves behind: an unparseable or duplicate-key JSON file, duplicate object keys

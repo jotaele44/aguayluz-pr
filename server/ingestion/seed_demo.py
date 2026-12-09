@@ -5,24 +5,30 @@ it exists, runs it before uvicorn::
 
     python server/ingestion/seed_demo.py && python -m uvicorn server.backend.app:app ...
 
-That branch had never fired, because the file did not exist. The consequence is
-easy to miss and worth stating plainly: ``outputs/`` is gitignored apart from
-``.gitkeep``, and the GUI Reachability E2E job runs no exporter, so in CI
-``outputs/review_queue.json`` is absent, ``GET /review-queue`` returns
+The config points ``AGUAYLUZ_DATA_HOME`` at a temporary workspace: ``data/`` is a
+copy of the committed data and ``exports/`` starts empty, and the GUI
+Reachability E2E job runs no exporter. Without this script
+``exports/review_queue.json`` is absent, ``GET /review-queue`` returns
 ``{"total": 0, "items": []}``, and ``/review`` renders "no items". The
-reachability spec was asserting that a route with no data in it does not crash —
-a gate passing over something it never examined.
+reachability spec would then assert only that a route with no data in it does
+not crash — a gate passing over something it never examined.
 
 Two rules keep the fixture from becoming a liability:
 
-*Never replace real data.* A working checkout's export is thousands of records.
-If ``review_queue.json`` already exists it is left completely alone.
+*Never replace real data.* The script runs only inside an isolated workspace:
+without ``AGUAYLUZ_DATA_HOME`` it exits 2 and writes nothing, so it never touches
+the checkout's ``outputs/``. It also exits 2 if ``review_queue.json`` or an
+ownership marker already exists in the workspace, and it creates the queue file
+exclusively, so a file that appears concurrently is never overwritten.
 
-*Never leave fake data behind.* When this script does write the fixture it also
-drops a marker file beside it. ``gui_parity_teardown.py`` removes the queue file
-only when that marker is present, so a seeded run cleans up after itself and a
-later ordinary backend run cannot serve ``SEED-*`` records as if they were real.
-Without the marker a teardown could not tell a fixture apart from an export.
+*Never leave fake data behind.* After writing the fixture it writes a JSON
+ownership marker, ``.review_queue.seeded``, beside it. The marker records the run
+id, the sha256 and size of the bytes written, the file's device and inode, and
+its resolved path. ``gui_parity_teardown.py`` deletes the queue and the marker
+only when the file still matches that record, and the run id too when the
+teardown is given one. On any mismatch it refuses, exits 1 and
+leaves both in place as evidence, so a teardown never mistakes a replaced or
+edited file for the fixture.
 
 The backend re-reads this file on every request (``_load_json`` is called inside
 the ``/review-queue`` handler, unlike the JSONL corpora loaded at import), so a
