@@ -70,6 +70,10 @@ committed baseline and manifest:
 
 - newly unpaired or unclassified candidates fail;
 - invalid or expired capability contracts fail;
+- a `staged` capability within 30 days of its `expires_on` date is reported as a
+  non-blocking `STAGED_CAPABILITY_EXPIRING` warning (console, GitHub annotation,
+  job summary and the report's `warnings` list); the date itself is still the last
+  passing day, and the run fails with `EXPIRED_PARITY_EXCEPTION` the day after;
 - existing debt is reported but does not prevent unrelated repairs;
 - deleting debt or converting it into a complete mapping is allowed.
 

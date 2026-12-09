@@ -40,6 +40,9 @@ STATUSES = {"active", "staged", "legacy"}
 HTTP_VERBS = {"GET", "POST", "PUT", "PATCH", "DELETE"}
 SOURCE_SUFFIXES = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
 FRONTEND_SUFFIXES = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
+# A staged capability this close to its expiry date is reported as a warning.
+# The run still fails only once the date has passed (EXPIRED_PARITY_EXCEPTION).
+STAGED_EXPIRY_WARN_DAYS = 30
 
 ENDPOINT_RE = re.compile(
     r"@\s*[A-Za-z_][A-Za-z0-9_]*\s*\.\s*"
@@ -768,6 +771,46 @@ def validate_manifest(
     return issues
 
 
+def staged_expiry_warnings(
+    manifest: dict[str, Any],
+    *,
+    today: date | None = None,
+    warn_days: int = STAGED_EXPIRY_WARN_DAYS,
+) -> list[dict[str, Any]]:
+    """Staged capabilities that are still valid but expire within ``warn_days``.
+
+    Informational only. A missing, invalid or already-expired date is a blocking
+    issue in ``validate_manifest`` and is not repeated here. ``expires_on`` itself
+    is the last passing day, so it reports ``days_left == 0``.
+    """
+    today = today or datetime.now(timezone.utc).date()
+    warnings: list[dict[str, Any]] = []
+    for capability in manifest.get("capabilities", []):
+        if not isinstance(capability, dict) or capability.get("status") != "staged":
+            continue
+        expiry = _parse_iso_date(capability.get("expires_on"))
+        if expiry is None or expiry < today:
+            continue
+        days_left = (expiry - today).days
+        if days_left > warn_days:
+            continue
+        capability_id = str(capability.get("id", ""))
+        warnings.append(
+            {
+                "code": "STAGED_CAPABILITY_EXPIRING",
+                "capability_id": capability_id,
+                "expires_on": expiry.isoformat(),
+                "days_left": days_left,
+                "message": (
+                    f"staged capability expires on {expiry.isoformat()} "
+                    f"({days_left} day(s) left; the check fails the day after): "
+                    "promote, extend or retire it before then"
+                ),
+            }
+        )
+    return sorted(warnings, key=lambda item: (item["days_left"], item["capability_id"]))
+
+
 def exception_candidate_ids(manifest: dict[str, Any]) -> set[str]:
     result: set[str] = set()
     for exception in manifest.get("exceptions", []):
@@ -798,6 +841,7 @@ def evaluate(
     manifest_issues: list[dict[str, str]],
     *,
     strict: bool = False,
+    warnings: list[dict[str, Any]] | None = None,
 ) -> tuple[dict[str, Any], bool]:
     baseline_candidates = baseline.get("candidates", [])
     baseline_ids: set[str] = set()
@@ -857,6 +901,7 @@ def evaluate(
         "legacy_findings": legacy_findings,
         "removed_baseline_candidate_ids": removed_ids,
         "manifest_issues": manifest_issues,
+        "warnings": list(warnings or []),
         "errors": errors,
     }
     return report, not errors
@@ -884,6 +929,13 @@ def _render_summary(report: dict[str, Any]) -> str:
         lines.extend(["", "### Blocking findings", ""])
         for issue in report["errors"][:50]:
             lines.append(f"- `{issue['code']}` — {issue['message']}")
+    if report.get("warnings"):
+        lines.extend(["", "### Warnings (not blocking)", ""])
+        for warning in report["warnings"][:50]:
+            lines.append(
+                f"- `{warning['code']}` — `{warning['capability_id']}`: "
+                f"{warning['message']}"
+            )
     if report.get("signal_counts"):
         lines.extend(["", "### Legacy debt by signal", ""])
         for signal, count in report["signal_counts"].items():
@@ -902,6 +954,11 @@ def _print_console(report: dict[str, Any]) -> None:
     )
     for issue in report.get("errors", [])[:100]:
         print(f"{issue['code']}: {issue['message']}", file=sys.stderr)
+    for warning in report.get("warnings", [])[:100]:
+        text = f"{warning['capability_id']}: {warning['message']}"
+        print(f"warning {warning['code']}: {text}", file=sys.stderr)
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            print(f"::warning title={warning['code']}::{text}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -976,7 +1033,12 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     report, passed = evaluate(
-        manifest, baseline, candidates, issues, strict=args.strict
+        manifest,
+        baseline,
+        candidates,
+        issues,
+        strict=args.strict,
+        warnings=staged_expiry_warnings(manifest),
     )
     if args.report:
         _write_json(repo_root / args.report, report)

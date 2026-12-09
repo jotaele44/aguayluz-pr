@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
+import os
 import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
 # fmt: off
 
@@ -178,6 +182,116 @@ export default function Items() {
         )
         codes = [item["code"] for item in issues]
         self.assertEqual(2, codes.count("EXPIRED_PARITY_EXCEPTION"))
+
+    def _staged_manifest(self, expires_on: object) -> dict:
+        manifest = self._manifest()
+        manifest["capabilities"][0].update(
+            {
+                "status": "staged",
+                "feature_flag": "items",
+                "tracking": "ITEM-1",
+                "expires_on": expires_on,
+            }
+        )
+        return manifest
+
+    def test_staged_expiry_warning_window_matches_the_failure_boundary(self) -> None:
+        manifest = self._staged_manifest("2026-03-01")
+        candidates = parity.discover_candidates(self.root, manifest)
+        # (today, days left reported or None for no warning, blocking issue?)
+        cases = [
+            (date(2026, 1, 29), None, False),  # 31 days left: quiet
+            (date(2026, 1, 30), 30, False),    # 30 days left: first warning
+            (date(2026, 2, 28), 1, False),
+            (date(2026, 3, 1), 0, False),      # expires_on is the last passing day
+            (date(2026, 3, 2), None, True),    # expired: blocking, no warning
+        ]
+        for today, days_left, blocking in cases:
+            with self.subTest(today=today.isoformat()):
+                warnings = parity.staged_expiry_warnings(manifest, today=today)
+                if days_left is None:
+                    self.assertEqual([], warnings)
+                else:
+                    self.assertEqual(1, len(warnings))
+                    self.assertEqual("STAGED_CAPABILITY_EXPIRING", warnings[0]["code"])
+                    self.assertEqual("items", warnings[0]["capability_id"])
+                    self.assertEqual("2026-03-01", warnings[0]["expires_on"])
+                    self.assertEqual(days_left, warnings[0]["days_left"])
+                issues = parity.validate_manifest(
+                    self.root, manifest, candidates, today=today
+                )
+                expired = any(
+                    item["code"] == "EXPIRED_PARITY_EXCEPTION" for item in issues
+                )
+                self.assertEqual(blocking, expired)
+
+    def test_staged_expiry_warning_stays_quiet_when_it_should(self) -> None:
+        today = date(2026, 2, 20)
+        # Not staged: an active capability has no expiry to warn about.
+        self.assertEqual([], parity.staged_expiry_warnings(self._manifest(), today=today))
+        # Missing or invalid expiry is a blocking issue elsewhere, not a warning.
+        for bad in (None, "", "not-a-date", 20260301):
+            with self.subTest(expires_on=bad):
+                manifest = self._staged_manifest(bad)
+                self.assertEqual([], parity.staged_expiry_warnings(manifest, today=today))
+        # A custom window is honoured.
+        manifest = self._staged_manifest("2026-03-01")
+        self.assertEqual([], parity.staged_expiry_warnings(manifest, today=today, warn_days=5))
+        self.assertEqual(1, len(parity.staged_expiry_warnings(manifest, today=today, warn_days=9)))
+
+    def test_staged_expiry_warning_never_changes_the_verdict(self) -> None:
+        manifest = self._staged_manifest("2026-03-01")
+        candidates = parity.discover_candidates(self.root, manifest)
+        baseline = parity.build_baseline(manifest, candidates)
+        today = date(2026, 2, 20)
+        issues = parity.validate_manifest(self.root, manifest, candidates, today=today)
+        warnings = parity.staged_expiry_warnings(manifest, today=today)
+        self.assertEqual(1, len(warnings))
+
+        plain, plain_passed = parity.evaluate(
+            manifest, baseline, candidates, issues, strict=False
+        )
+        warned, warned_passed = parity.evaluate(
+            manifest, baseline, candidates, issues, strict=False, warnings=warnings
+        )
+        self.assertEqual(plain_passed, warned_passed)
+        self.assertEqual(plain["errors"], warned["errors"])
+        self.assertEqual(plain["summary"], warned["summary"])
+        self.assertEqual([], plain["warnings"])
+        self.assertEqual(warnings, warned["warnings"])
+        self.assertEqual(parity.REPORT_SCHEMA, warned["schema_version"])
+
+        self.assertIn("STAGED_CAPABILITY_EXPIRING", parity._render_summary(warned))
+        self.assertNotIn("Warnings", parity._render_summary(plain))
+
+    def test_staged_expiry_warning_is_printed_and_annotated(self) -> None:
+        manifest = self._staged_manifest("2026-03-01")
+        candidates = parity.discover_candidates(self.root, manifest)
+        baseline = parity.build_baseline(manifest, candidates)
+        today = date(2026, 2, 20)
+        issues = parity.validate_manifest(self.root, manifest, candidates, today=today)
+        report, _ = parity.evaluate(
+            manifest,
+            baseline,
+            candidates,
+            issues,
+            strict=False,
+            warnings=parity.staged_expiry_warnings(manifest, today=today),
+        )
+        for in_actions in ("true", ""):
+            with self.subTest(github_actions=in_actions):
+                out, err = io.StringIO(), io.StringIO()
+                env = {"GITHUB_ACTIONS": in_actions}
+                with mock.patch.dict(os.environ, env), \
+                        contextlib.redirect_stdout(out), \
+                        contextlib.redirect_stderr(err):
+                    parity._print_console(report)
+                self.assertIn("warning STAGED_CAPABILITY_EXPIRING", err.getvalue())
+                self.assertIn("items", err.getvalue())
+                self.assertEqual(
+                    in_actions == "true",
+                    "::warning title=STAGED_CAPABILITY_EXPIRING::" in out.getvalue(),
+                )
 
 
 if __name__ == "__main__":
