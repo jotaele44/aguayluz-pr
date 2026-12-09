@@ -6,6 +6,8 @@
 
 **Post-audit update (2026-12-01):** AY-01 is resolved; see its row. The summary counts below are as of the audit date.
 
+**Post-audit update (2026-12-09):** X-03 is resolved. The ruleset `main-required-checks` protects `main`: no deletion, no force-push, and 12 required CI checks, `GUI Reachability E2E` among them. Scheduled jobs push their data commits with the `MAIN_PUSH_DEPLOY_KEY` deploy key, which the ruleset lists as a bypass actor.
+
 This document lists every blocker that the repository, its CI, and its GitHub issues and pull requests recorded as of the audit date, then gives an ordered plan to clear them. It changes no code, gate, ledger, or status file.
 
 Cross-repository blockers (IDs `X-nn`) are described in full in
@@ -88,7 +90,7 @@ Each blocker is counted once, under its primary type.
 ### P3 — maintainer decisions
 1. Decide the X-01 gate rule or bot-commit strategy (AY-02).
 2. Approve the W08 target and sites (AY-07).
-3. Enable branch protection on `main` (X-03; thehub #256 names this repo).
+3. **X-03:** done post-audit (2026-12-09). The ruleset `main-required-checks` protects `main` (thehub #256 names this repo).
 
 ### P4 — longer horizon
 1. **AY-08:** #231 strict certification together with thehub #253.
@@ -115,7 +117,7 @@ Each blocker is counted once, under its primary type.
 ## Federation-wide blockers that affect this repo
 - X-01: completion gate, made worse by AY-02.
 - X-02: dependabot backlog and template drift.
-- X-03: `main` is unprotected.
+- X-03: resolved post-audit (2026-12-09); the ruleset `main-required-checks` protects `main`. At audit, `main` was unprotected.
 - X-05: the Cell_Set PR set, now superseded by v0.2 on `main`.
 - X-07: stale ledgers.
 - X-10: `main` lint is red since the v0.2 series; this PR carries the fix.
