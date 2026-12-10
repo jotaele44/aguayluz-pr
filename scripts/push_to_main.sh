@@ -1,22 +1,23 @@
 #!/usr/bin/env bash
 # Push a scheduled job's data commit to main with a docs-sync status on it.
 #
-# main requires the `docs-sync` check, and docs-sync.yml only runs on pull
-# requests, so a job's plain `git push` to main is rejected (GH013). This runs
-# the same checker on the job's own commit, records its verdict as the
-# `docs-sync` commit status, and only then pushes that commit to main. A data
-# commit that the checker would fail is never pushed.
+# main's ruleset (main-required-checks) requires CI checks that only run on pull
+# requests, `docs-sync` among them, so a scheduled job's data commit never gets
+# them. This runs the docs-sync checker on the job's own commit, records its
+# verdict as the `docs-sync` commit status, and only then pushes that commit to
+# main. A data commit that the checker would fail is never pushed.
 #
 # Usage: scripts/push_to_main.sh NAME
 #   NAME     names the scratch branch bot/NAME the commit is staged on, so the
 #            status can be attached before main sees it.
 # Needs GH_TOKEN (the job's token, with `statuses: write`) and the commit to push
 # at HEAD, one commit on top of the checked-out $GITHUB_SHA. Every push goes
-# through `origin` with the credentials actions/checkout left there: the
-# MAIN_PUSH_DEPLOY_KEY deploy key when the workflow passes it as `ssh-key`, which
-# main's ruleset can let past required checks a data commit never runs, and
-# otherwise the job token, which then also needs `contents: write`. Exits 0 when
-# there is nothing new to push.
+# through `origin` with the credentials actions/checkout left there. The workflow
+# passes the MAIN_PUSH_DEPLOY_KEY deploy key as `ssh-key`, and the ruleset lists
+# that key as a bypass actor, so main accepts the push without the checks a data
+# commit never runs. Without the key, checkout leaves the job token, which can
+# satisfy only `docs-sync`, and main rejects the push (GH013). Exits 0 when there
+# is nothing new to push.
 #
 # DOCS_SYNC_CMD overrides the checker command (tests only).
 set -euo pipefail
