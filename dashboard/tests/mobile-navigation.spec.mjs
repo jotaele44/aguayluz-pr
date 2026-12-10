@@ -3,9 +3,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 
-// gui-parity.spec.mjs runs at desktop width, where the navigation panel is always
-// expanded. Below 768px the same routes are reached only through the drawer (open
-// button -> group tab -> row or sub-link), so this spec walks that path on a phone.
+// gui-parity.spec.mjs runs at desktop width, where the glass navigation panel is open
+// by default. Below 768px the panel is a full-screen overlay that starts closed, so
+// this spec walks the phone path (open button -> row or sub-link) and checks the
+// overlay closes again.
 
 function findRepositoryRoot(start) {
   let current = start;
@@ -38,44 +39,36 @@ const openDrawer = async (page) => {
   await expect(drawer(page)).toBeVisible();
 };
 
-test("every manifest route is reachable from a mobile drawer tab", async ({ page }) => {
+test("every manifest route is reachable from the mobile overlay", async ({ page }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(drawer(page)).toHaveCount(0);
   await openDrawer(page);
 
-  const tabs = drawer(page).getByRole("tab");
-  const reachable = new Set();
-  for (let i = 0; i < (await tabs.count()); i += 1) {
-    await tabs.nth(i).click();
-    await expect(tabs.nth(i)).toHaveAttribute("aria-selected", "true");
-    for (const href of await drawer(page).locator("nav a[href]").evaluateAll(
-      (links) => links.map((a) => a.getAttribute("href")),
-    )) {
-      reachable.add(href);
-    }
-  }
+  const reachable = new Set(
+    await drawer(page).locator("nav a[href]").evaluateAll((links) => links.map((a) => a.getAttribute("href"))),
+  );
 
   expect(manifestRoutes.length).toBeGreaterThan(0);
   expect(manifestRoutes.filter((route) => !reachable.has(route))).toEqual([]);
 });
 
-test("drawer tab, sub-link, close and reopen behave on a phone", async ({ page }) => {
+test("overlay link, close, escape and swipe-free reopen behave on a phone", async ({ page }) => {
   const runtimeFailures = [];
   page.on("pageerror", (error) => runtimeFailures.push(`page error: ${error.message}`));
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await openDrawer(page);
-  await expect(drawer(page).getByRole("tab", { name: "Monitor" })).toHaveAttribute("aria-selected", "true");
+  await expect(drawer(page).getByRole("heading", { name: "Monitor" })).toBeVisible();
+  await expect(drawer(page).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
 
-  // Switch group, then follow a sub-link: the drawer closes on navigation.
-  await drawer(page).getByRole("tab", { name: "Data" }).click();
+  // Following a sub-link closes the overlay.
   await drawer(page).getByRole("link", { name: /NWS Hydromet/ }).click();
   await expect(page).toHaveURL(/\/hydromet\/?$/);
   await expect(drawer(page)).toHaveCount(0);
 
-  // Reopening starts on the tab that holds the current page.
+  // Reopening shows the current page marked.
   await openDrawer(page);
-  await expect(drawer(page).getByRole("tab", { name: "Data" })).toHaveAttribute("aria-selected", "true");
+  await expect(drawer(page).getByRole("link", { name: "NWS Hydromet" })).toHaveAttribute("aria-current", "page");
 
   await drawer(page).getByRole("button", { name: "Close navigation" }).click();
   await expect(drawer(page)).toHaveCount(0);

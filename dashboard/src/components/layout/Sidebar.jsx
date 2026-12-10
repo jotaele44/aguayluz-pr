@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { useEffect, useId, useRef, useState } from 'react'
+import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, Map, Database, ShieldAlert, Droplets, Leaf, Landmark, Activity,
-  ClipboardList, BarChart3, ScrollText, SlidersHorizontal, ChevronRight, X,
+  ClipboardList, BarChart3, ScrollText, SlidersHorizontal, Settings, X,
 } from 'lucide-react'
-import { useSidebar } from '@/contexts/SidebarContext'
-import { useIsMobile } from '@/hooks/use-mobile'
+import { SIDEBAR_OPACITY, useSidebar } from '@/contexts/SidebarContext'
 import { cn } from '@/lib/utils'
 import brandMark from "@/assets/icon-64.png?inline";
 
@@ -75,140 +74,199 @@ const NAV_GROUPS = [
   },
 ]
 
-const inGroup = (group, pathname) => group.items.some(({ to, links = [] }) =>
-  [to, ...links.map(l => l.to)].some(p => (p === '/' ? pathname === '/' : pathname === p || pathname.startsWith(`${p}/`))))
+// The first three entries are drawn large, like the reference sidebar.
+const PRIMARY_COUNT = 3
 
-const groupFor = (pathname) => (NAV_GROUPS.find(g => inGroup(g, pathname)) ?? NAV_GROUPS[0]).id
-
-// One row, two densities: compact in the desktop panel, EIA-style card on mobile.
-function Row({ item, mobile, onNavigate }) {
-  const { to, end, icon: Icon, label, desc, links = [] } = item
+function Row({ item, index, onNavigate }) {
+  const { to, end, icon: Icon, label, links = [] } = item
+  const primary = index < PRIMARY_COUNT
   return (
-    <li className={cn(mobile ? 'flex gap-5 py-6' : 'py-2')}>
-      {mobile && (
-        <span className="mt-1 flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-emerald-700/70 text-emerald-700">
-          <Icon className="h-6 w-6" />
-        </span>
-      )}
-      <div className="min-w-0 flex-1">
-        <NavLink
-          to={to}
-          end={end}
-          onClick={onNavigate}
-          className={({ isActive }) => cn(
-            'flex items-center gap-2 font-semibold',
-            mobile
-              ? 'text-xl text-sky-700'
-              : cn('rounded-md px-2 py-1.5 text-sm', isActive
-                ? 'bg-sky-500/15 text-sky-400'
-                : 'text-slate-300 hover:bg-slate-800/60 hover:text-slate-100'),
-          )}
-        >
-          {!mobile && <Icon className="h-4 w-4 shrink-0" />}
-          <span className="truncate">{label}</span>
-          {mobile && <ChevronRight className="h-4 w-4 shrink-0" />}
-        </NavLink>
-        {mobile && <p className="mt-1 text-base text-slate-400">{desc}</p>}
-        {links.length > 0 && (
-          <ul className={cn(mobile ? 'mt-3 list-disc space-y-2 pl-5 marker:text-slate-800' : 'ml-6 mt-0.5 space-y-0.5')}>
-            {links.map(link => (
-              <li key={link.to}>
-                <NavLink
-                  to={link.to}
-                  end
-                  onClick={onNavigate}
-                  className={({ isActive }) => cn(
-                    mobile
-                      ? cn('text-base', isActive ? 'font-semibold text-sky-800' : 'text-sky-700')
-                      : cn('block rounded-md px-2 py-1 text-xs', isActive
-                        ? 'bg-sky-500/15 text-sky-400'
-                        : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'),
-                  )}
-                >
-                  {link.label}{mobile && ' ›'}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
+    <li className="glass-row py-0.5" style={{ '--row-index': index }}>
+      <NavLink
+        to={to}
+        end={end}
+        onClick={onNavigate}
+        className={({ isActive }) => cn(
+          'flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 font-semibold',
+          primary ? 'text-xl' : 'text-sm',
+          isActive
+            ? 'bg-sky-500/20 text-sky-300'
+            : 'text-slate-200 hover:bg-slate-700/50 hover:text-white',
         )}
-      </div>
+      >
+        <Icon className={cn('shrink-0', primary ? 'h-6 w-6' : 'h-4 w-4')} />
+        <span className="truncate">{label}</span>
+      </NavLink>
+      {links.length > 0 && (
+        <ul className="ml-9 space-y-0.5">
+          {links.map(link => (
+            <li key={link.to}>
+              <NavLink
+                to={link.to}
+                end
+                onClick={onNavigate}
+                className={({ isActive }) => cn(
+                  'flex min-h-11 items-center rounded-lg px-3 text-sm',
+                  isActive
+                    ? 'bg-sky-500/20 font-semibold text-sky-300'
+                    : 'text-slate-300 hover:bg-slate-700/50 hover:text-white',
+                )}
+              >
+                {link.label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      )}
     </li>
   )
 }
 
-export default function Sidebar() {
-  const { open, setOpen } = useSidebar()
-  const isMobile = useIsMobile()
-  const { pathname } = useLocation()
-  const [tab, setTab] = useState(() => groupFor(pathname))
-  const close = () => setOpen(false)
-
-  // Each time the drawer opens, start on the tab that holds the current page.
-  useEffect(() => { if (open) setTab(groupFor(pathname)) }, [open, pathname])
+// The settings pill: a small popover with the sidebar opacity slider.
+function SettingsPill() {
+  const { opacity, setOpacity, resetOpacity } = useSidebar()
+  const [open, setOpen] = useState(false)
+  const panelId = useId()
+  const rootRef = useRef(null)
+  const buttonRef = useRef(null)
+  const percent = Math.round(opacity * 100)
 
   useEffect(() => {
     if (!open) return undefined
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      setOpen(false)
+      buttonRef.current?.focus()
+    }
+    const onPointer = (e) => { if (!rootRef.current?.contains(e.target)) setOpen(false) }
+    document.addEventListener('keydown', onKey, true)
+    document.addEventListener('pointerdown', onPointer)
+    return () => {
+      document.removeEventListener('keydown', onKey, true)
+      document.removeEventListener('pointerdown', onPointer)
+    }
+  }, [open])
+
+  return (
+    <div className="relative" ref={rootRef}>
+      {open && (
+        <div
+          id={panelId}
+          role="group"
+          aria-label="Sidebar settings"
+          className="absolute bottom-[calc(100%+0.6rem)] right-0 grid w-64 gap-2 rounded-2xl border border-slate-600/40 bg-slate-900/95 p-4 text-sm text-slate-200 shadow-2xl backdrop-blur-xl"
+        >
+          <div className="flex items-baseline justify-between">
+            <label htmlFor={`${panelId}-opacity`} className="font-semibold">Sidebar opacity</label>
+            <output htmlFor={`${panelId}-opacity`} className="tabular-nums text-slate-400">{percent}%</output>
+          </div>
+          <input
+            id={`${panelId}-opacity`}
+            type="range"
+            min={SIDEBAR_OPACITY.min * 100}
+            max={SIDEBAR_OPACITY.max * 100}
+            step={1}
+            value={percent}
+            aria-valuetext={`${percent}%`}
+            onChange={(e) => setOpacity(Number(e.target.value) / 100)}
+            className="h-11 w-full accent-sky-400"
+          />
+          <button
+            type="button"
+            onClick={resetOpacity}
+            className="min-h-11 justify-self-start rounded-full border border-slate-600 px-4 text-slate-200 hover:bg-slate-700/60"
+          >
+            Reset
+          </button>
+        </div>
+      )}
+      <div className="glass-pill">
+        <button
+          type="button"
+          ref={buttonRef}
+          aria-label="Sidebar settings"
+          aria-expanded={open}
+          aria-controls={open ? panelId : undefined}
+          onClick={() => setOpen(v => !v)}
+        >
+          <Settings className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export default function Sidebar() {
+  const { open, mobile, setOpen, opacity } = useSidebar()
+  const closeRef = useRef(null)
+  const wasOpen = useRef(false)
+  const touchStart = useRef(null)
+  const close = () => setOpen(false)
+  // Choosing a destination closes the overlay on a phone; the desktop panel stays.
+  const onNavigate = mobile ? close : undefined
+
+  // Esc closes the overlay; focus moves in when it opens and back to the toggle when it closes.
+  useEffect(() => {
+    if (!open || !mobile) return undefined
     const onKey = (e) => e.key === 'Escape' && setOpen(false)
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, setOpen])
+  }, [open, mobile, setOpen])
 
-  if (isMobile) {
-    if (!open) return null
-    const group = NAV_GROUPS.find(g => g.id === tab) ?? NAV_GROUPS[0]
-    return (
-      <aside className="fixed inset-0 z-[60] flex flex-col bg-white" aria-label="Navigation">
-        <div className="relative shrink-0 bg-slate-900 px-5 pb-6 pt-7">
-          <div role="tablist" className="flex gap-6 pr-14">
-            {NAV_GROUPS.map(g => (
-              <button
-                key={g.id}
-                role="tab"
-                aria-selected={g.id === tab}
-                onClick={() => setTab(g.id)}
-                className={cn(
-                  'border-b-4 pb-1 text-lg',
-                  g.id === tab ? 'border-yellow-400 text-white' : 'border-transparent text-slate-300',
-                )}
-              >
-                {g.label}
-              </button>
-            ))}
-          </div>
-          <button
-            onClick={close}
-            aria-label="Close navigation"
-            className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-sky-500 text-white"
-          >
-            <X className="h-6 w-6" />
-          </button>
-        </div>
-        <nav aria-label={`${group.label} pages`} className="flex-1 overflow-y-auto px-5">
-          <ul className="divide-y divide-slate-200">
-            {group.items.map(item => <Row key={item.to} item={item} mobile onNavigate={close} />)}
-          </ul>
-        </nav>
-      </aside>
-    )
-  }
+  useEffect(() => {
+    if (mobile && open) closeRef.current?.focus()
+    if (mobile && !open && wasOpen.current) document.querySelector('[data-sidebar-toggle]')?.focus()
+    wasOpen.current = open
+  }, [open, mobile])
 
+  let index = 0
   return (
-    <aside className="fixed left-0 top-0 z-40 flex h-screen w-64 flex-col border-r border-slate-800 bg-slate-900">
-      <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-slate-800 px-3">
-        <img src={brandMark} alt="" aria-hidden="true" className="h-6 w-6 shrink-0 rounded-md" />
-        <div className="min-w-0">
+    <aside
+      className="glass-sidebar"
+      data-open={open ? 'true' : 'false'}
+      aria-label="Navigation"
+      aria-hidden={open ? undefined : true}
+      inert={!open}
+      style={{ '--fd-sidebar-opacity': opacity }}
+      // A drag that starts on the opacity slider (or another field) adjusts it; it never dismisses.
+      onTouchStart={(e) => { touchStart.current = e.target.closest?.('input, select, textarea, [role="slider"]') ? null : e.touches[0].clientX }}
+      onTouchEnd={(e) => {
+        if (mobile && touchStart.current !== null && touchStart.current - e.changedTouches[0].clientX >= 60) close()
+        touchStart.current = null
+      }}
+    >
+      <div className="flex h-14 shrink-0 items-center gap-2.5 px-4">
+        <img src={brandMark} alt="" aria-hidden="true" className="h-7 w-7 shrink-0 rounded-md" />
+        <div className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-slate-100">AguaYLuz-PR</span>
           <span className="block font-mono text-[10px] uppercase tracking-wider text-slate-400">PR Monitor</span>
         </div>
+        {mobile && (
+          <button
+            type="button"
+            ref={closeRef}
+            onClick={close}
+            aria-label="Close navigation"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-slate-200 hover:bg-slate-700/60"
+          >
+            <X className="h-6 w-6" />
+          </button>
+        )}
       </div>
-      <nav aria-label="Main" className="flex-1 space-y-4 overflow-y-auto px-2 py-3">
-        {NAV_GROUPS.map(g => (
-          <section key={g.id}>
-            <h2 className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">{g.label}</h2>
-            <ul>{g.items.map(item => <Row key={item.to} item={item} />)}</ul>
-          </section>
-        ))}
-      </nav>
+      <div className="glass-sidebar__scroll">
+        <nav aria-label="Main" className="space-y-3 px-2 py-1">
+          {NAV_GROUPS.map(g => (
+            <section key={g.id}>
+              <h2 className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-slate-400">{g.label}</h2>
+              <ul>{g.items.map(item => <Row key={item.to} item={item} index={index++} onNavigate={onNavigate} />)}</ul>
+            </section>
+          ))}
+        </nav>
+      </div>
+      <div className="glass-sidebar__dock">
+        <SettingsPill />
+      </div>
     </aside>
   )
 }
