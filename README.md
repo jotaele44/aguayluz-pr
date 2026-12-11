@@ -181,7 +181,13 @@ corpus is real public data, with some sources external or point-in-time.
   `data/solid_waste_closure_comparison.json`: 3 agree within a year, 4 conflict (Florida, Juncos,
   Toa Baja, Vega Baja), 4 carry an EPA date that has passed while LMOP still shows the site open
   (Arecibo, Isabela, Lajas, Moca) and Santa Isabel has no LMOP record. The disagreements are
-  kept as contradictions and nothing is corrected; no entity, geometry or event changes. ECHO silently ignores its
+  kept as contradictions and nothing is corrected; no entity, geometry or event changes. The 14 agreement
+  documents were then read clause by clause (`data/solid_waste_closure_agreement_readings.json`, merged into the
+  same comparison file): each is pinned by SHA-256, size and page count, each cessation or closure clause is cited by
+  paragraph with how it was verified, and each row says what kind of date EPA's table shows (an order's cessation
+  deadline for 6, a closure-completion date for 2, a capacity estimate with no fixed date for 2, a reported
+  completion for 2) and whether the clause covers the whole landfill or only a named part (4 rows). Category ids are
+  unchanged. ECHO silently ignores its
   `p_naics` filter and its case service drops filters it does not know, so every ECHO query
   carries a filtered-versus-unfiltered control. Accepted sites export as `landfill_site`
   entities. The records are served by `GET /environmental-exposure/entities`, and the
