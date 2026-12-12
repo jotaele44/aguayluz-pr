@@ -18,6 +18,11 @@ Inputs are offline and explicit. The fact sheet is a PDF, so its text is extract
         --index-html index.html --retrieved-at 2026-12-07T13:51:28Z \\
         --pdftotext-version "pdftotext version 24.02.0"
 
+The 14 agreement documents were read by a person for their cessation and closure clauses. That reading is a
+curated input, ``data/solid_waste_closure_agreement_readings.json`` (override with ``--agreement-readings``).
+It is validated against the index page and the rows and merged into the output as ``agreement_readings`` and
+``row_readings``; it never changes a category or a comparison row.
+
 The PDF and the page are frozen by SHA-256 and byte length in the output and are not committed.
 A verbatim copy of the extracted text is the test fixture
 ``tests/fixtures/epa_pr_landfills_fact_sheet_2016-09.layout.txt``; its hash is in the output.
@@ -26,7 +31,8 @@ stand in for the files when they are not at hand (used by the tests).
 
 Fails closed (exit 2, nothing written) when the table does not parse to exactly 12 rows, a status
 is not recognised, a municipality matches more than one LMOP record, an LMOP record has no
-registry entity, or a municipality has no agreement document.
+registry entity, a municipality has no agreement document, or the curated readings are missing, are
+not valid JSON or do not match the index page and the rows.
 """
 from __future__ import annotations
 
@@ -49,6 +55,7 @@ from aguayluz import solid_waste_closure as sc  # noqa: E402
 FACT_SHEET_URL = "https://www.epa.gov/sites/default/files/2016-09/documents/puerto_rico_landfills_fact_sheet_final_0.pdf"
 INDEX_URL = "https://www.epa.gov/pr/puerto-rico-landfill-consent-orders-and-consent-decrees"
 OUTPUT_NAME = "solid_waste_closure_comparison.json"
+READINGS_NAME = "solid_waste_closure_agreement_readings.json"
 
 
 def _utc_stamp(value: str) -> str:
@@ -107,6 +114,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--index-sha256")
     ap.add_argument("--index-bytes", type=int)
     ap.add_argument("--index-url", default=INDEX_URL)
+    ap.add_argument(
+        "--agreement-readings",
+        help=f"curated reading of the 14 agreements (default: <data-dir>/{READINGS_NAME})",
+    )
     ap.add_argument("--pdftotext-version", default="unknown", help="output of `pdftotext -v`")
     ap.add_argument("--retrieved-at", help="UTC time both files were retrieved (required unless --dry-run)")
     ap.add_argument("--data-dir", default=str(DATA_DIR))
@@ -135,6 +146,10 @@ def main(argv: list[str] | None = None) -> int:
             ),
         }
         lmop_rows, release, entity_ids = _registry(data_dir)
+        readings_path = Path(args.agreement_readings) if args.agreement_readings else data_dir / READINGS_NAME
+        readings = json.loads(readings_path.read_text(encoding="utf-8"))
+        if not isinstance(readings, dict):  # JSON null would otherwise read as "no readings given"
+            raise ValueError(f"{readings_path} is not a JSON object")
         doc = sc.build_closure_document(
             fact_sheet_text=text,
             index_html=index_html,
@@ -145,13 +160,20 @@ def main(argv: list[str] | None = None) -> int:
             index_page=index_page,
             extraction={"tool": "pdftotext -layout", "tool_version": args.pdftotext_version},
             retrieved_at=_utc_stamp(args.retrieved_at) if args.retrieved_at else "dry-run",
+            agreement_readings=readings,
         )
     # OSError covers a missing or unreadable file; ValueError every parse and matching failure.
     except (ValueError, KeyError, OSError) as exc:
         print(f"FAIL-CLOSED: {exc}", file=sys.stderr)
         return 2
 
-    print(json.dumps({"result": doc["result"], "ledger": doc["ledger"]}, indent=2, sort_keys=True))
+    print(
+        json.dumps(
+            {"result": doc["result"], "ledger": doc["ledger"], "readings_ledger": doc["readings_ledger"]},
+            indent=2,
+            sort_keys=True,
+        )
+    )
     if args.dry_run:
         print("dry-run: nothing written")
         return 0

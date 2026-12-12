@@ -61,7 +61,7 @@
   "solid_waste_subscope_updates": [
     {
       "family": "PR_SOLID_WASTE",
-      "as_of": "2026-12-07",
+      "as_of": "2026-12-11",
       "state": "PARTIAL_BOUNDED_FEDERAL_SOURCES",
       "newly_closed": [
         "EPA LMOP 2024-09 release, Puerto Rico rows: 32 of 32 ingested (22 Open, 10 Closed); every row has coordinates",
@@ -70,7 +70,8 @@
         "EPA ECHO enforcement case service, Puerto Rico (p_state=PR): 3788 of 3788 cases pulled on 2026-11-13; state-filter control passed (a nonsense state returned 0 rows; 3788 of 313712); 51 landfill-context cases kept as RAW rows and linked to LMOP sites as candidates only (43 by name), 2 case numbers confirmed by an ECHO facility report (Toa Alta)",
         "EPA ECHO detailed facility reports: 16 of 16 ECHO registry records read; 4 formal actions in the five-year window, all at Toa Alta (stored as per-statute summaries labelled derived; the full reports are frozen by hash, not committed)",
         "EPA ECHO case service silently drops every filter except p_state, p_region and p_case_number: recorded as a service defect and defended by local filtering plus the state-filter control",
-        "EPA closure agreements (September 2016 fact sheet, 12 landfills; the EPA index page links 14 agreement documents): each row compared with the LMOP record of the same municipality into data/solid_waste_closure_comparison.json, retrieved 2026-12-07; 3 consistent within one year (Aguadilla, Arroyo, Cayey), 4 conflicts retained (Florida, Juncos, Toa Baja, Vega Baja), 4 with an EPA date that has passed while LMOP shows the site open (Arecibo, Isabela, Lajas, Moca), 1 with no LMOP record (Santa Isabel); nothing corrected, no entity, geometry or event changed"
+        "EPA closure agreements (September 2016 fact sheet, 12 landfills; the EPA index page links 14 agreement documents): each row compared with the LMOP record of the same municipality into data/solid_waste_closure_comparison.json, retrieved 2026-12-07; 3 consistent within one year (Aguadilla, Arroyo, Cayey), 4 conflicts retained (Florida, Juncos, Toa Baja, Vega Baja), 4 with an EPA date that has passed while LMOP shows the site open (Arecibo, Isabela, Lajas, Moca), 1 with no LMOP record (Santa Isabel); nothing corrected, no entity, geometry or event changed",
+        "EPA closure agreements, the 14 documents read clause by clause on 2026-12-08 (30 cited clauses, each with its verification mode; data/solid_waste_closure_agreement_readings.json merged into data/solid_waste_closure_comparison.json): the fact-sheet closure column mixes order cessation deadlines (6 rows), closure-completion dates (Isabela, Lajas), capacity estimates with no fixed date (Arecibo, Moca) and reported completions (Aguadilla, Santa Isabel); 4 rows are scoped to a named part of the landfill (Juncos, Lajas, Toa Baja, Vega Baja); every contradiction and category id unchanged"
       ],
       "remaining_open": [
         "Puerto Rico solid-waste authority site list (no structured source located)",
@@ -78,7 +79,7 @@
         "unauthorized dumps (no source acquired)",
         "cross-source identity: 11 LMOP-ECHO, 3 LMOP-spiderweb-pin and 3 LMOP-USGS-well candidate pairs, all CANDIDATE_NOT_IDENTITY, hub adjudication",
         "LMOP alone does not close the denominator: ECHO lists CALABAZA LANDFILL with no LMOP counterpart",
-        "closure-status contradictions with EPA's 2016 table are retained, not resolved: EPA's current position on the 8 conflicting or date-passed landfills and on Santa Isabel was not read, and the dates inside the 14 agreement documents were not read one by one"
+        "closure-status contradictions with EPA's 2016 table are retained, not resolved: EPA's current position on the 8 conflicting or date-passed landfills and on Santa Isabel was not read, and extensions agreed outside the 14 agreement documents are not covered"
       ],
       "evidence_manifest": "data/solid_waste_receipts.json"
     }
