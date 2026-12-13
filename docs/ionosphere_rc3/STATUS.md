@@ -43,9 +43,11 @@ Recovered the previously PASS artifact 12508351665 from run 39968848835; artifac
 SHA256 312c47f198ed7b749a7acb50058878f06763ed680d0fb6e507d85f59fc86b797.
 Both historical and new national archives are preserved in that artifact. It is
 also checkpointed durably for the owner; no mutable redownload is required to
-reproduce this gate. CI downloads the exact fixed artifact and checks its digest.
-The GitHub copy has retention through 2027-01-21; future loss fails closed and must
-be restored from the preserved identical bundle, not a newly downloaded source.
+reproduce this gate. CI downloads the exact fixed bundle from the
+`pfas-frozen-scope-2026-10-23` release asset (`passed-bundle.zip`, byte-identical to
+the artifact, whose Actions retention ends 2027-01-21) and checks its digest.
+Future loss or change fails closed and must be restored from the preserved identical
+bundle, not a newly downloaded source.
 
 National archive classification: DISTINCT_PAYLOADS. File-member intersection=3,
 A_ONLY=3, B_ONLY=3, UNION=9, SYMMETRIC_DIFFERENCE=6. Payload multisets differ. Full
