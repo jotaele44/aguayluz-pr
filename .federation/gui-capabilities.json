@@ -1376,7 +1376,7 @@
       "classification": "internal",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "Bounded keyless EPA LMOP and ECHO ingestion that freezes the Puerto Rico solid-waste (landfill) site registry (ADR-0004), with ECHO enforcement cases and facility reports kept as RAW rows and candidate bindings only and feeds the existing Environmental Exposure graph. It is an internal producer workflow run on demand to refresh a hash-pinned snapshot, not a second user control surface: the records are read through the existing GET /environmental-exposure/entities endpoint and listed, read-only, in the Solid-waste sites section of the Environmental Exposure page (covered by the environmental-exposure-graph capability). RAW source rows stay apart from canonical records, cross-source matches stay CANDIDATE_NOT_IDENTITY, a filter the source silently ignores fails closed, and the result is always OPEN. EPA's September 2016 closure table is compared with the LMOP records by a second on-demand script, with every disagreement kept as a contradiction and no entity, geometry or event changed.",
+      "rationale": "Bounded keyless EPA LMOP and ECHO ingestion that freezes the Puerto Rico solid-waste (landfill) site registry (ADR-0004), with ECHO enforcement cases and facility reports kept as RAW rows and candidate bindings only and feeds the existing Environmental Exposure graph. It is an internal producer workflow run on demand to refresh a hash-pinned snapshot, not a second user control surface: the records are read through the existing GET /environmental-exposure/entities endpoint and listed, read-only, in the Solid-waste sites section of the Environmental Exposure page (covered by the environmental-exposure-graph capability). RAW source rows stay apart from canonical records, cross-source matches stay CANDIDATE_NOT_IDENTITY, a filter the source silently ignores fails closed, and the result is always OPEN. EPA's September 2016 closure table is compared with the LMOP records by a second on-demand script, with every disagreement kept as a contradiction and no entity, geometry or event changed; the 14 agreement documents it links are read clause by clause from a curated, validated input that fails closed.",
       "backend": {
         "files": [
           "src/aguayluz/solid_waste.py",
@@ -1416,13 +1416,15 @@
           "src/aguayluz/solid_waste_closure.py:agreements_last_updated",
           "src/aguayluz/solid_waste_closure.py:build_closure_document",
           "src/aguayluz/solid_waste_closure.py:build_comparison",
+          "src/aguayluz/solid_waste_closure.py:build_readings_block",
           "src/aguayluz/solid_waste_closure.py:classify_closure",
           "src/aguayluz/solid_waste_closure.py:closure_ledger",
           "src/aguayluz/solid_waste_closure.py:municipality_of",
           "src/aguayluz/solid_waste_closure.py:parse_agreement_documents",
           "src/aguayluz/solid_waste_closure.py:parse_epa_status",
           "src/aguayluz/solid_waste_closure.py:parse_fact_sheet_table",
-          "src/aguayluz/solid_waste_closure.py:stated_date"
+          "src/aguayluz/solid_waste_closure.py:stated_date",
+          "src/aguayluz/solid_waste_closure.py:validate_agreement_readings"
         ]
       },
       "analysis": {

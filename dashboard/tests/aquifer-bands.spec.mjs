@@ -21,7 +21,10 @@ test('Aquifer Bands is reachable from the sidebar and shows the wells, their ban
   await link.click()
   await expect(page).toHaveURL(/\/aquifer-bands\/?$/)
 
-  await expect(page.getByRole('heading', { name: 'Aquifer Bands' })).toBeVisible()
+  // The page's single h1, matched exactly: a role-name match is otherwise a
+  // case-insensitive substring, and the empty state's "No aquifer bands
+  // registered yet" heading would also match and hide the real failure.
+  await expect(page.getByRole('heading', { level: 1, name: 'Aquifer Bands', exact: true })).toBeVisible()
   await expect(page.getByRole('note', { name: 'Aquifer bands scope' })).toContainText(/not an alert/i)
 
   const table = page.getByRole('table', { name: 'Aquifer observation wells' })

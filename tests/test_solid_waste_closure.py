@@ -11,9 +11,11 @@ writes one new file and cannot touch the registry's existing outputs.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import sys
+from datetime import date as _date
 from pathlib import Path
 
 import pytest
@@ -32,6 +34,7 @@ TEXT = (FIX / "epa_pr_landfills_fact_sheet_2016-09.layout.txt").read_text(encodi
 HTML = (FIX / "epa_pr_landfill_agreements_index_trimmed.html").read_text(encoding="utf-8")
 INDEX_URL = script.INDEX_URL
 COMMITTED = json.loads((DATA / "solid_waste_closure_comparison.json").read_text(encoding="utf-8"))
+READINGS = json.loads((DATA / script.READINGS_NAME).read_text(encoding="utf-8"))
 RAW = [json.loads(line) for line in (DATA / "solid_waste_source_rows.jsonl").read_text(encoding="utf-8").splitlines()]
 LMOP_ROWS = [r["raw"] for r in RAW if r["source"] == sw.LMOP_AUTHORITY]
 ENTITIES = [
@@ -381,6 +384,7 @@ def build_args() -> dict:
         "index_page": {"url": ix["url"], "sha256": ix["sha256"], "byte_length": ix["byte_length"]},
         "extraction": {"tool": "pdftotext -layout", "tool_version": fs["derived_text"]["tool_version"]},
         "retrieved_at": COMMITTED["generated_at"],
+        "agreement_readings": READINGS,
     }
 
 
@@ -433,7 +437,7 @@ def test_a_release_that_is_not_year_month_fails_closed() -> None:
 
 @pytest.fixture
 def registry(tmp_path: Path) -> Path:
-    for name in EXISTING:
+    for name in (*EXISTING, script.READINGS_NAME):
         (tmp_path / name).write_bytes((DATA / name).read_bytes())
     return tmp_path
 
@@ -590,3 +594,500 @@ def test_the_receipts_do_not_carry_the_closure_source() -> None:
     assert receipts["result"] == "OPEN"
     assert "EPA_PR_LANDFILL_CLOSURE_FACT_SHEET" not in {m["source_id"] for m in receipts["manifestations"]}
     assert len(LMOP_ROWS) == 32
+
+
+# ---------------------------------------------------------------- the readings of the 14 agreements
+#
+# The readings are a person's citations of each agreement's cessation and closure clauses. They are
+# validated against the index page and the rows, merged under new keys, and never change a category
+# or a comparison row. Contradictions stay in the ledger exactly as before.
+
+# sw.canonical_sha256 of each key the first release (2026-12-07) committed. They must not move.
+FIRST_RELEASE = {
+    "agreement_documents": "f4d4cdfd2b6c70f7b85bbe2c0b5ce19fab50f05df1137aeb7314e2f022ec762c",
+    "comparison": "cbe31c9ee9e5dc6dedf82d55e1ce998e786e6a2ca7d611e3abb4fcef2842e903",
+    "fact_sheet_rows": "bae8e5b3d0e54ebf9c3a66ccf17a0b6608fee7e0d0eea191f00988487fb707e7",
+    "generated_at": "95b31e901639cbbd0700af15d966d4d125611beff832c18316e40cefd18775f8",
+    "ledger": "534f44f000b72b7977314dece7997cbcfabc23d1344ea7103f639275e2080ab7",
+    "lmop_release": "239c6ec2c786b0102582aeb1f51fc559a017a1ea373f710a65bf985f58f6ad48",
+    "manifestations": "5173a53131023a4f1e5301e9f90d7077bbc05ae118099e6dcc7bd81f6318ecde",
+    "result": "be0a10fd97364a8fcdbc5bee5360b8ef41f3693ffcef3804485a3b96c2b2ab65",
+    "schema_version": "d0ecef6b585e13a5bd3c49ce7376e02b31666f0cce547b09aa56a86650642837",
+}
+NEW_KEYS = {
+    "agreement_readings", "row_readings", "readings_ledger", "readings_schema_version",
+    "readings_read_on", "readings_method", "reading_hypotheses", "reading_links",
+}
+ROW = COMMITTED["row_readings"]
+
+
+def validate(readings: dict) -> None:
+    sc.validate_agreement_readings(readings, COMMITTED["agreement_documents"], COMMITTED["comparison"])
+
+
+def test_every_key_the_first_release_committed_is_unchanged_except_the_limits() -> None:
+    for key, digest in FIRST_RELEASE.items():
+        assert sw.canonical_sha256(COMMITTED[key]) == digest, key
+    assert set(COMMITTED) == set(FIRST_RELEASE) | {"limits"} | NEW_KEYS
+
+
+def test_the_ledger_still_closes_as_three_four_four_and_one() -> None:
+    ledger = COMMITTED["ledger"]
+    assert ledger["by_group"] == {"conflict": 4, "consistent": 3, "gap": 1, "unresolved": 4}
+    assert ledger["closes"] is True and ledger["result"] == "OPEN"
+
+
+def test_no_category_id_is_renamed_or_moved() -> None:
+    assert {r["municipality"]: r["category"] for r in COMMITTED["comparison"]} == EXPECTED_CATEGORY
+
+
+def test_the_validated_readings_are_the_committed_ones() -> None:
+    validate(READINGS)
+    assert COMMITTED["agreement_readings"] == READINGS["documents"]
+    assert COMMITTED["readings_schema_version"] == sc.READINGS_SCHEMA_VERSION
+
+
+def test_fourteen_documents_are_read_in_index_order_with_their_title_and_url() -> None:
+    docs = COMMITTED["agreement_documents"]
+    reads = COMMITTED["agreement_readings"]
+    assert [r["document_number"] for r in reads] == list(range(1, 15))
+    assert [(r["title"], r["url"]) for r in reads] == [(d["title"], d["url"]) for d in docs]
+
+
+def test_each_document_is_pinned_by_a_hash_a_size_and_a_page_count() -> None:
+    for read in COMMITTED["agreement_readings"]:
+        assert len(read["pdf_sha256"]) == 64 and set(read["pdf_sha256"]) <= set("0123456789abcdef")
+        assert read["pdf_bytes"] > 0 and read["pdf_pages"] > 0
+    assert len({r["pdf_sha256"] for r in COMMITTED["agreement_readings"]}) == 14
+
+
+def test_every_clause_says_how_it_was_verified_and_any_page_lies_inside_the_document() -> None:
+    for read in COMMITTED["agreement_readings"]:
+        for clause in read["clauses"]:
+            assert clause["verification"] in sc.VERIFICATIONS
+            assert clause["page"] is None or 1 <= clause["page"] <= read["pdf_pages"]
+            assert (clause["date"] is None) == (clause["date_role"] is None)
+
+
+def test_the_readings_ledger_closes_to_fourteen_documents_and_twelve_rows() -> None:
+    ledger = COMMITTED["readings_ledger"]
+    assert ledger["documents_read"] == 14 and ledger["municipalities"] == 12 and ledger["closes"] is True
+    assert ledger["by_date_basis"] == {
+        "CAPACITY_ESTIMATE_NO_FIXED_DATE": 2,
+        "ORDER_CLOSURE_COMPLETION": 2,
+        "ORDER_FIXED_CESSATION": 6,
+        "REPORTED_COMPLETION": 2,
+    }
+    assert ledger["by_scope"] == {"PART": 4, "WHOLE_FACILITY": 8}
+    assert sum(ledger["clauses_by_verification"].values()) == ledger["clauses"] == 30
+    assert ledger["clauses_by_verification"] == {"IMAGE": 25, "OCR": 2, "TEXT_LAYER": 1, "TEXT_LAYER_TWO_HITS": 2}
+
+
+def test_toa_baja_and_vega_baja_are_part_scoped_and_carry_a_t4_caveat_but_keep_their_category() -> None:
+    for name, parts in (("Toa Baja", ["Area A", "Area B", "Area C"]), ("Vega Baja", ["Part A", "Part B", "Part C"])):
+        assert ROW[name]["scope"] == "PART" and ROW[name]["sub_units"] == parts
+        assert ROW[name]["category_caveat_confidence_pct"] == [80, 85] and ROW[name]["category_caveat_tier"] == "T4"
+        row = next(r for r in COMMITTED["comparison"] if r["municipality"] == name)
+        assert row["category"] == sc.OPEN_BUT_CESSATION_ACHIEVED and row["group"] == "conflict"
+    assert [n for n, r in ROW.items() if "category_caveat" in r] == ["Toa Baja", "Vega Baja"]
+
+
+def test_arecibo_and_moca_rest_on_an_estimate_and_isabela_and_lajas_on_a_closure_completion_date() -> None:
+    assert ROW["Arecibo"]["date_basis"] == ROW["Moca"]["date_basis"] == "CAPACITY_ESTIMATE_NO_FIXED_DATE"
+    assert ROW["Arecibo"]["order_date"] is None and ROW["Moca"]["order_date"] is None
+    assert ROW["Isabela"]["date_basis"] == "ORDER_CLOSURE_COMPLETION" and ROW["Isabela"]["order_date"] == "2020-06-30"
+    assert {c["date"] for c in ROW["Isabela"]["citations"]} == {"2020-06-30", "2019-06-30"}
+    assert ROW["Aguadilla"]["date_basis"] == ROW["Santa Isabel"]["date_basis"] == "REPORTED_COMPLETION"
+    # Lajas's fact-sheet cell is a bare "December 2017"; it equals the order's closure-completion deadline (para 83.D),
+    # not its cessation trigger (81.B, 1 Jul 2017), so the earlier "five months later" reading was wrong.
+    assert ROW["Lajas"]["date_basis"] == "ORDER_CLOSURE_COMPLETION" and ROW["Lajas"]["order_date"] == "2017-12-31"
+
+
+def test_where_the_dates_are_like_for_like_the_fact_sheet_is_compared_with_the_order_in_months() -> None:
+    gaps = {n: r["months_fact_sheet_after_order_date"] for n, r in ROW.items() if r["months_fact_sheet_after_order_date"] is not None}
+    assert gaps == {
+        "Arroyo": 0, "Cayey": 0, "Florida": 0, "Isabela": 0, "Juncos": 0, "Lajas": 0, "Toa Baja": 0, "Vega Baja": 0,
+    }
+    # a status later than the order is flagged only where the fact sheet states one the 14 documents do not
+    assert {n for n, r in ROW.items() if r["later_status_only_in_fact_sheet"]} == {"Juncos", "Toa Baja", "Vega Baja"}
+    assert not any("later_date_only_in_fact_sheet" in r for r in ROW.values())
+
+
+def test_cessation_is_scoped_to_a_part_only_where_the_clause_names_one() -> None:
+    assert {n: r["sub_units"] for n, r in ROW.items() if r["scope"] == "PART"} == {
+        "Juncos": ["existing cell"],
+        "Lajas": ["Cell 1A", "Cell 1B and the remainder of the Actual Landfill"],
+        "Toa Baja": ["Area A", "Area B", "Area C"],
+        "Vega Baja": ["Part A", "Part B", "Part C"],
+    }
+    assert ROW["Cayey"]["scope"] == "WHOLE_FACILITY"
+
+
+def test_florida_lmop_year_equals_the_original_deadline_and_the_cause_is_an_untested_hypothesis() -> None:
+    florida = ROW["Florida"]
+    assert florida["order_date"] == "2016-06-26" and florida["order_date_is_derived"] is True
+    assert "33 months" in florida["order_derivation"] and "2013-09-26" in florida["order_derivation"]
+    original = next(c for d in READINGS["documents"] if d["document_number"] == 4 for c in d["clauses"])
+    assert original["paragraph"] == "42.b" and original["date"] == "2009-12-31"
+    lmop = next(r for r in COMMITTED["comparison"] if r["municipality"] == "Florida")["lmop"]
+    assert lmop["closure_year"] == int(original["date"][:4])
+    (hypothesis,) = COMMITTED["reading_hypotheses"]
+    assert (hypothesis["tier"], hypothesis["tested"], hypothesis["confidence_pct"]) == ("T4", False, 55)
+
+
+def test_the_florida_to_vega_baja_link_is_an_intention_not_an_executed_contract() -> None:
+    (link,) = COMMITTED["reading_links"]
+    assert link["tier"] == "T1" and link["execution_established"] is False
+    assert {(d["document_number"], d["paragraph"]) for d in link["documents"]} == {(14, "53"), (5, "10")}
+
+
+def test_the_amendments_own_180_and_120_day_figures_are_both_kept() -> None:
+    florida_amendment = next(d for d in READINGS["documents"] if d["document_number"] == 5)
+    by_paragraph = {c["paragraph"]: c for c in florida_amendment["clauses"]}
+    assert "120 calendar days" in by_paragraph["10"]["summary"]
+    assert "180 days" in by_paragraph["14.a"]["summary"] and "both are kept" in by_paragraph["14.a"]["note"]
+
+
+def test_a_municipality_with_no_document_reading_fails_closed() -> None:
+    """The title check files each document under a municipality it names, so a municipality can lose its
+    documents only when the comparison has a row the readings do not cover."""
+    extra = {**COMMITTED["comparison"][0], "municipality": "Fajardo"}
+    with pytest.raises(ValueError, match="has no document reading"):
+        sc.validate_agreement_readings(READINGS, COMMITTED["agreement_documents"], [*COMMITTED["comparison"], extra])
+
+
+def test_toa_baja_order_clauses_are_paragraph_63_and_the_consent_orders_68_is_not_borrowed() -> None:
+    order = _doc(READINGS, 12)
+    assert [c["paragraph"] for c in order["clauses"]] == ["63.a", "63.b", "63.c"]
+    assert not any(c["paragraph"].startswith("68") for c in order["clauses"])
+    cited = {(c["document_number"], c["paragraph"]) for c in ROW["Toa Baja"]["citations"]}
+    assert {(13, "12"), (12, "63.a"), (12, "63.c")} == cited
+    assert not any(paragraph.startswith("68") for _, paragraph in cited)
+
+
+def test_the_named_parties_are_recorded_as_the_documents_name_them_and_are_not_a_finding_of_ownership() -> None:
+    parties = {d["document_number"]: {p["name"]: p["role_as_stated"] for p in d.get("named_parties", [])} for d in READINGS["documents"]}
+    assert "Landfill Technologies of Aguadilla Corp." in parties[1]
+    assert set(parties[12]) == {"Puerto Rico Land Authority", "Landfill Technologies Corp."}
+    assert "only respondent" in parties[12]["Puerto Rico Land Authority"]
+    assert set(parties[13]) == {"Landfill Technologies Corp."}
+    for roles in parties.values():
+        for role in roles.values():
+            assert role.strip() and "owner of record" not in role
+
+
+def test_santa_isabels_clause_says_which_instrument_it_is_in() -> None:
+    santa_isabel = _doc(READINGS, 11)
+    assert santa_isabel["instrument"] == "MODIFICATION"
+    (clause,) = santa_isabel["clauses"]
+    assert clause["paragraph"] == "53.b" and clause["instrument"] == "ADMINISTRATIVE_ORDER_ON_CONSENT"
+    assert "RCRA-02-2011-7303" in clause["note"]
+    assert all("instrument" not in c for d in READINGS["documents"] if d["document_number"] != 11 for c in d["clauses"])
+
+
+def test_juncos_flag_asserts_a_later_status_not_a_later_date() -> None:
+    """The fact sheet's 'Extended' states no date, so the flag says a later status rests on the fact sheet alone."""
+    assert ROW["Juncos"]["later_status_only_in_fact_sheet"] is True
+    assert ROW["Juncos"]["order_date"] == "2014-12-31" and ROW["Juncos"]["fact_sheet_date"] == "2014-12"
+    assert ROW["Juncos"]["months_fact_sheet_after_order_date"] == 0
+
+
+def test_every_clause_that_was_image_verified_names_a_page_and_none_is_left_without_one() -> None:
+    clauses = [c for d in READINGS["documents"] for c in d["clauses"]]
+    assert all(c["page"] is not None for c in clauses)
+    assert {c["paragraph"] for d in READINGS["documents"] if d["document_number"] == 7 for c in d["clauses"]} == {"79"}
+    assert _doc(READINGS, 7)["clauses"][0]["page"] == 15 and _doc(READINGS, 7)["clauses"][0]["verification"] == "IMAGE"
+    two_hits = {(d["document_number"], c["paragraph"]) for d in READINGS["documents"] for c in d["clauses"] if c["verification"] == "TEXT_LAYER_TWO_HITS"}
+    assert two_hits == {(2, "86"), (3, "112")}
+
+
+@pytest.mark.parametrize(
+    ("start", "months", "expected"),
+    [
+        ("2013-09-26", 33, "2016-06-26"),  # Florida: the Amendment's signature plus 33 months
+        ("2013-01-31", 1, "2013-02-28"),  # the day is clamped to the shorter month
+        ("2016-01-31", 1, "2016-02-29"),  # and to a leap February
+        ("2013-03-31", 1, "2013-04-30"),
+        ("2013-10-31", 2, "2013-12-31"),
+        ("2013-12-15", 1, "2014-01-15"),  # across a year end
+        ("2013-12-15", 12, "2014-12-15"),
+        ("2013-05-31", 24, "2015-05-31"),
+    ],
+)
+def test_adding_whole_calendar_months_clamps_the_day_and_crosses_year_ends(start: str, months: int, expected: str) -> None:
+    assert sc._add_months(_date.fromisoformat(start), months) == _date.fromisoformat(expected)
+
+
+def test_the_false_limit_is_gone_and_the_true_ones_are_in() -> None:
+    limits = COMMITTED["limits"]
+    assert not any("not read one by one" in x for x in limits)
+    assert limits[0] == sc.LIMITS[0] and limits == list(sc.LIMITS_WITH_READINGS)
+    joined = " ".join(limits)
+    for phrase in ("Unit of observation", "mixes kinds of date", "not stable across fetches", "rests on the fact sheet alone"):
+        assert phrase in joined
+
+
+def test_without_readings_the_document_is_what_the_first_release_produced() -> None:
+    args = build_args()
+    args.pop("agreement_readings")
+    first = sc.build_closure_document(**args)
+    assert set(first) == set(FIRST_RELEASE) | {"limits"} and first["limits"] == list(sc.LIMITS)
+    with_readings = sc.build_closure_document(**build_args())
+    assert {k: v for k, v in with_readings.items() if k in FIRST_RELEASE} == {k: v for k, v in first.items() if k in FIRST_RELEASE}
+
+
+def test_building_twice_gives_the_same_document() -> None:
+    assert sc.build_closure_document(**build_args()) == sc.build_closure_document(**build_args())
+
+
+def _mutated(mutator) -> dict:
+    readings = copy.deepcopy(READINGS)
+    mutator(readings)
+    return readings
+
+
+def _doc(readings: dict, number: int) -> dict:
+    return next(d for d in readings["documents"] if d["document_number"] == number)
+
+
+def _muni(readings: dict, name: str) -> dict:
+    return next(m for m in readings["municipalities"] if m["municipality"] == name)
+
+
+FAILURES = {
+    "schema": (lambda r: r.update(readings_schema_version="v0"), "schema"),
+    "no read_on": (lambda r: r.pop("read_on"), "read_on"),
+    "bad read_on": (lambda r: r.update(read_on="8 Dec 2026"), "ISO date"),
+    "no method": (lambda r: r.update(method=" "), "no method"),
+    "thirteen documents": (lambda r: r["documents"].pop(), "expected 14"),
+    "fifteen documents": (lambda r: r["documents"].append(copy.deepcopy(r["documents"][0])), "expected 14"),
+    "out of index order": (lambda r: r["documents"].reverse(), "out of index order"),
+    "title differs": (lambda r: _doc(r, 3).update(title="Cayey Landfill"), "title and url"),
+    "url differs": (lambda r: _doc(r, 3).update(url="https://example.invalid/x.pdf"), "title and url"),
+    "short hash": (lambda r: _doc(r, 3).update(pdf_sha256="abc"), "64 lowercase hex"),
+    "upper-case hash": (lambda r: _doc(r, 3).update(pdf_sha256="A" * 64), "64 lowercase hex"),
+    "zero bytes": (lambda r: _doc(r, 3).update(pdf_bytes=0), "pdf_bytes"),
+    "boolean bytes": (lambda r: _doc(r, 3).update(pdf_bytes=True), "pdf_bytes"),
+    "zero pages": (lambda r: _doc(r, 3).update(pdf_pages=0), "pdf_pages"),
+    "unknown municipality": (lambda r: _doc(r, 3).update(municipality="Narnia"), "not in the comparison"),
+    "unknown instrument": (lambda r: _doc(r, 3).update(instrument="LETTER"), "instrument"),
+    "no clauses": (lambda r: _doc(r, 3).update(clauses=[]), "no clauses"),
+    "clause without paragraph": (lambda r: _doc(r, 3)["clauses"][0].update(paragraph=""), "no paragraph"),
+    "duplicate paragraph": (lambda r: _doc(r, 5)["clauses"].append(copy.deepcopy(_doc(r, 5)["clauses"][0])), "listed twice"),
+    "page beyond the document": (lambda r: _doc(r, 3)["clauses"][0].update(page=70), "outside the document"),
+    "page zero": (lambda r: _doc(r, 3)["clauses"][0].update(page=0), "outside the document"),
+    "no summary": (lambda r: _doc(r, 3)["clauses"][0].update(summary=""), "no summary"),
+    "unknown verification": (lambda r: _doc(r, 3)["clauses"][0].update(verification="HEARSAY"), "verification"),
+    "date without role": (lambda r: _doc(r, 3)["clauses"][0].update(date_role=None), "go together"),
+    "role without date": (lambda r: _doc(r, 1)["clauses"][0].update(date_role="CESSATION_DEADLINE"), "go together"),
+    "not a calendar date": (lambda r: _doc(r, 3)["clauses"][0].update(date="2018-02-30"), "calendar date"),
+    "not an iso date": (lambda r: _doc(r, 3)["clauses"][0].update(date="1/1/2018"), "ISO date"),
+    "unknown date role": (lambda r: _doc(r, 3)["clauses"][0].update(date_role="WHENEVER"), "date_role"),
+    "empty note": (lambda r: _doc(r, 3)["clauses"][0].update(note=" "), "note is empty"),
+    "party without role": (lambda r: _doc(r, 9)["named_parties"][0].update(role_as_stated=""), "named party"),
+    "a document filed under a municipality its title does not name": (
+        lambda r: [d.update(municipality="Moca") for d in r["documents"] if d["municipality"] == "Cayey"],
+        "does not name 'Moca'",
+    ),
+    "unknown date basis": (lambda r: _muni(r, "Arroyo").update(date_basis="GUESSED"), "date_basis is not recognised"),
+    "unknown scope": (lambda r: _muni(r, "Arroyo").update(scope="SOME"), "scope"),
+    "part without parts": (lambda r: _muni(r, "Juncos").update(sub_units=[]), "PART scope"),
+    "whole facility with parts": (lambda r: _muni(r, "Arroyo").update(sub_units=["Cell 1"]), "PART scope"),
+    "order basis without citation": (lambda r: _muni(r, "Arroyo").update(basis=None), "needs its citation"),
+    "citation to a missing clause": (lambda r: _muni(r, "Arroyo")["basis"].update(paragraph="999"), "no clause"),
+    "citation to another municipality": (lambda r: _muni(r, "Arroyo")["basis"].update(document_number=3, paragraph="112"), "another municipality"),
+    "citation to a clause with no date": (lambda r: _muni(r, "Cayey")["basis"].update(paragraph="112") or _doc(r, 3)["clauses"][0].update(date=None, date_role=None), "carries no date"),
+    "derived date without derivation": (lambda r: _muni(r, "Florida")["basis"].update(derivation=" "), "states how it was derived"),
+    "derived date not a date": (lambda r: _muni(r, "Florida")["basis"].update(derived_date="June 2016"), "ISO date"),
+    "also not a list": (lambda r: _muni(r, "Isabela").update(also=None), "also"),
+    "also cites a missing clause": (lambda r: _muni(r, "Isabela")["also"].append({"document_number": 6, "paragraph": "nope"}), "no clause"),
+    "later-status flag not boolean": (lambda r: _muni(r, "Lajas").update(later_status_only_in_fact_sheet="yes"), "boolean"),
+    "the later-status flag missing": (lambda r: _muni(r, "Lajas").pop("later_status_only_in_fact_sheet"), "boolean"),
+    "row without a note": (lambda r: _muni(r, "Lajas").update(note=""), "no note"),
+    "a municipality twice": (lambda r: r["municipalities"].append(copy.deepcopy(r["municipalities"][0])), "exactly once"),
+    "a municipality missing": (lambda r: r["municipalities"].pop(), "exactly once"),
+    "caveat without confidence": (lambda r: _muni(r, "Toa Baja").pop("category_caveat_confidence_pct"), "go together"),
+    "confidence out of range": (lambda r: _muni(r, "Toa Baja").update(category_caveat_confidence_pct=[80, 140]), "percentage pair"),
+    "confidence reversed": (lambda r: _muni(r, "Toa Baja").update(category_caveat_confidence_pct=[85, 80]), "percentage pair"),
+    "hypothesis tested not boolean": (lambda r: r["hypotheses"][0].update(tested="no"), "tested"),
+    "hypothesis confidence over 100": (lambda r: r["hypotheses"][0].update(confidence_pct=155), "percentage"),
+    "hypothesis unknown tier": (lambda r: r["hypotheses"][0].update(tier="T9"), "tier"),
+    "link cites nothing": (lambda r: r["links"][0].update(documents=[]), "cites no clause"),
+    "link cites a missing clause": (lambda r: r["links"][0]["documents"].append({"document_number": 14, "paragraph": "nope"}), "no clause"),
+    "link execution not boolean": (lambda r: r["links"][0].update(execution_established=None), "boolean"),
+    "duplicate id": (lambda r: r["links"][0].update(id=r["hypotheses"][0]["id"]), "unique id"),
+    # a value of the wrong shape is refused with a message that names it, never left to crash
+    "municipality readings not a list": (lambda r: r.update(municipalities={}), "no municipality readings"),
+    "a document reading that is a string": (lambda r: r["documents"].__setitem__(0, "x"), "is not an object"),
+    "a citation that is a string": (lambda r: _muni(r, "Arroyo").update(basis="x"), "citation is not an object"),
+    "a sub-unit that is empty": (lambda r: _muni(r, "Juncos").update(sub_units=[""]), "list of names"),
+    "sub_units that is a string": (lambda r: _muni(r, "Juncos").update(sub_units="existing cell"), "list of names"),
+    "an empty caveat": (lambda r: _muni(r, "Toa Baja").update(category_caveat=" "), "caveat is empty"),
+    "hypotheses missing": (lambda r: r.update(hypotheses=None), "no hypotheses"),
+    "links not a list": (lambda r: r.update(links={}), "no links"),
+    "a clause that is a string": (lambda r: _doc(r, 3)["clauses"].__setitem__(0, "x"), "no paragraph"),
+    "a row reading that is a string": (lambda r: r["municipalities"].__setitem__(0, "x"), "malformed"),
+    "a named party that is a string": (lambda r: _doc(r, 9)["named_parties"].__setitem__(0, "x"), "malformed"),
+    "a link citation that is a string": (lambda r: r["links"][0]["documents"].__setitem__(0, "x"), "citation is not an object"),
+    "a hypothesis that is a string": (lambda r: r["hypotheses"].__setitem__(0, "x"), "malformed"),
+    "also holding a string": (lambda r: _muni(r, "Isabela")["also"].append("x"), "citation is not an object"),
+    # the cited clause must date what the basis says it dates
+    "Isabela cites its cessation clause as the closure-completion date": (
+        lambda r: _muni(r, "Isabela")["basis"].update(paragraph="80"),
+        "does not compare",
+    ),
+    "Florida cites the signature date as the cessation date": (
+        lambda r: _muni(r, "Florida").update(basis={"document_number": 5, "paragraph": "signature page"}),
+        "does not compare",
+    ),
+    "Lajas cites its cessation clause as the closure-completion date": (
+        lambda r: _muni(r, "Lajas")["basis"].update(paragraph="81.B"),
+        "does not compare",
+    ),
+    # a derived date is recomputed, never trusted
+    "a derived date that is not the start plus the months": (
+        lambda r: _muni(r, "Florida")["basis"].update(derived_date="2016-07-26"),
+        "derived_date is not derived_from plus plus_months",
+    ),
+    "a derivation that does not name its start": (
+        lambda r: _muni(r, "Florida")["basis"].update(derivation="33 months after the effective date"),
+        "does not state derived_from",
+    ),
+    "a derivation with no months": (lambda r: _muni(r, "Florida")["basis"].update(plus_months=0), "plus_months is not a positive integer"),
+    "a derivation from a boolean number of months": (
+        lambda r: _muni(r, "Florida")["basis"].update(plus_months=True),
+        "plus_months is not a positive integer",
+    ),
+    "a derivation from a fractional number of months": (
+        lambda r: _muni(r, "Florida")["basis"].update(plus_months=33.0),
+        "plus_months is not a positive integer",
+    ),
+    "a derivation with no start date": (lambda r: _muni(r, "Florida")["basis"].pop("derived_from"), "ISO date"),
+    "a derived date resting on a clause with no relative term": (
+        lambda r: _muni(r, "Florida")["basis"].update(paragraph="17"),
+        "relative term",
+    ),
+    # a document is filed under the municipality its title names, so a swap cannot hide behind the coverage check
+    "two documents with their municipalities swapped": (
+        lambda r: (_doc(r, 1).update(municipality="Arecibo"), _doc(r, 10).update(municipality="Aguadilla")),
+        "does not name",
+    ),
+    # the kind of date has to fit what the fact sheet's wording is
+    "Arroyo's required date read as a capacity estimate": (
+        lambda r: _muni(r, "Arroyo").update(date_basis="CAPACITY_ESTIMATE_NO_FIXED_DATE"),
+        "does not fit the fact sheet",
+    ),
+    "Arecibo's capacity estimate read as a reported completion": (
+        lambda r: _muni(r, "Arecibo").update(date_basis="REPORTED_COMPLETION"),
+        "does not fit the fact sheet",
+    ),
+    "Aguadilla's reported closure read as an order deadline": (
+        lambda r: _muni(r, "Aguadilla").update(date_basis="ORDER_FIXED_CESSATION"),
+        "does not fit the fact sheet",
+    ),
+    "a basis cited where no order date is compared": (
+        lambda r: _muni(r, "Arecibo").update(basis={"document_number": 10, "paragraph": "41"}),
+        "only an order-dated basis cites",
+    ),
+    # a real integer, not a boolean or a float, numbers a document and a citation
+    "a boolean document number": (lambda r: _doc(r, 1).update(document_number=True), "out of index order"),
+    "a float document number": (lambda r: _doc(r, 1).update(document_number=1.0), "out of index order"),
+    "a boolean in a citation": (lambda r: _muni(r, "Arroyo")["basis"].update(document_number=True), "integer document_number"),
+    "a float in a citation": (lambda r: _muni(r, "Arroyo")["basis"].update(document_number=2.0), "integer document_number"),
+    "a paragraph that is not text in a citation": (lambda r: _muni(r, "Arroyo")["basis"].update(paragraph=86), "integer document_number"),
+    "a link with a float document number": (lambda r: r["links"][0]["documents"][0].update(document_number=14.0), "integer document_number"),
+    # a category caveat is about a part against the facility
+    "a caveat on a whole-facility row": (
+        lambda r: _muni(r, "Arroyo").update(category_caveat="a part is not the facility", category_caveat_confidence_pct=[80, 85]),
+        "needs a PART scope",
+    ),
+    # the clause's own keys are present even when they are null
+    "a clause with no page key": (lambda r: _doc(r, 3)["clauses"][0].pop("page"), "must be present"),
+    "a clause with no date key": (lambda r: _doc(r, 3)["clauses"][0].pop("date"), "must be present"),
+    "a clause with no date_role key": (lambda r: _doc(r, 3)["clauses"][0].pop("date_role"), "must be present"),
+    "a row with no basis key": (lambda r: _muni(r, "Arecibo").pop("basis"), "must be present"),
+    "a row with no also key": (lambda r: _muni(r, "Arecibo").pop("also"), "must be present"),
+    "a clause with an unknown instrument": (lambda r: _doc(r, 11)["clauses"][0].update(instrument="LETTER"), "instrument 'LETTER'"),
+}
+
+
+@pytest.mark.parametrize("name", sorted(FAILURES))
+def test_a_reading_that_does_not_hold_together_fails_closed(name: str) -> None:
+    mutator, message = FAILURES[name]
+    with pytest.raises(ValueError, match=message):
+        validate(_mutated(mutator))
+
+
+def test_the_readings_ledger_does_not_claim_closure_when_its_counts_disagree(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`closes` is computed, not asserted: with validation bypassed, an extra row or a missing document breaks it."""
+    monkeypatch.setattr(sc, "validate_agreement_readings", lambda *args: None)
+    documents, comparison = COMMITTED["agreement_documents"], COMMITTED["comparison"]
+    assert sc.build_readings_block(READINGS, documents, comparison)["readings_ledger"]["closes"] is True
+    extra_row = sc.build_readings_block(READINGS, documents, [*comparison, comparison[0]])["readings_ledger"]
+    assert extra_row["closes"] is False
+    missing_document = sc.build_readings_block(READINGS, documents[:-1], comparison)["readings_ledger"]
+    assert missing_document["closes"] is False
+
+
+@pytest.mark.parametrize("bad", [None, [], "readings", 7])
+def test_readings_that_are_not_an_object_are_refused(bad: object) -> None:
+    with pytest.raises(ValueError, match="not an object"):
+        sc.validate_agreement_readings(bad, COMMITTED["agreement_documents"], COMMITTED["comparison"])  # type: ignore[arg-type]
+
+
+def test_a_broken_reading_stops_the_whole_document_and_nothing_is_built() -> None:
+    bad = _mutated(lambda r: _doc(r, 3).update(pdf_sha256="nope"))
+    with pytest.raises(ValueError, match="64 lowercase hex"):
+        sc.build_closure_document(**build_args() | {"agreement_readings": bad})
+
+
+def test_the_script_fails_closed_without_the_readings_and_writes_nothing(registry: Path) -> None:
+    (registry / script.READINGS_NAME).unlink()
+    before = snapshot(registry)
+    assert script.main(cli(registry)) == 2
+    assert snapshot(registry) == before
+
+
+def test_the_script_fails_closed_on_readings_that_are_not_json(registry: Path) -> None:
+    (registry / script.READINGS_NAME).write_text("{not json", encoding="utf-8")
+    before = snapshot(registry)
+    assert script.main(cli(registry)) == 2
+    assert snapshot(registry) == before
+
+
+@pytest.mark.parametrize("text", ["null", "[]", '"readings"', "7"])
+def test_the_script_fails_closed_on_a_readings_file_that_is_json_but_not_an_object(registry: Path, text: str) -> None:
+    (registry / script.READINGS_NAME).write_text(text, encoding="utf-8")
+    before = snapshot(registry)
+    assert script.main(cli(registry)) == 2
+    assert snapshot(registry) == before
+
+
+def test_the_script_fails_closed_on_readings_that_do_not_match_the_index(registry: Path) -> None:
+    broken = _mutated(lambda r: r["documents"].pop())
+    (registry / script.READINGS_NAME).write_text(json.dumps(broken), encoding="utf-8")
+    before = snapshot(registry)
+    assert script.main(cli(registry)) == 2
+    assert snapshot(registry) == before
+
+
+def test_the_readings_can_be_given_from_another_path(registry: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    elsewhere = tmp_path_factory.mktemp("readings") / "mine.json"
+    elsewhere.write_text(json.dumps(READINGS), encoding="utf-8")
+    (registry / script.READINGS_NAME).unlink()
+    assert script.main(cli(registry, "--agreement-readings", str(elsewhere))) == 0
+    assert (registry / "solid_waste_closure_comparison.json").read_bytes() == (
+        DATA / "solid_waste_closure_comparison.json"
+    ).read_bytes()
+
+
+def test_a_dry_run_prints_the_readings_ledger_too(registry: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert script.main(cli(registry, "--dry-run", drop=("--retrieved-at",))) == 0
+    out = capsys.readouterr().out
+    assert '"readings_ledger"' in out and '"documents_read": 14' in out
+
+
+def test_the_readings_file_is_an_input_and_is_left_untouched_by_the_script(registry: Path) -> None:
+    before = (registry / script.READINGS_NAME).read_bytes()
+    assert script.main(cli(registry)) == 0
+    assert (registry / script.READINGS_NAME).read_bytes() == before == (DATA / script.READINGS_NAME).read_bytes()
