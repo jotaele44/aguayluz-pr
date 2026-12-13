@@ -18,13 +18,18 @@ Rules (ADR-0004 and the ``environmental-contaminant-certification`` skill):
   an identity, and an ambiguous municipality fails closed.
 * The table must parse to exactly the expected rows and every status must be recognised;
   anything else fails closed. Nothing is guessed.
+* The 14 agreement documents were read by a person for their cessation and closure clauses. That
+  reading is a curated input (``data/solid_waste_closure_agreement_readings.json``) that this module
+  validates and cites; it adds ``date_basis`` and ``scope`` per row and never changes a category.
 """
 from __future__ import annotations
 
+import calendar
 import hashlib
 import re
+from datetime import date as _date
 from html.parser import HTMLParser
-from typing import Any
+from typing import Any, cast
 from urllib.parse import urljoin
 
 from .solid_waste import LMOP_AUTHORITY, canonical_sha256, normalize_name
@@ -71,6 +76,70 @@ LIMITS = (
     "this comparison.",
     "A conflict is not a finding that either source is wrong: the two may measure different events "
     "(waste-receipt cessation against final closure, permit status against practice).",
+)
+
+READINGS_SCHEMA_VERSION = "aguayluz_solid_waste_closure_readings_v1"
+DATE_BASES = (
+    "ORDER_FIXED_CESSATION",
+    "ORDER_CLOSURE_COMPLETION",
+    "CAPACITY_ESTIMATE_NO_FIXED_DATE",
+    "REPORTED_COMPLETION",
+)
+# Only these bases compare like with like: the fact-sheet date and an order date name the same kind of event.
+_COMPARABLE_BASES = ("ORDER_FIXED_CESSATION", "ORDER_CLOSURE_COMPLETION")
+# What a fact-sheet status can be read as. Every wording but a bare month and year says what its date is;
+# a bare date names no event, so it may be either order date.
+_BASES_FOR_STATUS = {
+    "CESSATION_REQUIRED_OVERDUE": ("ORDER_FIXED_CESSATION",),
+    "CESSATION_REQUIRED_EXTENDED": ("ORDER_FIXED_CESSATION",),
+    "CESSATION_REQUIRED": ("ORDER_FIXED_CESSATION",),
+    "CESSATION_ACHIEVED": ("ORDER_FIXED_CESSATION",),
+    "CLOSED": ("REPORTED_COMPLETION",),
+    "INTERIM_CLOSURE_COMPLETED": ("REPORTED_COMPLETION",),
+    "AT_CAPACITY_CIRCA": ("CAPACITY_ESTIMATE_NO_FIXED_DATE",),
+    "DATE_EXPECTED": ("ORDER_FIXED_CESSATION", "ORDER_CLOSURE_COMPLETION"),
+}
+# The role of the cited clause's date for each comparable basis.
+_ROLE_FOR_BASIS = {
+    "ORDER_FIXED_CESSATION": "CESSATION_DEADLINE",
+    "ORDER_CLOSURE_COMPLETION": "CLOSURE_COMPLETION_DEADLINE",
+}
+SCOPES = ("WHOLE_FACILITY", "PART")
+VERIFICATIONS = ("IMAGE", "TEXT_LAYER_TWO_HITS", "TEXT_LAYER", "OCR")
+INSTRUMENTS = (
+    "ADMINISTRATIVE_ORDER",
+    "ADMINISTRATIVE_ORDER_ON_CONSENT",
+    "AMENDMENT",
+    "MODIFICATION",
+    "CONSENT_DECREE",
+)
+DATE_ROLES = ("CESSATION_DEADLINE", "CLOSURE_COMPLETION_DEADLINE", "SIGNATURE_DATE")
+TIERS = ("T1", "T2", "T3", "T4")
+
+# The limits of a document that carries the readings. The sentence the readings falsified ("not read
+# one by one") is replaced; nothing else in the first six is reworded.
+LIMITS_WITH_READINGS = (
+    LIMITS[0],
+    "Each row is compared with the municipality's LMOP record by name equality only, which is a "
+    "candidate and never an identity.",
+    *LIMITS[2:],
+    "The 14 agreement documents were read for their cessation and closure clauses (agreement_readings). "
+    "Each clause carries how it was verified: IMAGE (read from the rendered page), TEXT_LAYER_TWO_HITS "
+    "(text layer only, found twice and agreeing), TEXT_LAYER (one text-layer hit) or OCR (scanned pages). "
+    "A date that rests on the text layer or OCR was not checked against the page image.",
+    "Unit of observation: a registry entity is a facility, while several agreements set the cessation date "
+    "for a named part of it (Juncos existing cell, Lajas Cells 1A and 1B, Toa Baja Areas A to C, Vega Baja "
+    "Parts A to C). A facility-level status and a part-level date do not measure the same thing.",
+    "The fact sheet's closure-status column mixes kinds of date: an order-fixed cessation date, a "
+    "closure-completion date (Isabela, Lajas), a capacity estimate with no fixed date in the order (Arecibo, Moca) "
+    "and a reported completion (Aguadilla, Santa Isabel). See row_readings.date_basis.",
+    "Amendments, extensions or EPA letters issued after the 14 documents are not among them. A later status "
+    "or date stated only in the fact sheet (Juncos 'Extended'; the 'achieved' dates of Toa Baja and Vega Baja) "
+    "rests on the fact sheet alone.",
+    "The SHA-256 of the EPA index page HTML is not stable across fetches: a second fetch of the same length "
+    "and the same anchors differed in the order of <head> meta and link markup. A change check should "
+    "compare the parsed 'Last updated' date and the ordered list of the 14 href and title pairs, not the "
+    "page hash.",
 )
 
 _MONTHS = (
@@ -368,6 +437,308 @@ def closure_ledger(comparison: list[dict[str, Any]], documents: list[dict[str, s
     }
 
 
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+_ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _require(condition: bool, message: str) -> None:
+    if not condition:
+        raise ValueError(message)
+
+
+def _text(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _iso(value: Any, label: str) -> _date:
+    _require(isinstance(value, str) and bool(_ISO_DATE.fullmatch(value)), f"{label}: {value!r} is not an ISO date YYYY-MM-DD")
+    try:
+        return _date.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError(f"{label}: {value!r} is not a calendar date") from exc
+
+
+def _add_months(day: _date, months: int) -> _date:
+    """``day`` plus whole calendar months; the day of month is clamped to the month's length."""
+    year, month0 = divmod(day.year * 12 + day.month - 1 + months, 12)
+    return _date(year, month0 + 1, min(day.day, calendar.monthrange(year, month0 + 1)[1]))
+
+
+def validate_agreement_readings(
+    readings: dict[str, Any], documents: list[dict[str, str]], comparison: list[dict[str, Any]]
+) -> None:
+    """Fail closed unless the curated readings are complete, cited and consistent with the index and the rows.
+
+    Every index document has exactly one reading, in index order, with its title and url, and its
+    municipality is named in that title; every clause names its paragraph and how it was verified and
+    carries a page, a date and a date role (each may be null); every municipality in the comparison has
+    one row reading whose citations resolve to clauses of that municipality's own documents.
+
+    A row reading must also agree with itself: its date_basis fits the wording of the fact-sheet cell,
+    the cited clause's date has the role that date_basis compares, a derived date is recomputed from its
+    stated start and months, and a category caveat appears only on a part-scoped row.
+
+    Anything else raises ValueError, including a value of the wrong shape (a string where an object
+    belongs): the ingest script exits 2 on ValueError and would otherwise crash on the other types.
+    """
+    try:
+        _check_agreement_readings(readings, documents, comparison)
+    except (AttributeError, KeyError, TypeError) as exc:
+        raise ValueError(f"agreement readings are malformed ({type(exc).__name__}: {exc})") from exc
+
+
+def _check_agreement_readings(
+    readings: dict[str, Any], documents: list[dict[str, str]], comparison: list[dict[str, Any]]
+) -> None:
+    _require(isinstance(readings, dict), "agreement readings are not an object")
+    _require(
+        readings.get("readings_schema_version") == READINGS_SCHEMA_VERSION,
+        f"agreement readings schema is not {READINGS_SCHEMA_VERSION!r}",
+    )
+    _iso(readings.get("read_on"), "read_on")
+    _require(_text(readings.get("method")), "agreement readings have no method")
+    raw_docs, raw_munis = readings.get("documents"), readings.get("municipalities")
+    _require(isinstance(raw_docs, list) and len(raw_docs) == len(documents), f"expected {len(documents)} document readings")
+    _require(isinstance(raw_munis, list), "agreement readings have no municipality readings")
+    docs, munis = cast(list[Any], raw_docs), cast(list[Any], raw_munis)
+    municipalities = {row["municipality"] for row in comparison}
+    status_kind = {row["municipality"]: row["epa"]["kind"] for row in comparison}
+
+    clause_index: dict[tuple[int, str], dict[str, Any]] = {}
+    document_municipality: dict[int, str] = {}
+    for position, (doc, indexed) in enumerate(zip(docs, documents, strict=True), start=1):
+        label = f"document reading {position}"
+        _require(isinstance(doc, dict), f"{label} is not an object")
+        _require(_is_int(doc.get("document_number")) and doc["document_number"] == position, f"{label} is out of index order")
+        _require(
+            doc.get("title") == indexed["title"] and doc.get("url") == indexed["url"],
+            f"{label} does not match the index page's title and url",
+        )
+        _require(
+            isinstance(doc.get("pdf_sha256"), str) and bool(_SHA256.fullmatch(doc["pdf_sha256"])),
+            f"{label}: pdf_sha256 is not 64 lowercase hex characters",
+        )
+        _require(_is_int(doc.get("pdf_bytes")) and doc["pdf_bytes"] > 0, f"{label}: pdf_bytes is not a positive integer")
+        _require(_is_int(doc.get("pdf_pages")) and doc["pdf_pages"] > 0, f"{label}: pdf_pages is not a positive integer")
+        _require(doc.get("municipality") in municipalities, f"{label}: municipality {doc.get('municipality')!r} is not in the comparison")
+        _require(
+            doc["municipality"].lower() in indexed["title"].lower(),
+            f"{label}: the index title does not name {doc['municipality']!r}",
+        )
+        _require(doc.get("instrument") in INSTRUMENTS, f"{label}: instrument {doc.get('instrument')!r} is not recognised")
+        document_municipality[position] = doc["municipality"]
+        clauses = doc.get("clauses")
+        _require(isinstance(clauses, list) and bool(clauses), f"{label} has no clauses")
+        for clause in clauses:
+            _require(isinstance(clause, dict) and _text(clause.get("paragraph")), f"{label}: a clause has no paragraph")
+            key = (position, clause["paragraph"])
+            _require(key not in clause_index, f"{label}: paragraph {clause['paragraph']!r} is listed twice")
+            _require(
+                {"page", "date", "date_role"} <= set(clause),
+                f"{label} paragraph {clause['paragraph']!r}: page, date and date_role must be present (null when none)",
+            )
+            _require(
+                clause.get("instrument") is None or clause["instrument"] in INSTRUMENTS,
+                f"{label} paragraph {clause['paragraph']!r}: instrument {clause.get('instrument')!r} is not recognised",
+            )
+            page = clause.get("page")
+            _require(
+                page is None or (_is_int(page) and 1 <= page <= doc["pdf_pages"]),
+                f"{label} paragraph {clause['paragraph']!r}: page {page!r} is outside the document",
+            )
+            _require(_text(clause.get("summary")), f"{label} paragraph {clause['paragraph']!r} has no summary")
+            _require(
+                clause.get("verification") in VERIFICATIONS,
+                f"{label} paragraph {clause['paragraph']!r}: verification {clause.get('verification')!r} is not recognised",
+            )
+            _require(
+                (clause.get("date") is None) == (clause.get("date_role") is None),
+                f"{label} paragraph {clause['paragraph']!r}: a date and its role go together",
+            )
+            if clause.get("date") is not None:
+                _iso(clause["date"], f"{label} paragraph {clause['paragraph']!r}")
+                _require(clause["date_role"] in DATE_ROLES, f"{label} paragraph {clause['paragraph']!r}: date_role is not recognised")
+            for optional in ("relative_term", "note"):
+                _require(clause.get(optional) is None or _text(clause[optional]), f"{label} paragraph {clause['paragraph']!r}: {optional} is empty")
+            clause_index[key] = clause
+        for party in doc.get("named_parties", []):
+            _require(_text(party.get("name")) and _text(party.get("role_as_stated")), f"{label}: a named party lacks a name or role")
+    _require({d["municipality"] for d in docs} == municipalities, "a municipality in the comparison has no document reading")
+
+    names = [m.get("municipality") for m in munis]
+    _require(len(set(names)) == len(names) and set(names) == municipalities, "row readings must cover each municipality exactly once")
+
+    def ref_key(ref: Any, label: str) -> tuple[int, str]:
+        _require(isinstance(ref, dict), f"{label}: a citation is not an object")
+        number, paragraph = ref.get("document_number"), ref.get("paragraph")
+        _require(_is_int(number) and _text(paragraph), f"{label}: a citation needs an integer document_number and a paragraph")
+        return cast(int, number), cast(str, paragraph)
+
+    def resolve(ref: Any, municipality: str, label: str) -> dict[str, Any]:
+        key = ref_key(ref, label)
+        _require(key in clause_index, f"{label}: no clause {key!r}")
+        _require(document_municipality[key[0]] == municipality, f"{label}: clause {key!r} belongs to another municipality")
+        return clause_index[key]
+
+    for m in munis:
+        label = f"row reading {m.get('municipality')!r}"
+        _require(m.get("date_basis") in DATE_BASES, f"{label}: date_basis is not recognised")
+        _require(
+            m["date_basis"] in _BASES_FOR_STATUS[status_kind[m["municipality"]]],
+            f"{label}: date_basis {m['date_basis']} does not fit the fact sheet's {status_kind[m['municipality']]} wording",
+        )
+        _require(m.get("scope") in SCOPES, f"{label}: scope is not recognised")
+        subs = m.get("sub_units")
+        _require(isinstance(subs, list) and all(_text(s) for s in subs), f"{label}: sub_units is not a list of names")
+        _require((m["scope"] == "PART") == bool(subs), f"{label}: a PART scope names its parts and a WHOLE_FACILITY scope names none")
+        _require(isinstance(m.get("later_status_only_in_fact_sheet"), bool), f"{label}: later_status_only_in_fact_sheet is not a boolean")
+        _require(_text(m.get("note")), f"{label} has no note")
+        _require({"basis", "also"} <= set(m), f"{label}: basis and also must be present (basis may be null)")
+        basis = m["basis"]
+        _require(basis is not None or m["date_basis"] not in _COMPARABLE_BASES, f"{label}: an order-dated basis needs its citation")
+        _require(basis is None or m["date_basis"] in _COMPARABLE_BASES, f"{label}: only an order-dated basis cites a clause to compare")
+        if basis is not None:
+            clause = resolve(basis, m["municipality"], label)
+            if basis.get("derived_date") is not None:
+                derived = _iso(basis["derived_date"], label)
+                _require(_text(basis.get("derivation")), f"{label}: a derived date states how it was derived")
+                start = _iso(basis.get("derived_from"), f"{label} derived_from")
+                _require(_is_int(basis.get("plus_months")) and basis["plus_months"] > 0, f"{label}: plus_months is not a positive integer")
+                _require(
+                    derived == _add_months(start, basis["plus_months"]),
+                    f"{label}: derived_date is not derived_from plus plus_months",
+                )
+                _require(basis["derived_from"] in basis["derivation"], f"{label}: the derivation text does not state derived_from")
+                _require(_text(clause.get("relative_term")), f"{label}: a derived date rests on a clause with a relative term")
+            else:
+                _require(clause.get("date") is not None, f"{label}: the cited clause carries no date")
+                _require(
+                    clause["date_role"] == _ROLE_FOR_BASIS[m["date_basis"]],
+                    f"{label}: the cited clause dates a {clause['date_role']}, which {m['date_basis']} does not compare",
+                )
+        _require(isinstance(m.get("also"), list), f"{label}: also is not a list")
+        for ref in m["also"]:
+            resolve(ref, m["municipality"], label)
+        caveat, pct = m.get("category_caveat"), m.get("category_caveat_confidence_pct")
+        _require((caveat is None) == (pct is None), f"{label}: a caveat and its confidence go together")
+        _require(caveat is None or m["scope"] == "PART", f"{label}: a category caveat is about a part against the facility, so it needs a PART scope")
+        if caveat is not None:
+            _require(_text(caveat), f"{label}: the caveat is empty")
+            _require(
+                isinstance(pct, list) and len(pct) == 2 and all(_is_int(v) and 0 <= v <= 100 for v in pct) and pct[0] <= pct[1],
+                f"{label}: the confidence is not a [low, high] percentage pair",
+            )
+
+    seen_ids: set[str] = set()
+    for kind in ("hypotheses", "links"):
+        _require(isinstance(readings.get(kind), list), f"agreement readings have no {kind}")
+        for item in readings[kind]:
+            _require(_text(item.get("id")) and item["id"] not in seen_ids, f"a {kind} entry has no unique id")
+            seen_ids.add(item["id"])
+            _require(item.get("tier") in TIERS and _text(item.get("statement")), f"{kind} entry {item['id']!r} lacks a tier or statement")
+    for h in readings["hypotheses"]:
+        _require(isinstance(h.get("tested"), bool), f"hypothesis {h['id']!r}: tested is not a boolean")
+        _require(_is_int(h.get("confidence_pct")) and 0 <= h["confidence_pct"] <= 100, f"hypothesis {h['id']!r}: confidence is not a percentage")
+    for link in readings["links"]:
+        _require(isinstance(link.get("execution_established"), bool), f"link {link['id']!r}: execution_established is not a boolean")
+        _require(isinstance(link.get("documents"), list) and bool(link["documents"]), f"link {link['id']!r} cites no clause")
+        for ref in link["documents"]:
+            key = ref_key(ref, f"link {link['id']!r}")
+            _require(key in clause_index, f"link {link['id']!r}: no clause {key!r}")
+
+
+def _fact_sheet_month(epa: dict[str, Any]) -> tuple[int, int | None]:
+    """The (year, month) that the row's EPA date is compared on: the required date when one is achieved."""
+    if epa.get("required_year") is not None:
+        return epa["required_year"], epa["required_month"]
+    return epa["year"], epa["month"]
+
+
+def build_readings_block(
+    readings: dict[str, Any], documents: list[dict[str, str]], comparison: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """The new top-level keys of the closure document. Validates first; changes no existing key."""
+    validate_agreement_readings(readings, documents, comparison)
+    epa_by_municipality = {row["municipality"]: row["epa"] for row in comparison}
+    clause_of = {(d["document_number"], c["paragraph"]): (d, c) for d in readings["documents"] for c in d["clauses"]}
+
+    def cite(ref: dict[str, Any]) -> dict[str, Any]:
+        doc, clause = clause_of[(ref["document_number"], ref["paragraph"])]
+        return {
+            "document_number": doc["document_number"],
+            "paragraph": clause["paragraph"],
+            "page": clause["page"],
+            "date": clause["date"],
+            "date_role": clause["date_role"],
+            "verification": clause["verification"],
+        }
+
+    row_readings: dict[str, Any] = {}
+    for m in sorted(readings["municipalities"], key=lambda r: r["municipality"]):
+        year, month = _fact_sheet_month(epa_by_municipality[m["municipality"]])
+        basis = m["basis"]
+        order_date = None
+        if basis is not None:
+            order_date = basis.get("derived_date") or clause_of[(basis["document_number"], basis["paragraph"])][1]["date"]
+        months_apart = None
+        if m["date_basis"] in _COMPARABLE_BASES and order_date is not None and month is not None:
+            ordered = _date.fromisoformat(order_date)
+            months_apart = (year * 12 + month) - (ordered.year * 12 + ordered.month)
+        entry: dict[str, Any] = {
+            "date_basis": m["date_basis"],
+            "scope": m["scope"],
+            "sub_units": list(m["sub_units"]),
+            "later_status_only_in_fact_sheet": m["later_status_only_in_fact_sheet"],
+            "fact_sheet_date": f"{year:04d}-{month:02d}" if month else f"{year:04d}",
+            "order_date": order_date,
+            "order_date_is_derived": bool(basis and basis.get("derived_date")),
+            "order_derivation": basis.get("derivation") if basis else None,
+            "months_fact_sheet_after_order_date": months_apart,
+            "citations": ([cite(basis)] if basis else []) + [cite(ref) for ref in m["also"]],
+            "note": m["note"],
+        }
+        if m.get("category_caveat") is not None:
+            entry["category_caveat"] = m["category_caveat"]
+            entry["category_caveat_confidence_pct"] = list(m["category_caveat_confidence_pct"])
+            entry["category_caveat_tier"] = "T4"
+        row_readings[m["municipality"]] = entry
+
+    def counts(values: list[str]) -> dict[str, int]:
+        return {k: values.count(k) for k in sorted(set(values))}
+
+    by_basis = counts([r["date_basis"] for r in row_readings.values()])
+    by_scope = counts([r["scope"] for r in row_readings.values()])
+    ledger = {
+        "documents_read": len(readings["documents"]),
+        "clauses": sum(len(d["clauses"]) for d in readings["documents"]),
+        "clauses_by_verification": counts([c["verification"] for d in readings["documents"] for c in d["clauses"]]),
+        "municipalities": len(row_readings),
+        "by_date_basis": by_basis,
+        "by_scope": by_scope,
+        "municipalities_by_date_basis": {
+            b: sorted(k for k, r in row_readings.items() if r["date_basis"] == b) for b in by_basis
+        },
+        "closes": (
+            sum(by_basis.values()) == sum(by_scope.values()) == len(comparison)
+            and len(readings["documents"]) == len(documents)
+        ),
+    }
+    return {
+        "readings_schema_version": READINGS_SCHEMA_VERSION,
+        "readings_read_on": readings["read_on"],
+        "readings_method": readings["method"],
+        "agreement_readings": readings["documents"],
+        "row_readings": row_readings,
+        "reading_hypotheses": readings["hypotheses"],
+        "reading_links": readings["links"],
+        "readings_ledger": ledger,
+    }
+
+
 def build_closure_document(
     *,
     fact_sheet_text: str,
@@ -381,8 +752,14 @@ def build_closure_document(
     retrieved_at: str,
     expected_rows: int | None = EXPECTED_ROWS,
     expected_documents: int | None = EXPECTED_DOCUMENTS,
+    agreement_readings: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The whole output document. ``fact_sheet`` and ``index_page`` carry url, sha256 and byte_length.
+
+    ``agreement_readings`` is the curated reading of the 14 agreements. When given it is validated and
+    added under new keys (``agreement_readings``, ``row_readings``, ``readings_ledger`` and others); no
+    other key changes except ``limits``, whose now-false sentence is replaced. Without it the document
+    is what the first release produced.
 
     ``fact_sheet_text`` must be the extracted file's bytes decoded as they are, with no newline
     translation, so that the text hash recorded here is the hash of the file.
@@ -427,7 +804,7 @@ def build_closure_document(
             "full_response_committed": False,
         },
     ]
-    return {
+    document: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "generated_at": retrieved_at,
         "result": "OPEN",
@@ -439,3 +816,7 @@ def build_closure_document(
         "ledger": ledger,
         "limits": list(LIMITS),
     }
+    if agreement_readings is not None:
+        document.update(build_readings_block(agreement_readings, documents, comparison))
+        document["limits"] = list(LIMITS_WITH_READINGS)
+    return document
