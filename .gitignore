@@ -233,6 +233,9 @@ reports/*
 !reports/.gitkeep
 cache/
 tile_cache/
+# Dev-checkout fallback store of server/backend/water_disruption_api.py
+# (used when neither AGUAYLUZ_DATA_DIR nor AGUAYLUZ_DATA_HOME is set).
+.aguayluz/
 
 # Fixtures ARE versioned (sanitized API recordings) — keep tests/fixtures/ tracked.
 # Block everything else that could carry secrets or large binaries.
