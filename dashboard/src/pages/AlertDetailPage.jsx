@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import {
   alertModuleMeta, alertSeverityMeta, gapBadge, tierBadge, fmtDate, isAlertCritical,
 } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { cn, lookup } from '@/lib/utils'
 import {
   ArrowLeft, Calendar, Clock, Link2, MapPin, Network, ShieldAlert, Flag,
 } from 'lucide-react'
@@ -20,14 +20,35 @@ function Field({ label, children }) {
   )
 }
 
+// River-rise alerts link the PRASA intakes and treatment plants in the gauge's HUC10 by
+// their hydro-inventory ids (INTAKE:PRASA:…, PLANT:PRASA:…). Those are not utility assets
+// (no asset id contains a colon), so the asset search can never find them.
+const HYDRO_FEATURE_KINDS = { INTAKE: 'intake', PLANT: 'treatment plant' }
+
+function hydroFeatureKind(id) {
+  const text = String(id ?? '')
+  const colon = text.indexOf(':')
+  return colon > 0 ? lookup(HYDRO_FEATURE_KINDS, text.slice(0, colon), null) : null
+}
+
 // An asset is only reachable on the map when it has geometry; the rest of the corpus
 // is searchable but unplottable, so link it to the filtered assets list instead of a
-// map pin that would never appear.
+// map pin that would never appear. Hydro-inventory features open their detail on the
+// Hydro Inventory page.
 function assetHref(asset, id) {
   if (asset && typeof asset.lat === 'number' && typeof asset.lon === 'number') {
     return `/map?flyTo=${encodeURIComponent(id)}&lat=${asset.lat}&lon=${asset.lon}`
   }
+  if (!asset && hydroFeatureKind(id)) {
+    return `/hydro-inventory?feature=${encodeURIComponent(id)}`
+  }
   return `/assets?q=${encodeURIComponent(id)}`
+}
+
+function linkedSubtitle(asset, id) {
+  if (asset) return `${asset.asset_subtype || asset.asset_type} · ${asset.municipality}`
+  const kind = hydroFeatureKind(id)
+  return kind ? `Hydro inventory · ${kind}` : 'not in the loaded asset page'
 }
 
 export default function AlertDetailPage() {
@@ -186,7 +207,7 @@ export default function AlertDetailPage() {
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-slate-200">{asset?.asset_name || aid}</p>
                     <p className="truncate text-xs text-slate-400">
-                      {asset ? `${asset.asset_subtype || asset.asset_type} · ${asset.municipality}` : 'not in the loaded asset page'}
+                      {linkedSubtitle(asset, aid)}
                     </p>
                   </div>
                   {asset?.status && (

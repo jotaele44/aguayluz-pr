@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { axe } from 'vitest-axe'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -73,9 +73,18 @@ const DETAIL = {
   conflicts: [],
 }
 
-function renderPage() {
+// Shows the router's query string so a test can see what the page put in the URL.
+function SearchProbe() {
+  return <output data-testid="location-search">{useLocation().search}</output>
+}
+
+function renderPage(path = '/hydro-inventory') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
-  return render(<QueryClientProvider client={qc}><MemoryRouter><HydroInventoryPage /></MemoryRouter></QueryClientProvider>)
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={[path]}><HydroInventoryPage /><SearchProbe /></MemoryRouter>
+    </QueryClientProvider>,
+  )
 }
 
 beforeEach(() => {
@@ -162,6 +171,25 @@ describe('HydroInventoryPage', () => {
     expect(within(detail).getByText('What each source says (2)')).toBeInTheDocument()
     expect(within(detail).getByText('Water Quality Portal')).toBeInTheDocument()
     expect(client.getHydroFeature).toHaveBeenCalledWith('WELL:USGS:175947066130601')
+    // The open feature is in the URL, so the view can be linked to and shared.
+    expect(screen.getByTestId('location-search')).toHaveTextContent('?feature=WELL%3AUSGS%3A175947066130601')
+  })
+
+  it('opens the feature named in ?feature= (alert intake and plant links land here) and closing it clears the URL', async () => {
+    renderPage('/hydro-inventory?feature=INTAKE%3APRASA%3AWI0000003AAA0701')
+    const detail = await screen.findByTestId('feature-detail')
+    expect(client.getHydroFeature).toHaveBeenCalledWith('INTAKE:PRASA:WI0000003AAA0701')
+    expect(within(detail).getByText('What each source says (2)')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Close detail' }))
+    expect(screen.queryByTestId('feature-detail')).not.toBeInTheDocument()
+    expect(screen.getByTestId('location-search')).toBeEmptyDOMElement()
+  })
+
+  it('opens no detail without ?feature=', async () => {
+    renderPage()
+    await screen.findByRole('table', { name: 'Aquifers' })
+    expect(screen.queryByTestId('feature-detail')).not.toBeInTheDocument()
+    expect(client.getHydroFeature).not.toHaveBeenCalled()
   })
 
   it('shows source disagreements unresolved and candidates as unmerged', async () => {

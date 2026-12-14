@@ -142,7 +142,10 @@ and `features_treatment_plant.jsonl` (`--hydro-dir`) into a HUC10 index
 its USGS site number.
 
 - Intakes and plants are linked by their inventory ids (`INTAKE:PRASA:…`, `PLANT:PRASA:…`),
-  sector `water`. They are not rows of `data/utility_assets.jsonl`.
+  sector `water`. They are not rows of `data/utility_assets.jsonl`. On the alert detail page
+  (`dashboard/src/pages/AlertDetailPage.jsx`) each one is labelled "Hydro inventory · intake"
+  or "· treatment plant" and opens its detail on the Hydro Inventory page
+  (`/hydro-inventory?feature=<id>`), which shows what each source says about it.
 - `covert_flags` gains `intake_dependency` only when at least one intake is in the gauge's
   HUC10. Plants alone never add it; `watershed_effect` is always set.
 - The note says "Same watershed (HUC10 …)" and lists the facilities by name. It records the
