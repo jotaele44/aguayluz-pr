@@ -138,7 +138,7 @@ Each episode promotes into one `WEATHER_HAZARD` alert (`_riverrise_`,
 The HUC10 comes from the hydro feature inventory ([`HYDRO_FEATURE_INVENTORY.md`](HYDRO_FEATURE_INVENTORY.md)).
 `scripts/build_alerts.py` reads `data/hydro/features_gauge.jsonl`, `features_intake.jsonl`
 and `features_treatment_plant.jsonl` (`--hydro-dir`) into a HUC10 index
-(`src/aguayluz/alert_promotion/watershed.py`), and the promoter looks the gauge up in it by
+(`src/aguayluz/hydro_watershed.py`), and the promoter looks the gauge up in it by
 its USGS site number.
 
 - Intakes and plants are linked by their inventory ids (`INTAKE:PRASA:…`, `PLANT:PRASA:…`),
@@ -155,9 +155,38 @@ its USGS site number.
 - A gauge with no HUC10 in the inventory gets an "unresolved" note and no watershed links.
 - Severity, corroboration, confidence and review status do not change.
 
-No `SAME_WATERSHED` edge is written to `data/hydromet_relationships.jsonl`. Every edge there
-cites a hydromet manifestation, and the HUC10 placement's provenance (WBD and PRASA claims)
-lives in `data/hydro/`, not in the USGS stage responses.
+### The same relationship on the hydromet plane
+
+`scripts/ingest_usgs_river_rise.py` also writes the relationship to
+`data/hydromet_relationships.jsonl`. It reads the same three inventory files (`--hydro-dir`,
+default `<data-dir>/hydro`) with the same index, and gives every episode revision one edge per
+located intake or plant in the gauge's HUC10:
+
+- `SAME_WATERSHED`, revision → `INTAKE:PRASA:…` / `PLANT:PRASA:…` (`FACILITY`), evidence
+  `POINT_IN_POLYGON`, `effective_from` the revision's start. `method` names the site, the
+  facility and the HUC10, and says the polygons are simplified and that the edge is not a flow
+  path.
+- **Citations.** The edge cites two manifestations: the gauge file and the facility's file
+  (`HYDROMET:hydro_inventory:<sha>`, `source_system` "Hydro feature inventory (data/hydro)",
+  `source_url` `data/hydro/features_<type>.jsonl`). Each hashes the exact bytes the index was
+  parsed from. No snapshot is kept: the files are committed, so git history holds every hashed
+  version. The integrity check fails a run whose edge cites a manifestation that is missing.
+- **Backfill.** Each run also adds the edges that retained revisions lack, for example revisions
+  written before the edges existed, or while the inventory was absent. The edge id is fixed by
+  revision, predicate and facility, so a second run adds nothing, and an edge keeps the
+  citation it was written with after the inventory is rebuilt. Retention removes an episode's
+  edges with its revisions.
+- Without `features_gauge.jsonl` no edge is written and the receipt says `inventory: absent`. A
+  gauge with no HUC10 gets no edge and is listed in `watershed.sites_unresolved`. The receipt
+  also counts `edges_added` and `backfilled`.
+- These inventory manifestations are cited evidence, not a monitored source: the
+  `source_monitors` export never reports them (`HYDROMET_DERIVED_SYSTEMS` in
+  `scripts/federation_export.py`).
+
+The alert link and the plane edge come from the same index. The alert is built from the
+inventory as it is when `build_alerts.py` runs, and the edge keeps the inventory bytes it cited.
+Neither is exposure: the plane's causality firewall never lets `SAME_WATERSHED` stand in for
+confirmed exposure or causation.
 
 Coverage on 2026-12-06: all 1,085 USGS stream gauges in `utility_assets` resolve to a HUC10.
 Of the 81 sites with live stage readings, 77 sit in a HUC10 with at least one intake. The
@@ -171,8 +200,8 @@ filtration plants; the most in one HUC10 is 20 intakes and 14 plants.
 |---|---|---|
 | `data/river_rise_state.jsonl` | yes | one row per stream site, rewritten every run: binding, NWPS link, latest reading, latency, data state, metrics, projection, class, thresholds applied, the open episode and its quiet clock, and a 25-point 15-minute grid of stage and discharge |
 | `data/hydromet_records.jsonl` | yes | `USGS_RISE:` episode revisions (`RIVER_STAGE_RATE_OF_RISE`, provisional); opening and closing revisions embed the series |
-| `data/hydromet_relationships.jsonl` | yes | `SAME_LOCATION → USGS_<site>` (STABLE_ID) and `SPATIALLY_INTERSECTS → <GEOID>` per revision |
-| `data/hydromet_manifestations.jsonl`, `data/hydromet_receipts.json` | yes | byte SHA-256 of each response; the run receipt (arithmetic, latency p50/p90, classes, episode actions) |
+| `data/hydromet_relationships.jsonl` | yes | `SAME_LOCATION → USGS_<site>` (STABLE_ID), `SPATIALLY_INTERSECTS → <GEOID>` and `SAME_WATERSHED → INTAKE:/PLANT:` (POINT_IN_POLYGON) per revision |
+| `data/hydromet_manifestations.jsonl`, `data/hydromet_receipts.json` | yes | byte SHA-256 of each response and of each cited hydro-inventory file; the run receipt (arithmetic, latency p50/p90, classes, episode actions, watershed edges) |
 | `data/hydromet_snapshots/usgs_river_rise/` | no | raw response bytes, pruned each run to the responses still referenced |
 
 Municipio binding uses point-in-polygon on the asset coordinates, corroborated by the

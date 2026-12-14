@@ -56,6 +56,9 @@ class Built:
     counts: dict[str, Any] = field(default_factory=dict)
     #: Manifestations the state rows point at (kept by the receipt).
     referenced: set[str] = field(default_factory=set)
+    #: Manifestations this run cites besides its frozen responses (for example committed
+    #: repository files a relationship rests on). Kept while a record or edge cites them.
+    manifestations: list[Manifestation] = field(default_factory=list)
     retain_event: Callable[[HazardRecord], bool] | None = None
     #: Printed on success.
     message: str = ""
@@ -274,7 +277,8 @@ def run_ingest(
     referenced = set(built.referenced)
     try:
         applied = store.apply_source_run(
-            store.SourceRun(source_id, manifestations=[r.manifestation for r in ctx.responses],
+            store.SourceRun(source_id,
+                            manifestations=[r.manifestation for r in ctx.responses] + built.manifestations,
                             records=built.records, relationships=built.relationships,
                             retain_event=built.retain_event),
             paths.data_dir,

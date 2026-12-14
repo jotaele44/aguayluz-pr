@@ -293,7 +293,9 @@ plus a `manifest.json` validated against the vendored hub schema
 how that is known. For a hydromet source that is its run receipt
 (`data/hydromet_receipts.json`) or the latest retrieval in
 `data/hydromet_manifestations.jsonl`, whichever is more recent; a hydromet source with
-neither (for example AirNow before an API key exists) is reported as not recorded. Every
+neither (for example AirNow before an API key exists) is reported as not recorded. The
+committed hydro inventory files that river-rise `SAME_WATERSHED` edges cite are derived
+inputs (`HYDROMET_DERIVED_SYSTEMS`), not sources, so they never get a row. Every
 hazard-advisory and environmental-exposure source is reported as not recorded
 (`tests/test_federation_source_monitors.py`).
 
