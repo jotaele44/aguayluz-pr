@@ -187,7 +187,11 @@ corpus is real public data, with some sources external or point-in-time.
   paragraph with how it was verified, and each row says what kind of date EPA's table shows (an order's cessation
   deadline for 6, a closure-completion date for 2, a capacity estimate with no fixed date for 2, a reported
   completion for 2) and whether the clause covers the whole landfill or only a named part (4 rows). Category ids are
-  unchanged. ECHO silently ignores its
+  unchanged. `GET /environmental-exposure/solid-waste-closure` re-verifies that file (both ledgers close, every
+  citation resolves to a clause of its own municipality's documents) and the Environmental Exposure page shows it
+  read-only in a "Closure agreements" section: the 12 rows, the freshness of each source, the ledger, and per
+  row the cited clauses and the document behind them. It never says either source is wrong or states a landfill's
+  status today, and a file that fails its checks is shown as an alert with a retry button, never as rows. ECHO silently ignores its
   `p_naics` filter and its case service drops filters it does not know, so every ECHO query
   carries a filtered-versus-unfiltered control. Accepted sites export as `landfill_site`
   entities. The records are served by `GET /environmental-exposure/entities`, and the

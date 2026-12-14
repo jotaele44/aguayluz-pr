@@ -231,7 +231,10 @@ components live under `dashboard/src/pages` (23 files there in total once the
 
 | Element | Type | Label | Handler / Behavior | Verified | Notes |
 |---|---|---|---|---|---|
-| — | — | — | Read-only summary tiles + relationships table; no buttons, filters, or selects on this page | Live | page loads cleanly, no console errors, empty-state text renders correctly when no relationships are materialized |
+| — | — | — | Read-only summary tiles + relationships table; no filters or selects on this page | Live | page loads cleanly, no console errors, empty-state text renders correctly when no relationships are materialized |
+| Retry loading the registry | button (conditional) | "Retry loading the registry" / "Retrying…" | `refetch()` of the site list and of the graph summary; shown only when the list disagrees with the summary; disabled while fetching | Static | covered by `EnvironmentalExposurePage.test.jsx`; the e2e spec only asserts the alert is absent when the list matches |
+| Retry loading the closure comparison | button (conditional) | "Retry loading the closure comparison" / "Retrying…" | `refetch()` of `GET /environmental-exposure/solid-waste-closure`; shown with a `role=alert` only when the response is unavailable (503) or fails its own integrity block; disabled while fetching | Static | `SolidWasteClosure.test.jsx`; the 503 path is covered by `tests/test_solid_waste_closure_api.py` |
+| Show / Hide evidence (one per landfill row, 12) | button, `aria-expanded`, `aria-controls` | "Show evidence" / "Hide evidence" (`aria-label` names the landfill) | toggles the cited clauses (paragraph, page, date or relative term, verification mode), the source document link and SHA-256, and the reading caveat with its tier and confidence | Live | `dashboard/tests/solid-waste-closure.spec.mjs` opens a row by keyboard against the real backend |
 
 ### 2.14 Review Queue — `/review` (`ReviewPage.jsx`)
 
