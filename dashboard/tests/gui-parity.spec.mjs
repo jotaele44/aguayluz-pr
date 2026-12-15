@@ -190,6 +190,41 @@ test("water monitoring layer controls expose their fail-closed state", async ({ 
   await expect(page.locator("#root")).toContainText("NOT CERTIFIABLE YET");
 });
 
+test("monitoring time range is a named radio group operable from the keyboard", async ({ page }) => {
+  const runtimeFailures = [];
+  page.on("pageerror", (error) => { runtimeFailures.push(`page error: ${error.message}`); });
+
+  await page.goto("/monitoring", { waitUntil: "domcontentloaded" });
+  const group = page.getByRole("radiogroup", { name: "Time range" });
+  await expect(group).toBeVisible();
+  await expect(group.getByRole("radio")).toHaveCount(4);
+
+  const radio = (name) => group.getByRole("radio", { name, exact: true });
+  const expectChosen = async (name) => {
+    await expect(radio(name)).toHaveAttribute("aria-checked", "true");
+    await expect(radio(name)).toBeFocused();
+    // One Tab stop for the whole group: only the chosen radio is tabbable.
+    await expect(group.locator('[tabindex="0"]')).toHaveCount(1);
+    await expect(radio(name)).toHaveAttribute("tabindex", "0");
+  };
+
+  await expect(radio("all")).toHaveAttribute("aria-checked", "true");
+  await radio("all").focus();
+  await page.keyboard.press("Home");
+  await expectChosen("7d");
+  await page.keyboard.press("ArrowRight");
+  await expectChosen("30d");
+  await page.keyboard.press("ArrowLeft");
+  await expectChosen("7d");
+  await page.keyboard.press("ArrowLeft"); // wraps to the end
+  await expectChosen("all");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("End");
+  await expectChosen("all");
+
+  expect(runtimeFailures, runtimeFailures.join("\n")).toEqual([]);
+});
+
 test("map spatial controls expose density failure, retry, and evidence state", async ({ page }) => {
   // This gate tests density lifecycle and controls, not external basemap access.
   // Keep network tile failures separate from the deliberately injected API 503.

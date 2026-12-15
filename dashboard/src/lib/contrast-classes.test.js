@@ -72,6 +72,15 @@ function ratio(foreground, background) {
 
 // Text with opacity is drawn over its background; blending happens on the
 // encoded sRGB values, as browsers do.
+// Tailwind reads `/90` and `/[90%]` as percentages but `/[0.9]` as the
+// fraction itself, so the two forms cannot share one divisor.
+function opacity(alpha) {
+  const bracketed = alpha.startsWith('[');
+  const value = alpha.replace(/[[\]]/g, '');
+  if (!bracketed || value.endsWith('%')) return Number.parseFloat(value) / 100;
+  return Math.min(Number(value), 1);
+}
+
 function blend(foreground, background, alpha) {
   return foreground.map((channel, index) => toLinear(
     alpha * fromLinear(channel) + (1 - alpha) * fromLinear(background[index]),
@@ -101,7 +110,7 @@ function measure(match) {
   } else {
     return null;
   }
-  if (alpha) colour = blend(colour, backgroundColour, Number(alpha.replace(/[[\]%]/g, '')) / 100);
+  if (alpha) colour = blend(colour, backgroundColour, opacity(alpha));
   return { ratio: ratio(colour, backgroundColour) };
 }
 
@@ -147,7 +156,9 @@ describe('text colour contrast', () => {
       'placeholder:text-slate-700',
       'text-slate-500/90', // opacity on a failing shade
       'text-slate-400/40', // opacity on a passing shade
-      'text-slate-400/[0.3]', // arbitrary opacity
+      'text-slate-400/[0.3]', // arbitrary opacity as a fraction
+      'text-slate-400/[30%]', // arbitrary opacity as a percentage
+      'text-white/[0.4]', // a fraction that is too faint even on white
       'text-slate-800',
       'text-slate-900',
       'text-gray-500',
@@ -164,7 +175,7 @@ describe('text colour contrast', () => {
   });
 
   it('leaves readable colours, sizes and other utilities alone', () => {
-    const fine = 'text-slate-400 text-slate-300 text-slate-100 text-white text-gray-300 text-[#e2e8f0] text-slate-300/90 text-[11px] text-xs text-sky-300 border-slate-600 bg-slate-500 text-left';
+    const fine = 'text-slate-400 text-slate-300 text-slate-100 text-white text-gray-300 text-[#e2e8f0] text-slate-300/90 text-white/[0.9] text-white/[90%] text-[11px] text-xs text-sky-300 border-slate-600 bg-slate-500 text-left';
     expect(offendersIn(fine)).toEqual([]);
   });
 
