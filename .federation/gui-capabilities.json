@@ -664,7 +664,11 @@
         ],
         "endpoints": [
           "GET /health",
+          "GET /livez",
           "GET /auth/status"
+        ],
+        "symbols": [
+          "server/backend/main.py:livez"
         ]
       },
       "tests": {
