@@ -33,6 +33,9 @@ PLAN = _load("execution_plan.json")
 BASELINE = _load("asset_universe_baseline.json")
 REGISTRY = _load("component_registry.json")
 STATUS = _load("replacement_status.json")
+PW_LIST = _load("pw10710_component_list_2024.json")
+CANDIDATES = _load("manufacturer_candidates.json")
+BINDING = _load("spatial_binding_request.json")
 SCHEMA = json.loads(
     (ROOT / "schemas" / "pr-iom" / "v0.1" / "component_record.schema.json").read_text(
         encoding="utf-8"
@@ -224,6 +227,68 @@ def test_replacement_status_points_at_real_records_and_read_sources():
     # A replacement programme never upgrades a record's obsolescence status.
     for cid in {e["component_id"] for e in STATUS["entries"]}:
         assert records[cid]["obsolescence_status"] == "O0_UNVERIFIED", cid
+
+
+def test_pw10710_list_adds_up_and_links_only_to_real_records():
+    lines = PW_LIST["lines"]
+    assert [line["line"] for line in lines] == list(range(1, len(lines) + 1))
+    assert sum(line["total"] for line in lines) == PW_LIST["stated_total"] == 123_716_610
+    source = SOURCES[PW_LIST["source_id"]]
+    assert source["sha256"] == PW_LIST["source_receipt_sha256"]
+    pages = range(1, source["pages"] + 1)
+    records = {r["component_id"] for r in REGISTRY["records"]}
+    linked = []
+    for line in lines:
+        assert line["pdf_page"] in pages, line
+        assert line["units"] >= 1 and line["unit_cost"] > 0, line
+        if line["component_ids"]:
+            assert line["match_basis"] in PW_LIST["match_bases"], line
+            assert line["match_note"], line
+        else:
+            assert line["match_basis"] is None, line
+        linked += line["component_ids"]
+    assert set(linked) <= records
+    assert len(linked) == len(set(linked))
+
+
+def test_manufacturer_candidates_never_count_as_a_verified_maker():
+    records = {r["component_id"]: r for r in REGISTRY["records"]}
+    assert CANDIDATES["candidates"]
+    for entry in CANDIDATES["candidates"]:
+        assert entry["identity_verification_status"] == "CANDIDATE", entry
+        assert entry["fills_record_manufacturer"] is False, entry
+        assert entry["level"] == "generating_unit", entry
+        assert SOURCES[entry["source_id"]]["sha256"] == entry["source_receipt_sha256"], entry
+        record = records[entry["component_id"]]
+        assert record["manufacturer"] is None, entry["component_id"]
+        assert record["identity_verification_status"] != "VERIFIED", entry["component_id"]
+        assert record["obsolescence_status"] == "O0_UNVERIFIED", entry["component_id"]
+    covered = {e["component_id"] for e in CANDIDATES["candidates"]}
+    assert CANDIDATES["coverage"]["records_with_a_unit_oem_candidate"] == len(covered)
+    assert CANDIDATES["coverage"]["registry_records"] == len(records)
+
+
+def test_spatial_binding_request_covers_every_record_without_coordinates():
+    records = {r["component_id"]: r for r in REGISTRY["records"]}
+    requested = [cid for item in BINDING["requests"] for cid in item["component_ids"]]
+    assert sorted(requested) == sorted(records)
+    for item in BINDING["requests"]:
+        for cid in item["component_ids"]:
+            assert records[cid]["facility_label"] == item["facility_label"], cid
+        assert item["binding"] in {"REQUESTED_NOT_CERTIFIED", "not_applicable_system_wide"}
+        if item["binding"] == "REQUESTED_NOT_CERTIFIED":
+            assert item["facility_entity_type"] in BINDING["types_needed"]["entity_types"]
+            assert item["relationship_type"] in BINDING["types_needed"]["relationship_types"]
+    text = json.dumps(BINDING, ensure_ascii=False)
+    assert not COORDINATE.search(text)
+    assert not re.search(r"\b(?:lat|lon|latitude|longitude)\b", text, re.I)
+    assert BINDING["state"] == "REQUESTED_NOT_CERTIFIED"
+
+
+def test_new_replacement_states_are_declared_and_used():
+    for state in ("funding_denied", "pending_funding_approval"):
+        assert state in STATUS["states"] and STATUS["state_meaning"][state]
+        assert any(e["state"] == state for e in STATUS["entries"]), state
 
 
 def _valid_record() -> dict:

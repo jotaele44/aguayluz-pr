@@ -2,8 +2,8 @@
   "schema_version": "aguayluz.pr-iom-receipts/v0.1",
   "investigation": "PR-IOM",
   "vector": "PR-IOM-001",
-  "captured_at": "2026-12-08",
-  "origin_main_sha": "79374bd0812f93c610f791cf5fdfd304cad2ae81",
+  "captured_at": "2026-12-14",
+  "origin_main_sha": "67780375b8257c23d2457f006fd2a87fd70a9b08",
   "scope": "Open-source records on obsolete, end-of-life and hard-to-source components in Puerto Rico's electricity and water infrastructure, swept before any public-records request.",
   "records_requests_sent": false,
   "completeness_claimed": false,
@@ -1021,10 +1021,11 @@
       "public_machine_readable": false,
       "evidence_tier": "T2",
       "supports": [
-        "PDF p. 8: Exhibit A is FEMA project 673691, PW 10710, 'FAASt [Equipment and Materials]', applicant PREPA, event 4339DR-PR, activity completion date 9/20/2027; 'Table 2: Critical Components' lists plant, description, unit cost, units and total cost."
+        "PDF p. 8: Exhibit A is FEMA project 673691, PW 10710, 'FAASt [Equipment and Materials]', applicant PREPA, event 4339DR-PR, activity completion date 9/20/2027; 'Table 2: Critical Components' lists plant, description, unit cost, units and total cost.",
+        "PDF p. 8-11, Table 2 'Critical Components': 69 lines, total $123,716,610.00; transcribed in research/pr_iom_v0_1/pw10710_component_list_2024.json. Line 5 reads 'Boiler Feed Pump Horizontal Motor 4500HP'."
       ],
-      "quality_note": "21 pages; read at the cited page. The component list itself was not transcribed row by row in this pass.",
-      "terminal_state": "PARTIAL"
+      "quality_note": "21 pages; Table 2 transcribed row by row on 2026-12-14. One line (boiler feed pump motors, $477,265 x 8) is printed as $3,818,122, $2 more than the product; the printed figure is kept and the printed total matches.",
+      "terminal_state": "EXHAUSTED"
     },
     {
       "source_id": "PREB-MI20210014-GENERA-PARTIAL-COMPLIANCE-2026-10",
@@ -1265,6 +1266,94 @@
       ],
       "quality_note": "24 pages; read at the cited page.",
       "terminal_state": "EXHAUSTED"
+    },
+    {
+      "source_id": "PREB-MI20210002-RO-GENERA-2024-04",
+      "publisher": "Puerto Rico Energy Bureau (PREB)",
+      "url": "https://energia.pr.gov/wp-content/uploads/sites/7/2024/04/20240404-MI20210002-Resolution-and-Order-Genera.pdf",
+      "source_family": "NEPR_DOCKETS",
+      "docket": "NEPR-MI-2021-0002",
+      "filing_title": "Resolution and Order, 4 April 2024: determination on Genera's 12 February 2024 motion submitting FEMA-approved scopes of work",
+      "file_name": "20240404-MI20210002-Resolution-and-Order-Genera.pdf",
+      "reached": true,
+      "retrieved_utc": "2026-12-14T20:11:05Z",
+      "sha256": "369259c48265696010081c1b3fe46566d7502b69642ba39fd17d5999aa0a205c",
+      "bytes": 6276534,
+      "pages": 8,
+      "public_machine_readable": false,
+      "evidence_tier": "T1",
+      "supports": [
+        "PDF p. 2: Genera's 12 February 2024 motion included as Exhibit A FEMA's approved scopes of work for BESS, Critical Components and Fuel Efficiency Improvement, 'for a total approved amount of $1,506,189,735.20'.",
+        "PDF p. 5-6 (Attachment A, 'Projects Approved by the Energy Bureau for Critical Components Replacement'): the same component lines and costs as PW 10710 Table 2, total $123,716,610; for example Aguirre CC 2-3 turbine section $1,200,000 and Mayagüez DCS $3,876,000."
+      ],
+      "quality_note": "8 pages; read in full. The order approves the list and its costs. It says nothing about how any line is to be sourced, so it holds no sole-source justification.",
+      "terminal_state": "EXHAUSTED"
+    },
+    {
+      "source_id": "PREPA-FEDERAL-FUNDING-REPORT-2025-12",
+      "publisher": "Puerto Rico Electric Power Authority (PREPA), filed with PREB",
+      "url": "https://energia.pr.gov/wp-content/uploads/sites/7/2025/12/Motion-to-Submit-PREPAs-Federal-Funding-and-Grid-Modernization-Implementation-Report-for-December-2025.pdf",
+      "source_family": "NEPR_DOCKETS",
+      "docket": "NEPR-MI-2021-0004",
+      "filing_title": "Motion to Submit PREPA's Federal Funding and Grid Modernization Implementation Report for December 2025 (30 Dec 2025)",
+      "file_name": "Motion-to-Submit-PREPAs-Federal-Funding-and-Grid-Modernization-Implementation-Report-for-December-2025.pdf",
+      "reached": true,
+      "retrieved_utc": "2026-12-14T20:11:05Z",
+      "sha256": "53392442abe5735d933e982154732fb7681797f08b2b7935def15f5475df871b",
+      "bytes": 414768,
+      "pages": 5,
+      "public_machine_readable": false,
+      "evidence_tier": "T2",
+      "supports": [
+        "PDF p. 5, row 23: '404-TBD-1 Retrofit projects on hydroelectric turbines (15 Projects)', funding DOE 75%, status 'Pending FEMA Approval', $320,790,000.00, note C.",
+        "PDF p. 5, note C: 'FEMA response on Appeal received June 15, 2025. Project denied due mitigation alignment. Awaiting CDBG/PRDOH second appeal decision. Seeking new funding through DOE.'",
+        "PDF p. 5, row 20: '728260 FAAST Caonillas Hydroelectric Power Plant I', Section 428, 'Pending FEMA Approval', $3,611,152.00."
+      ],
+      "quality_note": "5 pages; the project table read in full. Row 23 is matched to the hydro package described in September 2024 (15 sites, $320.79M, package 1966) by amount and count only; the report does not use the package number.",
+      "terminal_state": "EXHAUSTED"
+    },
+    {
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2025-08",
+      "publisher": "Genera PR LLC, LUMA Energy and PREPA, joint monthly report filed with PREB",
+      "url": "https://energia.pr.gov/wp-content/uploads/sites/7/2025/08/20250827-MI20240005-Motion-to-Subm-Aug-2025-Collaborative-Report.pdf",
+      "source_family": "NEPR_DOCKETS",
+      "docket": "NEPR-MI-2024-0005",
+      "filing_title": "August 2025 Monthly Collaborative Report (27 Aug 2025)",
+      "file_name": "20250827-MI20240005-Motion-to-Subm-Aug-2025-Collaborative-Report.pdf",
+      "reached": true,
+      "retrieved_utc": "2026-12-14T20:11:06Z",
+      "sha256": "d1cf6c0ea9dece92786d44ea078130246ce17ab7f6033416b3ed9f1f4a5da712",
+      "bytes": 989097,
+      "pages": 32,
+      "public_machine_readable": false,
+      "evidence_tier": "T2",
+      "supports": [
+        "PDF p. 27: 'Mayaguez DCS … Sole Source … Legal Division'.",
+        "PDF p. 28: 'Aguirre CC 2-3 Turbine section Stage 1, 2 & 3 … Sole Source … Legal Division'; Cambalache DCS, Cambalache 3 valves, San Juan 5 and 6 GT compressor wash, Cambalache high speed control and Mayagüez PI-DAS are also listed as Sole Source under Legal Division."
+      ],
+      "quality_note": "32 pages; the critical-component table read. Rows wrap across columns. This is the earliest report retrieved that lists the two items as sole source; no reason is given.",
+      "terminal_state": "PARTIAL"
+    },
+    {
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2025-09",
+      "publisher": "Genera PR LLC, LUMA Energy and PREPA, joint monthly report filed with PREB",
+      "url": "https://energia.pr.gov/wp-content/uploads/sites/7/2025/09/20250926-MI20240005-Motion-to-Subm-September-Monthly-Collaborative-Report.pdf",
+      "source_family": "NEPR_DOCKETS",
+      "docket": "NEPR-MI-2024-0005",
+      "filing_title": "September 2025 Monthly Collaborative Report (26 Sep 2025)",
+      "file_name": "20250926-MI20240005-Motion-to-Subm-September-Monthly-Collaborative-Report.pdf",
+      "reached": true,
+      "retrieved_utc": "2026-12-14T20:11:06Z",
+      "sha256": "fcac330e266ed2568a40d7dc7cbe670d59b06e63489b9243a5dbdcb30e91b562",
+      "bytes": 2597311,
+      "pages": 40,
+      "public_machine_readable": false,
+      "evidence_tier": "T2",
+      "supports": [
+        "PDF p. 30: 'Aguirre CC 2-3 Turbine section Stage 1, 2 & 3 … Sole Source … Legal Division' and 'Mayagüez DCS … Sole Source … Legal Division'."
+      ],
+      "quality_note": "40 pages; the critical-component table read. Same sole-source list as August 2025; no reason is given.",
+      "terminal_state": "PARTIAL"
     }
   ]
 }
