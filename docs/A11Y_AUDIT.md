@@ -51,6 +51,11 @@ Headline results:
   `gui-parity.playwright.config.mjs` recipe; it no-op'd ("review_queue.json
   already present — leaving it alone"), confirming the review queue served
   during this audit is the repo's real working data, not a fixture.
+  *(Note added 2026-12-15: this describes the script on the audit date. Since
+  #362, `seed_demo.py` exits 2 without `AGUAYLUZ_DATA_HOME` or when
+  `review_queue.json` already exists, so it no longer no-ops. The GUI parity
+  config now runs it in a temporary workspace whose `exports/` starts empty
+  (#478, #498).)*
 - **Frontend**: `cd dashboard && npm install && VITE_API_BASE=http://127.0.0.1:8107 npm run dev -- --host 127.0.0.1 --port 5307 --strictPort`.
 - **Runner**: the shared, pre-provisioned `/home/user/.a11y-runner`
   (pinned Playwright 1.62.1 + `@axe-core/playwright` 4.12.1, pinned
