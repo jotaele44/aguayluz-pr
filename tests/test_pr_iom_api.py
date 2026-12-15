@@ -124,6 +124,7 @@ def test_absent_package_is_reported_not_emptied(tmp_path, monkeypatch):
         r = c.get(path)
         assert r.status_code == 503, path
         assert r.json()["state"] == "PACKAGE_ABSENT_ON_SERVER"
+        assert ".json" not in r.text
 
 
 def test_a_record_past_o0_breaks_the_invariant(package):
@@ -135,6 +136,9 @@ def test_a_record_past_o0_breaks_the_invariant(package):
         r = c.get(path)
         assert r.status_code == 500, path
         assert r.json()["state"] == "INVARIANT_BROKEN"
+        # The exception's own text (component id, status) stays in the server log.
+        assert doc["records"][0]["component_id"] not in r.text
+        assert "O1_DISCONTINUED" not in r.text
 
 
 def test_a_verified_candidate_breaks_the_invariant(package):

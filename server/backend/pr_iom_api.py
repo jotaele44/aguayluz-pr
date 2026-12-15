@@ -19,6 +19,7 @@ without the geospatial stack). No write path: the package is edited by a maintai
 from __future__ import annotations
 
 import json
+import logging
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -29,6 +30,7 @@ from fastapi.responses import JSONResponse
 from aguayluz import REPO_ROOT
 
 router = APIRouter(tags=["pr-iom"])
+logger = logging.getLogger(__name__)
 
 #: Resolved per request so tests can redirect it.
 PACKAGE_DIR: Path = REPO_ROOT / "research" / "pr_iom_v0_1"
@@ -80,14 +82,22 @@ def _check_candidates(candidates: dict[str, Any]) -> None:
 def _respond(build) -> JSONResponse:
     try:
         return JSONResponse(_scrub(build()))
+    # Exception text stays in the server log; responses carry fixed wording only.
     except PackageAbsent as exc:
+        logger.warning("PR-IOM package absent: %s", exc)
         return JSONResponse(
             {"state": "PACKAGE_ABSENT_ON_SERVER",
-             "detail": f"This server does not hold research/pr_iom_v0_1 ({exc}). Nothing is shown in its place."},
+             "detail": "This server does not hold research/pr_iom_v0_1. Nothing is shown in its place."},
             status_code=503,
         )
     except InvariantBroken as exc:
-        return JSONResponse({"state": "INVARIANT_BROKEN", "detail": str(exc)}, status_code=500)
+        logger.warning("PR-IOM invariant broken: %s", exc)
+        return JSONResponse(
+            {"state": "INVARIANT_BROKEN",
+             "detail": "A record in research/pr_iom_v0_1 breaks the ledger's rules (see server log). "
+                       "Nothing is shown in its place."},
+            status_code=500,
+        )
 
 
 def _header(doc: dict[str, Any], *keys: str) -> dict[str, Any]:
