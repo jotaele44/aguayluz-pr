@@ -37,8 +37,10 @@ REQUIREMENT_FILES = [
     REPO_ROOT / "requirements-desktop.txt",
 ]
 
-# Health endpoint used to detect that the backend is up.
-HEALTH_PATH = "/health"
+# Endpoint used to detect that the backend is up. /livez answers as soon as the
+# server accepts requests; /health also reports data counts, so it waits until the
+# backend has parsed its data (server/backend/main.py `_DataReadyMiddleware`).
+HEALTH_PATH = "/livez"
 
 
 def _launchpad_status() -> list[dict[str, str]]:

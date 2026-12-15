@@ -19,6 +19,7 @@ import os as _os
 import secrets
 import smtplib as _smtplib
 import sys
+import threading
 import urllib.request as _notify_urllib
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -163,6 +164,49 @@ app.add_middleware(
 )
 
 
+_background_load_started = threading.Event()
+
+
+def _start_background_load() -> None:
+    """Start `_ensure_data()` in a daemon thread, once per process."""
+    if _background_load_started.is_set() or _data_loaded.is_set():
+        return
+    _background_load_started.set()
+
+    def run() -> None:
+        try:
+            _ensure_data()
+        except Exception:  # the next request retries the load and reports the error
+            logger.exception("background data load failed")
+
+    threading.Thread(target=run, name="aguayluz-data-load", daemon=True).start()
+
+
+class _DataReadyMiddleware:
+    """Start the data load when the server starts; hold requests until it is done.
+
+    GET /livez is answered at once, so the desktop launcher (desktop/config.py
+    HEALTH_PATH) sees the server as up without waiting for the corpora to parse.
+    Every other request, GET /health included, waits for `_ensure_data()`, so
+    handlers read fully loaded module globals. Pure ASGI, so
+    streaming responses (GET /events/stream) pass through unbuffered.
+    """
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if not _data_loaded.is_set():
+            if scope["type"] == "lifespan":
+                _start_background_load()
+            elif scope["type"] in ("http", "websocket") and scope.get("path") != "/livez":
+                await asyncio.to_thread(_ensure_data)
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(_DataReadyMiddleware)
+
+
 # Optional API key auth — set API_SECRET_KEY env var to enable.
 # Public endpoints (GET /health, GET /assets*, GET /events*, GET /readings*,
 # GET /municipios*, GET /export/*) remain open for read-only dashboard access.
@@ -267,19 +311,123 @@ def _parse_dt(s: str | None) -> datetime | None:
         return None
 
 
-# Load at startup; restart server to pick up data changes.
-_assets: list[dict[str, Any]] = _load_jsonl(DATA / "utility_assets.jsonl")
+# The data corpora below (about 31 MB of JSON) are parsed once per process, but not
+# at import: parsing them took most of this module's import time, and every launch
+# waited for it before the backend could answer. `_ensure_data()` loads them in the
+# background as soon as the server starts (see `_DataReadyMiddleware`), and any request
+# other than GET /livez waits for that load to finish, so handlers still see fully
+# loaded module globals. Restart the server to pick up data changes, as before.
 _EVENT_SOURCE_PATHS = (DATA / "service_events.jsonl", DATA / "aee_incidents.jsonl")
-_event_sources = [(path, _load_jsonl(path)) for path in _EVENT_SOURCE_PATHS]
 _live_event_path = DATA / "luma_live_incidents.jsonl"
-_live_event_cutoff = datetime.now(timezone.utc) - timedelta(hours=1)
-_live_event_rows = []
-for _row in _load_jsonl(_live_event_path):
-    _dt = _parse_dt(_row.get("start_time"))
-    if _dt is not None and _dt >= _live_event_cutoff:
-        _live_event_rows.append(_row)
-_event_sources.append((_live_event_path, _live_event_rows))
-_events: list[dict[str, Any]] = [row for _, rows in _event_sources for row in rows]
+
+# Set by `_ensure_data()`. Reading one as an attribute of this module before then
+# (`main._assets`, as gis_wiring.py and app.py do) loads the data first; see `__getattr__`.
+_assets: list[dict[str, Any]]
+_event_sources: list[tuple[Path, list[dict[str, Any]]]]
+_live_event_cutoff: datetime
+_live_event_rows: list[dict[str, Any]]
+_events: list[dict[str, Any]]
+_luma_status_snapshots: list[dict[str, Any]]
+_luma_status_changes: list[dict[str, Any]]
+_EVENT_DENSITY_SOURCE_MANIFESTATIONS: list[dict[str, Any]]
+_municipios_geojson: dict[str, Any]
+_barrios_geojson: dict[str, Any]
+_MUNICIPIO_GEOID_BY_NAME: dict[str, str]
+_MUNICIPIO_SOURCE_MANIFESTATION: dict[str, Any]
+_alerts: list[dict[str, Any]]
+_alert_edges: list[dict[str, Any]]
+_alert_gaps: list[dict[str, Any]]
+
+_DATA_GLOBALS = frozenset(
+    {
+        "_assets",
+        "_event_sources",
+        "_live_event_cutoff",
+        "_live_event_rows",
+        "_events",
+        "_luma_status_snapshots",
+        "_luma_status_changes",
+        "_EVENT_DENSITY_SOURCE_MANIFESTATIONS",
+        "_municipios_geojson",
+        "_barrios_geojson",
+        "_MUNICIPIO_GEOID_BY_NAME",
+        "_MUNICIPIO_SOURCE_MANIFESTATION",
+        "_alerts",
+        "_alert_edges",
+        "_alert_gaps",
+    }
+)
+_data_lock = threading.Lock()
+_data_loaded = threading.Event()
+
+
+def _ensure_data() -> None:
+    """Parse the data corpora into this module's globals, once per process.
+
+    Thread-safe and idempotent: concurrent callers block until the first load
+    finishes, and later calls return at once. A failed load raises to the caller
+    and is retried by the next one.
+    """
+    if _data_loaded.is_set():
+        return
+    with _data_lock:
+        if _data_loaded.is_set():
+            return
+        _load_data()
+        _data_loaded.set()
+
+
+def _load_data() -> None:
+    # The `global` statement must name exactly `_DATA_GLOBALS`; a test checks it.
+    global _assets, _event_sources, _live_event_cutoff, _live_event_rows, _events
+    global _luma_status_snapshots, _luma_status_changes, _EVENT_DENSITY_SOURCE_MANIFESTATIONS
+    global _municipios_geojson, _barrios_geojson, _MUNICIPIO_GEOID_BY_NAME
+    global _MUNICIPIO_SOURCE_MANIFESTATION, _alerts, _alert_edges, _alert_gaps
+    _assets = _load_jsonl(DATA / "utility_assets.jsonl")
+    _event_sources = [(path, _load_jsonl(path)) for path in _EVENT_SOURCE_PATHS]
+    _live_event_cutoff = datetime.now(timezone.utc) - timedelta(hours=1)
+    _live_event_rows = []
+    for row in _load_jsonl(_live_event_path):
+        dt = _parse_dt(row.get("start_time"))
+        if dt is not None and dt >= _live_event_cutoff:
+            _live_event_rows.append(row)
+    _event_sources.append((_live_event_path, _live_event_rows))
+    _events = [row for _, rows in _event_sources for row in rows]
+    _luma_status_snapshots = _load_jsonl(DATA / "luma_status_snapshots.jsonl")
+    _luma_status_changes = _load_jsonl(DATA / "luma_status_changes.jsonl")
+    _EVENT_DENSITY_SOURCE_MANIFESTATIONS = [
+        _source_manifestation(path, len(rows)) for path, rows in _event_sources if path.is_file()
+    ]
+    _municipios_geojson = _load_json(
+        DATA / "geo" / "pr_municipios.geojson",
+        {"type": "FeatureCollection", "features": []},
+    )
+    _barrios_geojson = _load_json(
+        DATA / "geo" / "pr_barrios.geojson",
+        {"type": "FeatureCollection", "features": []},
+    )
+    # Exact source strings are retained as aggregation keys. This lookup has no
+    # identity effect: it does not normalize names or promote event records.
+    _MUNICIPIO_GEOID_BY_NAME = _build_municipio_geoid_index(_municipios_geojson)
+    _MUNICIPIO_SOURCE_MANIFESTATION = _source_manifestation(
+        DATA / "geo" / "pr_municipios.geojson",
+        len(_municipios_geojson.get("features", [])),
+    )
+    # The operational alert layer (docs/ALERT_SYSTEM.md) — built by
+    # scripts/build_alerts.py and validated by scripts/build_alert_system.py. Loaded
+    # once like the other corpora: it is several MB, so re-parsing per request would
+    # dominate every alert call.
+    _alerts = _load_jsonl(DATA / "alert_events.jsonl")
+    _alert_edges = _load_jsonl(DATA / "alert_dependency_edges.jsonl")
+    _alert_gaps = _load_jsonl(DATA / "alert_gaps.jsonl")
+
+
+def __getattr__(name: str) -> Any:
+    """Serve the data globals to `main.<name>` readers, loading them first if needed."""
+    if name in _DATA_GLOBALS:
+        _ensure_data()
+        return globals()[name]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def _current_events() -> list[dict[str, Any]]:
@@ -302,38 +450,6 @@ def _current_events() -> list[dict[str, Any]]:
     return fixed_rows + live_rows
 
 
-_luma_status_snapshots: list[dict[str, Any]] = _load_jsonl(
-    DATA / "luma_status_snapshots.jsonl"
-)
-_luma_status_changes: list[dict[str, Any]] = _load_jsonl(
-    DATA / "luma_status_changes.jsonl"
-)
-_EVENT_DENSITY_SOURCE_MANIFESTATIONS = [
-    _source_manifestation(path, len(rows))
-    for path, rows in _event_sources
-    if path.is_file()
-]
-_municipios_geojson: dict[str, Any] = _load_json(
-    DATA / "geo" / "pr_municipios.geojson",
-    {"type": "FeatureCollection", "features": []},
-)
-_barrios_geojson: dict[str, Any] = _load_json(
-    DATA / "geo" / "pr_barrios.geojson",
-    {"type": "FeatureCollection", "features": []},
-)
-# Exact source strings are retained as aggregation keys. This lookup has no
-# identity effect: it does not normalize names or promote event records.
-_MUNICIPIO_GEOID_BY_NAME = _build_municipio_geoid_index(_municipios_geojson)
-_MUNICIPIO_SOURCE_MANIFESTATION = _source_manifestation(
-    DATA / "geo" / "pr_municipios.geojson",
-    len(_municipios_geojson.get("features", [])),
-)
-# The operational alert layer (docs/ALERT_SYSTEM.md) — built by scripts/build_alerts.py
-# and validated by scripts/build_alert_system.py. Loaded once at startup like the other
-# corpora: it is several MB, so re-parsing per request would dominate every alert call.
-_alerts: list[dict[str, Any]] = _load_jsonl(DATA / "alert_events.jsonl")
-_alert_edges: list[dict[str, Any]] = _load_jsonl(DATA / "alert_dependency_edges.jsonl")
-_alert_gaps: list[dict[str, Any]] = _load_jsonl(DATA / "alert_gaps.jsonl")
 
 # Operational severity at or above which an alert is life-safety critical while still
 # actionable. Mirrors aguayluz.alert_promotion.CRITICAL_SEVERITY and, deliberately,
@@ -349,6 +465,13 @@ _decisions: dict[str, str] = {}
 # In-memory patches for event/asset acknowledgements & flags (volatile).
 _event_patches: dict[str, dict[str, Any]] = {}
 _asset_patches: dict[str, dict[str, Any]] = {}
+
+
+@app.get("/livez")
+def livez() -> JSONResponse:
+    """Liveness only: the server accepts requests. Needs no data, so it answers while
+    the corpora are still loading; GET /health waits for them and reports counts."""
+    return JSONResponse({"status": "ok"})
 
 
 @app.get("/health")
