@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { axe } from 'vitest-axe'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -128,7 +128,43 @@ const RIVER_RISE = {
   calibration: { status: 'UNCALIBRATED_DEFAULTS', failed_criteria: [] },
   promotion_enabled: false,
   counts: { sites: 81, rising: 1, open_episodes: 1, by_class: { NONE: 80, RAPID_RISE: 1 } },
-  episodes: [{ canonical_event_id: 'USGS_RISE:50111315:20261126T2230Z', name: 'Rio Jacaguas Blw Hwy 149 Nr Villalba, Pr', status: 'open', onset: '2026-11-26T22:30:00Z', peak_class: 'RAPID_RISE', minor_within_60m: false }],
+  episodes: [
+    {
+      canonical_event_id: 'USGS_RISE:50111315:20261126T2230Z', site_no: '50111315', name: 'Rio Jacaguas Blw Hwy 149 Nr Villalba, Pr',
+      status: 'open', onset: '2026-11-26T22:30:00Z', peak_class: 'RAPID_RISE', minor_within_60m: false,
+      watershed: {
+        huc10: '2101000403',
+        intakes: [
+          { id: 'INTAKE:PRASA:WI0000003AAA0701', relationship_id: 'HYDROMET_REL:a', method: 'hydro inventory: USGS 50111315 and intake INTAKE:PRASA:WI0000003AAA0701 both point-in-polygon in WBD HUC10 2101000403 (simplified polygons); same watershed, not a flow path' },
+          { id: 'INTAKE:PRASA:WI0000981MCS1209', relationship_id: 'HYDROMET_REL:b', method: 'hydro inventory: … HUC10 2101000403 …' },
+        ],
+        plants: [{ id: 'PLANT:PRASA:WTP0000004CDM0701', relationship_id: 'HYDROMET_REL:c', method: 'hydro inventory: … HUC10 2101000403 …' }],
+        manifestation_ids: ['HYDROMET:hydro_inventory:210ef4141d6a3129c1422dd91c76796c'],
+      },
+    },
+    {
+      canonical_event_id: 'USGS_RISE:50049620:20261206T0450Z', site_no: '50049620', name: 'Rio Grande De Manati At Hwy 2 Nr Manati, Pr',
+      status: 'closed', onset: '2026-12-06T04:50:00Z', end: '2026-12-06T09:00:00Z', peak_class: 'RAPID_RISE', minor_within_60m: false,
+      watershed: { huc10: null, intakes: [], plants: [], manifestation_ids: [] },
+    },
+  ],
+  watershed: {
+    statement: 'Same HUC10 watershed by simplified-polygon placement in the hydro inventory; not a flow path and never exposure.',
+    run: { inventory: 'present', edges_added: 3, backfilled: 0, sites_unresolved: ['50999999'] },
+    edges_recorded: 3,
+    inventory_files: [
+      {
+        manifestation_id: 'HYDROMET:hydro_inventory:210ef4141d6a3129c1422dd91c76796c', source_record_id: 'features_gauge.jsonl',
+        source_url: 'data/hydro/features_gauge.jsonl', byte_sha256: '210ef4141d6a3129c1422dd91c76796cc377ee6070982b2581f99d8cf7cb02c6',
+        retrieved_at: '2026-12-15T01:09:57Z', record_count: 1670, matches_committed_file: true,
+      },
+      {
+        manifestation_id: 'HYDROMET:hydro_inventory:f77a0ecddbc171ba99b990294062ac21', source_record_id: 'features_intake.jsonl',
+        source_url: 'data/hydro/features_intake.jsonl', byte_sha256: 'f77a0ecddbc171ba99b990294062ac21d5cb713e54d8d2fe2f55bddfd3e0c603',
+        retrieved_at: '2026-12-15T01:09:57Z', record_count: 835, matches_committed_file: false,
+      },
+    ],
+  },
   total: 2,
   items: RISE_ROWS,
 }
@@ -307,6 +343,41 @@ describe('HydrometPage', () => {
     getRiverRise.mockResolvedValue({ ...RIVER_RISE, counts: null, episodes: [], total: 0, items: [] })
     fireEvent.click(screen.getByRole('button', { name: 'Retry river rise' }))
     expect(await screen.findByText(/No river-rise state yet/)).toBeInTheDocument()
+  })
+
+  it('lists every episode with the same-watershed intakes and plants the plane recorded', async () => {
+    renderPage()
+    const list = await screen.findByRole('list', { name: 'River-rise episodes' })
+    const open = within(list).getByTestId('river-rise-episode-50111315')
+    expect(open).toHaveTextContent('Rio Jacaguas')
+    expect(open).toHaveTextContent('same HUC10 2101000403: 2 intakes · 1 treatment plant')
+    const closed = within(list).getByTestId('river-rise-episode-50049620')
+    expect(closed).toHaveTextContent('closed since')
+    expect(closed).toHaveTextContent('no same-watershed intake or plant recorded')
+
+    const intake = within(open).getByRole('link', { name: 'INTAKE:PRASA:WI0000003AAA0701' })
+    expect(intake).toHaveAttribute('href', '/hydro-inventory?feature=INTAKE%3APRASA%3AWI0000003AAA0701')
+    expect(intake).toHaveAttribute('title', expect.stringContaining('not a flow path'))
+    expect(within(open).getByRole('link', { name: 'PLANT:PRASA:WTP0000004CDM0701' }))
+      .toHaveAttribute('href', '/hydro-inventory?feature=PLANT%3APRASA%3AWTP0000004CDM0701')
+    expect(open).toHaveTextContent('(treatment plant)')
+  })
+
+  it('shows the cited inventory files, the last run and a file that changed since', async () => {
+    renderPage()
+    const note = await screen.findByTestId('river-rise-watershed')
+    expect(note).toHaveTextContent('Same-watershed links: 3 edges recorded · last run: inventory present, 3 added, 0 backfilled')
+    expect(note).toHaveTextContent('gauges with no HUC10 in the inventory: 50999999')
+    expect(note).toHaveTextContent('Cites data/hydro/features_gauge.jsonl · sha256 210ef4141d6a · 1670 rows')
+    expect(note).toHaveTextContent('Cites data/hydro/features_intake.jsonl · sha256 f77a0ecddbc1 · 835 rows')
+    expect(note).toHaveTextContent('older than the committed file (the inventory changed since)')
+    expect(note).toHaveTextContent('not a flow path and never exposure')
+  })
+
+  it('says when no run has recorded watershed edges yet', async () => {
+    getRiverRise.mockResolvedValue({ ...RIVER_RISE, watershed: { ...RIVER_RISE.watershed, run: null, edges_recorded: 0, inventory_files: [] } })
+    renderPage()
+    expect(await screen.findByTestId('river-rise-watershed')).toHaveTextContent('0 edges recorded · no run has recorded them yet')
   })
 
   it('has no detectable accessibility violations', async () => {

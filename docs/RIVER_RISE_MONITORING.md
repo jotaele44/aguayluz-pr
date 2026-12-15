@@ -182,6 +182,16 @@ located intake or plant in the gauge's HUC10:
 - These inventory manifestations are cited evidence, not a monitored source: the
   `source_monitors` export never reports them (`HYDROMET_DERIVED_SYSTEMS` in
   `scripts/federation_export.py`).
+- **In the app.** The River rise panel of the NWS Hydromet page
+  (`dashboard/src/pages/HydrometPage.jsx`) lists every episode, open or closed, with the
+  intakes and plants the plane recorded for its current revision. Each opens on the Hydro
+  Inventory page, and each edge's method is its tooltip. A note above the list gives the
+  number of edges recorded, the last run's `watershed` counts and unresolved gauges, and each
+  cited file with its SHA-256, row count and when it was read. A file whose bytes on disk no
+  longer match the cited hash is marked "older than the committed file"; its edges keep the old
+  citation until the episode gets a new revision. The data comes from
+  `GET /hydromet/river-rise` (`episodes[].watershed` and `watershed`), which reads the
+  persisted edges, not the current inventory.
 
 The alert link and the plane edge come from the same index. The alert is built from the
 inventory as it is when `build_alerts.py` runs, and the edge keeps the inventory bytes it cited.

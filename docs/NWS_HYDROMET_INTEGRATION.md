@@ -180,8 +180,12 @@ until calibration enables promotion.
 
 **Dashboard.** **NWS Hydromet → River rise**: every stream gauge's class, 15-minute /
 1-hour / 3-hour rise, rate, time to action/minor stage, latency and a 6-hour sparkline, with
-rising gauges first, a rapid/flash filter and the calibration state. The source card shows
-freshness, arithmetic and **Refresh now**.
+rising gauges first, a rapid/flash filter and the calibration state. Below it, every episode
+lists the same-watershed intakes and plants the plane recorded, each opening on the Hydro
+Inventory page, with the cited inventory files (SHA-256, and whether each still matches the
+committed file) and the last run's watershed counts (`GET /hydromet/river-rise`:
+`episodes[].watershed`, `watershed`). The source card shows freshness, arithmetic and
+**Refresh now**.
 
 ## Outdoor-condition sources (wired)
 

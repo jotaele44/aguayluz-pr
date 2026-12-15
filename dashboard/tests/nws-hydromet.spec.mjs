@@ -197,3 +197,35 @@ test('River rise is listed on NWS Hydromet with its source health, calibration s
 
   expect(failures, failures.join('\n')).toEqual([])
 })
+
+test('river-rise episodes show the same-watershed intakes and plants the plane recorded, with cited files', async ({ page, request }) => {
+  const failures = trackRuntimeFailures(page)
+  const rise = await (await request.get(`${backendUrl}/hydromet/river-rise`)).json()
+  await page.goto('/hydromet', { waitUntil: 'domcontentloaded' })
+
+  const note = page.getByTestId('river-rise-watershed')
+  await expect(note).toContainText(`${rise.watershed.edges_recorded} edge`)
+  await expect(note).toContainText('not a flow path and never exposure')
+  for (const file of rise.watershed.inventory_files) {
+    await expect(note).toContainText(file.byte_sha256.slice(0, 12))
+  }
+
+  if (!rise.episodes.length) {
+    await expect(page.getByTestId('river-rise-episodes')).toHaveCount(0)
+    expect(failures, failures.join('\n')).toEqual([])
+    return
+  }
+  const list = page.getByRole('list', { name: 'River-rise episodes' })
+  await expect(list.locator(':scope > li')).toHaveCount(rise.episodes.length)
+
+  const linked = rise.episodes.find((e) => e.watershed.intakes.length + e.watershed.plants.length > 0)
+  if (linked) {
+    const facility = [...linked.watershed.intakes, ...linked.watershed.plants][0]
+    const row = list.locator(':scope > li').nth(rise.episodes.indexOf(linked))
+    await row.locator('summary').click()
+    await row.getByRole('link', { name: facility.id }).click()
+    await expect(page).toHaveURL(/\/hydro-inventory\?feature=/)
+    await expect(page.getByTestId('feature-detail')).toContainText(facility.id)
+  }
+  expect(failures, failures.join('\n')).toEqual([])
+})

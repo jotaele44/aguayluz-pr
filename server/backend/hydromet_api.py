@@ -9,8 +9,11 @@ exporter, so it also works in the frozen desktop bundle), then rebuilds alerts.
 from __future__ import annotations
 
 import contextlib
+import functools
+import hashlib
 import importlib.util
 import io
+import re
 import sys
 import threading
 from datetime import datetime, timezone
@@ -125,6 +128,105 @@ def _river_rise_episodes(records: list[Any]) -> list[dict[str, Any]]:
     episodes.sort(key=lambda e: str(e["onset"] or ""), reverse=True)
     episodes.sort(key=lambda e: e["status"] != "open")  # open first, newest first within each
     return episodes
+
+
+WATERSHED_STATEMENT = (
+    "Same HUC10 watershed by simplified-polygon placement in the hydro inventory; "
+    "not a flow path and never exposure."
+)
+_WATERSHED_KINDS = {"INTAKE": "intakes", "PLANT": "plants"}
+#: The ingest writes "... point-in-polygon in WBD HUC10 <code> ..." into each edge's method.
+_HUC10_IN_METHOD = re.compile(r"\bWBD HUC10 (\d{10})\b")
+
+
+@functools.lru_cache(maxsize=16)
+def _file_sha256(path: str, mtime_ns: int, size: int) -> str:
+    """SHA-256 of a file, cached on (path, mtime, size) so a page load re-hashes only on change."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _inventory_file(source_url: str | None) -> Path | None:
+    """The file a hydro-inventory manifestation names (``data/…`` is the active data dir)."""
+    if not source_url:
+        return None
+    path = Path(source_url)
+    if path.is_absolute():
+        return path
+    if path.parts[:1] == ("data",):
+        return DATA_DIR.joinpath(*path.parts[1:])
+    return legacy.REPO_ROOT / path
+
+
+def _matches_current_file(source_url: str | None, byte_sha256: str) -> bool | None:
+    path = _inventory_file(source_url)
+    if path is None or not path.is_file():
+        return None
+    stat = path.stat()
+    return _file_sha256(str(path), stat.st_mtime_ns, stat.st_size) == byte_sha256
+
+
+def _river_rise_watershed(episodes: list[dict[str, Any]],
+                          receipt: dict[str, Any] | None) -> dict[str, Any]:
+    """Attach each episode's ``SAME_WATERSHED`` edges and list the inventory files they cite.
+
+    Reads the edges the ingest persisted (``data/hydromet_relationships.jsonl``), not the
+    current inventory, so what is shown is what the plane recorded and cited.
+    """
+    by_subject: dict[str, list[Any]] = {}
+    recorded = 0
+    for rel in store.load_relationships(DATA_DIR):
+        if rel.predicate.value == "SAME_WATERSHED":
+            by_subject.setdefault(rel.subject_id, []).append(rel)
+            recorded += 1
+    cited: dict[str, None] = {}
+    for episode in episodes:
+        edges = sorted(by_subject.get(str(episode.get("record_id") or ""), []),
+                       key=lambda rel: rel.object_id)
+        block: dict[str, Any] = {"huc10": None, "intakes": [], "plants": [], "manifestation_ids": []}
+        hucs: set[str] = set()
+        for rel in edges:
+            kind = _WATERSHED_KINDS.get(rel.object_id.split(":", 1)[0])
+            if kind is None:
+                continue
+            block[kind].append({
+                "id": rel.object_id,
+                "relationship_id": rel.relationship_id,
+                "effective_from": _iso(rel.effective_from) if rel.effective_from else None,
+                "method": rel.method,
+            })
+            match = _HUC10_IN_METHOD.search(rel.method or "")
+            hucs.add(match.group(1) if match else "")
+            for man_id in rel.source_manifestation_ids:
+                if man_id not in block["manifestation_ids"]:
+                    block["manifestation_ids"].append(man_id)
+                cited[man_id] = None
+        # One HUC10 only when every edge names the same one; otherwise leave it to each method.
+        if len(hucs) == 1 and "" not in hucs:
+            block["huc10"] = hucs.pop()
+        episode["watershed"] = block
+    manifestations = {m.manifestation_id: m for m in store.load_manifestations(DATA_DIR)}
+    files = []
+    for man_id in cited:
+        man = manifestations.get(man_id)
+        if man is None:
+            continue
+        files.append({
+            "manifestation_id": man_id,
+            "source_record_id": man.source_record_id,
+            "source_url": man.source_url,
+            "byte_sha256": man.byte_sha256,
+            "retrieved_at": _iso(man.retrieved_at_utc),
+            "record_count": man.record_count,
+            "matches_committed_file": _matches_current_file(man.source_url, man.byte_sha256),
+        })
+    files.sort(key=lambda f: str(f["source_record_id"] or ""))
+    run = ((receipt or {}).get("last_success") or {}).get("watershed")
+    return {"statement": WATERSHED_STATEMENT, "run": run if isinstance(run, dict) else None,
+            "edges_recorded": recorded, "inventory_files": files}
 
 
 def _rainfall_records(records: list[Any], window: str) -> dict[str, list[Any]]:
@@ -260,6 +362,7 @@ def hydromet_river_rise(
                   "promotion": {"enabled": False}}
     calibration = config.get("calibration") or {}
     episodes = _river_rise_episodes(store.load_records(DATA_DIR))
+    watershed = _river_rise_watershed(episodes, receipt)
     return JSONResponse({
         "scope": {"statement": RIVER_RISE_SCOPE, "completeness_claimed": False},
         "generated_at": _iso(now),
@@ -292,6 +395,7 @@ def hydromet_river_rise(
             "open_episodes": sum(1 for e in episodes if e["status"] == "open"),
         },
         "episodes": episodes,
+        "watershed": watershed,
         "total": len(rows),
         "items": rows,
     })
