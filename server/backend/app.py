@@ -24,7 +24,6 @@ from server.backend.grid_v2_api import router as grid_v2_router
 from server.backend.hydro_inventory_api import router as hydro_inventory_router
 from server.backend.hydromet_api import router as hydromet_router
 from server.backend.ionosphere_api import router as ionosphere_router
-from server.backend.pr_iom_api import router as pr_iom_router
 from server.backend.monitoring_alert_operations import federation_alert_export, lifecycle_alerts
 from server.backend.monitoring_incident_ledger import (
     ALLOWED_EVENTS,
@@ -44,6 +43,7 @@ from server.backend.monitoring_quality import (
     series_policy,
     series_quality,
 )
+from server.backend.pr_iom_api import router as pr_iom_router
 from server.backend.regulatory_api import router as regulatory_router
 from server.backend.source_intelligence_api import router as source_intelligence_router
 from server.backend.water_disruption_api import router as water_disruption_router
