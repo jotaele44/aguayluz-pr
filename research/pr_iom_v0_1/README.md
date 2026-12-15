@@ -14,6 +14,12 @@ and the addenda
 [`docs/PR_IOM_OBSOLESCENCE_LEDGER_2026-12-14.md`](../../docs/PR_IOM_OBSOLESCENCE_LEDGER_2026-12-14.md).
 Records-request drafts, not sent, are in [`docs/pr_iom/`](../../docs/pr_iom/).
 
+**In the app:** Data → Electricity Intelligence → *Infrastructure Obsolescence* (`/pr-iom`)
+shows this package read-only, served by
+[`server/backend/pr_iom_api.py`](../../server/backend/pr_iom_api.py). The server refuses to
+serve a record past `O0_UNVERIFIED` or a manufacturer candidate marked as verified, strips
+any location key, and answers `503 PACKAGE_ABSENT_ON_SERVER` when the package is missing.
+
 ## Files
 
 | File | What it holds |
