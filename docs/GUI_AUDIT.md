@@ -189,7 +189,7 @@ components live under `dashboard/src/pages` (23 files there in total once the
 
 | Element | Type | Label | Handler / Behavior | Verified | Notes |
 |---|---|---|---|---|---|
-| Range buttons | 4 buttons | 7d, 30d, 90d, all | sets `since` param passed to `GET /readings` | Live | "30d" clicked |
+| Range buttons | radio group `aria-label="Time range"`, 4 radios (one tab stop; arrow keys, Home and End move the choice) | 7d, 30d, 90d, all | sets `since` param passed to `GET /readings` | Live | "30d" clicked |
 | Monitoring series select | select, `aria-label="Monitoring series"` | e.g. "Reservoir elevation", "Annual peak streamflow", "Groundwater depth (discrete)" | `MONITORING_SERIES` registry lookup, switches `kind`/`metric` query params | Live | switched to "Annual peak streamflow", chart re-rendered, header echoed the label |
 | Site select | select (conditional, >1 site) | site ids + reading counts | filters chart to one `site_no` | Static | |
 | Incident list items | N buttons | incident id, status, assignee, timeline count | `setSelected(incident_id)` | Static | list was empty in this sandbox ("No persistent incidents" — ledger requires `POST /monitoring/incidents/bootstrap`, which is auth-gated) |

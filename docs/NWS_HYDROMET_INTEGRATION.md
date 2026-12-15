@@ -170,7 +170,7 @@ stage equals the USGS reading at a common timestamp. It writes
 |---|---|---|
 | revision → `USGS_<site>` asset | `STABLE_ID` | |
 | revision → municipio | evidence of the asset's point-in-polygon binding | as for NWPS gauges |
-| revision → `INTAKE:PRASA:…` / `PLANT:PRASA:…` in the gauge's HUC10 (`SAME_WATERSHED`) | `POINT_IN_POLYGON` | from the hydro feature inventory; cites the gauge and facility files by byte SHA-256; retained revisions are backfilled; same watershed, not a flow path or exposure |
+| revision → `INTAKE:PRASA:…` / `PLANT:PRASA:…` in the gauge's HUC10 (`SAME_WATERSHED`) | `POINT_IN_POLYGON` | from the hydro feature inventory; cites the gauge and facility files by byte SHA-256; retained revisions are backfilled; same watershed, not a flow path or exposure. While the inventory's full-resolution HUC10 boundary check is current, a new edge records `spatial_state` (`FULLY_WITHIN` or `UNRESOLVED`) and cites the check ([`RIVER_RISE_MONITORING.md`](RIVER_RISE_MONITORING.md#the-same-relationship-on-the-hydromet-plane)) |
 
 **Alerts** (`src/aguayluz/alert_promotion/river_rise.py`, marker `_riverrise_`). Rapid 2,
 flash 3. One point is added, up to 4 (critical), only when an NWS Flash Flood Warning names
@@ -180,8 +180,15 @@ until calibration enables promotion.
 
 **Dashboard.** **NWS Hydromet → River rise**: every stream gauge's class, 15-minute /
 1-hour / 3-hour rise, rate, time to action/minor stage, latency and a 6-hour sparkline, with
-rising gauges first, a rapid/flash filter and the calibration state. The source card shows
-freshness, arithmetic and **Refresh now**.
+rising gauges first, a rapid/flash filter and the calibration state. Below it, every episode
+lists the same-watershed intakes and plants the plane recorded, each opening on the Hydro
+Inventory page, with the cited inventory files (SHA-256, and whether each still matches the
+committed file) and the last run's watershed counts (`GET /hydromet/river-rise`:
+`episodes[].watershed`, `watershed`). A gauge or facility that the hydro inventory's
+full-resolution HUC10 boundary check does not find clear of every other HUC10 is marked with
+its distance and position accuracy, and the check itself is cited (`boundary`,
+`gauge_boundary`, `watershed.boundary_check`). The source card shows freshness, arithmetic and
+**Refresh now**.
 
 ## Outdoor-condition sources (wired)
 

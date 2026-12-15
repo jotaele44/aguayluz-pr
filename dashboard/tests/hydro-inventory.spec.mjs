@@ -61,6 +61,31 @@ test('a ?feature= link (an alert\'s intake link) opens that PRASA intake\'s deta
   expect(failures, failures.join('\n')).toEqual([])
 })
 
+test('a plant near a HUC10 boundary shows the full-resolution check, and Sources shows the check\'s provenance', async ({ page, request }) => {
+  const failures = trackRuntimeFailures(page)
+  const plantId = 'PLANT:PRASA:WTP0000131CDM0701'
+  const plant = await (await request.get(`${backendUrl}/hydro/features/${encodeURIComponent(plantId)}`)).json()
+  const check = plant.huc10_check
+  expect(check.current).toBe(true)
+  expect(check.state).toBe('AGREES_NEAR_BOUNDARY')
+  expect(check.distance_m).toBeLessThan(check.band_m)
+  await page.goto(`/hydro-inventory?feature=${encodeURIComponent(plantId)}`, { waitUntil: 'domcontentloaded' })
+  const note = page.getByTestId('feature-huc10-check')
+  await expect(note).toBeVisible()
+  await expect(note).toContainText('Near a HUC10 boundary')
+  await expect(note).toContainText(`${check.distance_m} m from HUC10 ${check.nearest_other_huc10}`)
+  await expect(note).toContainText('The source publishes no coordinate accuracy.')
+
+  const summary = (await (await request.get(`${backendUrl}/hydro/inventory/summary`)).json()).huc10_check
+  expect(summary.wbd.matches_surface_receipt).toBe(true)
+  await page.getByRole('button', { name: 'Sources & coverage' }).click()
+  const block = page.getByTestId('huc10-boundary-check')
+  await expect(block).toContainText(`sha256 ${summary.wbd.byte_sha256.slice(0, 12)}`)
+  await expect(block).toContainText(`All ${summary.inputs.length} input files match what the check read.`)
+  await expect(block.getByRole('row', { name: /^All placed features/ })).toContainText(String(summary.counts.total.located))
+  expect(failures, failures.join('\n')).toEqual([])
+})
+
 test('groundwater series on Monitoring can be filtered by aquifer', async ({ page, request }) => {
   const failures = trackRuntimeFailures(page)
   const wells = await (await request.get(`${backendUrl}/hydro/aquifer-wells?aquifer=AQ:USGS_AQFR:110SCPL`)).json()

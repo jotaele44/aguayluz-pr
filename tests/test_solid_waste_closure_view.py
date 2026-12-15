@@ -120,7 +120,8 @@ def test_the_input_is_not_modified_and_the_result_shares_no_state_with_it():
     view["documents"][0]["clauses"][0]["summary"] = "changed"
     view["limits"].append("changed")
     view["provenance"]["sources"][0]["url"] = "changed"
-    assert document == snapshot
+    # still the committed file: the view shares no mutable state with its input
+    assert document == COMMITTED
 
 
 def test_the_view_is_deterministic():

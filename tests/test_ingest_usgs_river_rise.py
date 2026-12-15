@@ -324,3 +324,78 @@ def test_a_gauge_with_no_huc10_in_the_inventory_gets_no_watershed_edge(data_dir,
     watershed = receipt(data_dir)["last_success"]["watershed"]
     assert watershed["sites_unresolved"] == [SITE] and watershed["edges_added"] == 0
     assert not any(m.startswith("HYDROMET:hydro_inventory:") for m in manifestations(data_dir))
+
+
+# ------------------------------------------- full-resolution HUC10 boundary check
+
+PLANT = "PLANT:PRASA:WTP0000004CDM0701"
+BOUNDARY = ingest.BOUNDARY_KEY + ".json"
+#: The committed check lists none of the fixture features, so all of them are AGREES. This
+#: row is CONSTRUCTED: it puts the fixture plant near a boundary to exercise UNRESOLVED.
+NEAR_PLANT = {"feature_id": PLANT, "feature_type": "treatment_plant", "state": "AGREES_NEAR_BOUNDARY",
+              "simplified_huc10": "2101000403", "full_huc10s": ["2101000403"], "distance_m": 12.5,
+              "nearest_other_huc10": "2101000404", "accuracy_code": None, "accuracy_m": None,
+              "usgs_huc": None, "usgs_agrees": None}
+
+
+def hydro_with_check(tmp_path: Path, rows: list[dict], *, stale: bool = False) -> Path:
+    """The fixture inventory plus a boundary check over its three files (header as committed)."""
+    hydro = tmp_path / "hydro"
+    shutil.copytree(HYDRO, hydro)
+    committed = json.loads((REPO / "data" / "hydro" / BOUNDARY).read_text())
+    inputs = [{"path": f"data/hydro/{name}", "byte_sha256": hashlib.sha256((hydro / name).read_bytes()).hexdigest()}
+              for name in ("features_gauge.jsonl", "features_intake.jsonl", "features_treatment_plant.jsonl")]
+    if stale:
+        inputs[0]["byte_sha256"] = "0" * 64
+    ledger = {k: committed[k] for k in ("schema_version", "generated_at", "statement", "method", "band_m")}
+    (hydro / BOUNDARY).write_text(json.dumps({**ledger, "inputs": inputs, "rows": rows}))
+    return hydro
+
+
+def test_a_current_boundary_check_is_recorded_on_new_edges_and_cited(data_dir, tmp_path):
+    hydro = hydro_with_check(tmp_path, [NEAR_PLANT])
+    replay(data_dir, tmp_path, [6, 7], "--hydro-dir", str(hydro))
+    edges = {e["object_id"]: e for e in watershed_edges(data_dir)}
+    assert set(edges) == SHED
+    # Both ends clear of every other HUC10 → FULLY_WITHIN; the plant near a boundary → UNRESOLVED.
+    assert {k: e["spatial_state"] for k, e in edges.items()} == {
+        "INTAKE:PRASA:WI0000003AAA0701": "FULLY_WITHIN", "INTAKE:PRASA:WI0000981MCS1209": "FULLY_WITHIN",
+        PLANT: "UNRESOLVED"}
+    plant = edges[PLANT]["method"]
+    assert "full-resolution WBD check: gauge farther than 41.9 m from another HUC10" in plant
+    assert plant.endswith("treatment_plant AGREES_NEAR_BOUNDARY, 12.5 m from HUC10 2101000404")
+    # The HUC10 the API reads from the method is still the placement, not the check's neighbour.
+    assert ingest_huc10(plant) == "2101000403"
+    men = manifestations(data_dir)
+    for edge in edges.values():
+        *_, check_man = edge["source_manifestation_ids"]
+        assert len(edge["source_manifestation_ids"]) == 3
+        assert men[check_man]["source_record_id"] == BOUNDARY
+        assert men[check_man]["byte_sha256"] == hashlib.sha256((hydro / BOUNDARY).read_bytes()).hexdigest()
+    assert receipt(data_dir)["last_success"]["watershed"]["boundary_check"] == "current"
+
+
+def ingest_huc10(method: str) -> str | None:
+    hydromet_api = pytest.importorskip("server.backend.hydromet_api")
+    match = hydromet_api._HUC10_IN_METHOD.search(method)
+    return match.group(1) if match else None
+
+
+def test_a_stale_boundary_check_is_not_recorded(data_dir, tmp_path):
+    replay(data_dir, tmp_path, [6, 7], "--hydro-dir", str(hydro_with_check(tmp_path, [NEAR_PLANT], stale=True)))
+    edges = watershed_edges(data_dir)
+    assert len(edges) == 3
+    # The store omits unset fields, so these rows have no spatial_state key at all.
+    assert all("spatial_state" not in e and len(e["source_manifestation_ids"]) == 2 for e in edges)
+    assert all("full-resolution" not in e["method"] for e in edges)
+    assert not any(m["source_record_id"] == BOUNDARY for m in manifestations(data_dir).values())
+    assert receipt(data_dir)["last_success"]["watershed"]["boundary_check"] == "stale"
+
+
+def test_edges_already_on_the_plane_are_not_rewritten_when_a_check_appears(data_dir, tmp_path):
+    replay(data_dir, tmp_path / "before", [6, 7], "--hydro-dir", str(HYDRO))
+    assert receipt(data_dir)["last_success"]["watershed"]["boundary_check"] == "absent"
+    before = (data_dir / "hydromet_relationships.jsonl").read_bytes()
+    replay(data_dir, tmp_path / "after", [7], "--hydro-dir", str(hydro_with_check(tmp_path, [NEAR_PLANT])))
+    assert receipt(data_dir)["last_success"]["watershed"]["edges_added"] == 0
+    assert (data_dir / "hydromet_relationships.jsonl").read_bytes() == before

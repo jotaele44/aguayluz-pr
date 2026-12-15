@@ -16,6 +16,11 @@ is not a flow path: it can hold facilities above the gauge, below it and on othe
 inventory files once and hashes the exact bytes it parses, so a citation names what was
 read. Standard library only: no package import, so the alert promoters and the ingest can
 both depend on it without importing each other.
+
+Those placements use simplified HUC10 polygons. :func:`load_boundary_check` reads
+``huc10_boundary_check.json``, which ``scripts/check_hydro_huc10_boundaries.py`` writes after
+re-checking every placement against the full-resolution WBD. It re-hashes each input the check
+read, so :attr:`BoundaryCheck.current` says whether the check still describes the inventory.
 """
 from __future__ import annotations
 
@@ -41,6 +46,25 @@ INVENTORY_FILES: dict[str, str] = {
     "intake": "features_intake.jsonl",
     "treatment_plant": "features_treatment_plant.jsonl",
 }
+
+#: Ledger of ``scripts/check_hydro_huc10_boundaries.py``: every placement re-checked against
+#: the full-resolution WBD HUC10 layer, in the same ``data/hydro/`` directory.
+BOUNDARY_CHECK_FILE = "huc10_boundary_check.json"
+BOUNDARY_CHECK_SCHEMA = "aguayluz.hydro-huc10-boundary-check/v1"
+#: Placement states of the check. Only ``AGREES`` is clear of every other HUC10: the two
+#: resolutions agree and the point is farther from another HUC10 than both the simplification
+#: band and the coordinates' published accuracy.
+BOUNDARY_STATES: tuple[str, ...] = (
+    "AGREES", "AGREES_NEAR_BOUNDARY", "DIFFERS_SETTLED", "DIFFERS_UNRESOLVED",
+    "ON_SHARED_EDGE", "FULL_ONLY", "SIMPLIFIED_ONLY", "OUTSIDE_BOTH",
+)
+#: A placed feature the ledger does not list, read while one of its inputs has changed since.
+NOT_CHECKED = "NOT_CHECKED"
+
+
+def usgs_gauge_feature_id(site: str) -> str:
+    """The inventory's feature id for a USGS site (``hydro_inventory.build_surface``)."""
+    return f"GAUGE:USGS:{site}"
 
 
 @dataclass(frozen=True)
@@ -101,12 +125,97 @@ class InventoryFile:
     payload: bytes = field(repr=False, compare=False)
 
 
+def file_sha256(path: Path) -> str | None:
+    """SHA-256 of a file's bytes, or ``None`` when it is not there."""
+    if not path.is_file():
+        return None
+    digest = sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def resolve_data_path(data_dir: Path, recorded: str) -> Path:
+    """The file a ledger input names: ``data/…`` is ``data_dir``; anything else as written."""
+    path = Path(recorded)
+    if path.is_absolute():
+        return path
+    return data_dir.joinpath(*path.parts[1:]) if path.parts[:1] == ("data",) else data_dir.parent / path
+
+
+@dataclass(frozen=True)
+class BoundaryCheck:
+    """The committed HUC10 boundary check, read as exact bytes, with each input re-hashed.
+
+    ``inputs`` are the ledger's input files, each with ``matches_committed_file``: ``True``
+    when the file on disk still hashes to what the check read, ``False`` when it changed,
+    ``None`` when it is gone. The check is ``current`` only when every input matches.
+    """
+
+    file: InventoryFile
+    header: dict[str, Any]
+    rows: dict[str, dict[str, Any]]
+    inputs: tuple[dict[str, Any], ...]
+
+    @property
+    def current(self) -> bool:
+        return all(i.get("matches_committed_file") is True for i in self.inputs)
+
+    @property
+    def band_m(self) -> float:
+        return float(self.header.get("band_m") or 0.0)
+
+    def boundary(self, feature_id: str) -> dict[str, Any]:
+        """The check's verdict on a *placed* feature.
+
+        The ledger lists every placed feature that is not ``AGREES``, so an unlisted one is
+        ``AGREES`` while the check is current. Once an input changed, an unlisted feature may
+        be new to the inventory, so it reads ``NOT_CHECKED`` instead.
+        """
+        row = self.rows.get(feature_id)
+        if row is not None:
+            return row
+        return {"feature_id": feature_id, "state": "AGREES" if self.current else NOT_CHECKED}
+
+
+def load_boundary_check(hydro_dir: Path, *, data_dir: Path | None = None,
+                        sha256_of: Any = None) -> BoundaryCheck | None:
+    """Read ``huc10_boundary_check.json`` from ``hydro_dir``; ``None`` when it is absent.
+
+    Inputs recorded as ``data/…`` resolve against ``data_dir`` (default: the parent of
+    ``hydro_dir``). ``sha256_of`` hashes a path (default :func:`file_sha256`); the API
+    passes a cached one so a page load re-hashes only files that changed.
+    """
+    path = hydro_dir / BOUNDARY_CHECK_FILE
+    if not path.is_file():
+        return None
+    payload = path.read_bytes()
+    doc = json.loads(payload)
+    if doc.get("schema_version") != BOUNDARY_CHECK_SCHEMA:
+        raise ValueError(f"{path}: schema {doc.get('schema_version')!r}, expected {BOUNDARY_CHECK_SCHEMA}")
+    rows = {str(r["feature_id"]): r for r in doc.get("rows", [])}
+    base = data_dir if data_dir is not None else hydro_dir.parent
+    hasher = sha256_of or file_sha256
+    inputs = []
+    for item in doc.get("inputs", []):
+        actual = hasher(resolve_data_path(base, str(item["path"])))
+        inputs.append({**item, "matches_committed_file": None if actual is None else actual == item["byte_sha256"]})
+    header = {k: v for k, v in doc.items() if k not in ("rows", "inputs")}
+    file = InventoryFile("huc10_boundary_check", path, sha256(payload).hexdigest(), len(rows), payload)
+    return BoundaryCheck(file, header, rows, tuple(inputs))
+
+
 @dataclass(frozen=True)
 class WatershedInputs:
-    """The HUC10 index plus the inventory files it was built from, by feature type."""
+    """The HUC10 index plus the inventory files it was built from, by feature type.
+
+    ``boundary`` is the full-resolution boundary check, when the inventory has one.
+    """
 
     index: WatershedIndex
     files: dict[str, InventoryFile]
+    boundary: BoundaryCheck | None = None
 
 
 def _read_inventory_file(feature_type: str, path: Path) -> tuple[InventoryFile, list[dict[str, Any]]]:
@@ -121,6 +230,7 @@ def load_watershed_index(hydro_dir: Path) -> WatershedInputs | None:
     ``None`` when ``features_gauge.jsonl`` is absent: without gauges the inventory is not
     there, and every site would otherwise read as unresolved. A missing intake or plant
     file counts as empty. Each file is read once; its hash is of the bytes that were parsed.
+    The boundary check is read alongside when ``hydro_dir`` holds one.
     """
     if not (hydro_dir / INVENTORY_FILES["gauge"]).is_file():
         return None
@@ -129,17 +239,26 @@ def load_watershed_index(hydro_dir: Path) -> WatershedInputs | None:
     for feature_type, name in INVENTORY_FILES.items():
         files[feature_type], rows[feature_type] = _read_inventory_file(feature_type, hydro_dir / name)
     index = build_watershed_index(rows["gauge"], rows["intake"] + rows["treatment_plant"])
-    return WatershedInputs(index, files)
+    return WatershedInputs(index, files, load_boundary_check(hydro_dir))
 
 
 __all__ = [
+    "BOUNDARY_CHECK_FILE",
+    "BOUNDARY_CHECK_SCHEMA",
+    "BOUNDARY_STATES",
     "INVENTORY_FILES",
+    "NOT_CHECKED",
     "SOURCE_SYSTEM",
     "WATERSHED_FACILITY_SECTORS",
+    "BoundaryCheck",
     "InventoryFile",
     "WatershedFacility",
     "WatershedIndex",
     "WatershedInputs",
     "build_watershed_index",
+    "file_sha256",
+    "load_boundary_check",
     "load_watershed_index",
+    "resolve_data_path",
+    "usgs_gauge_feature_id",
 ]

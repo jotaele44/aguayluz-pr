@@ -22,7 +22,7 @@ const PREVIEW_LABEL = 'Space weather / Clima espacial'
 const CORE_ROUTES = [
   '/', '/grid-status', '/map', '/alerts', '/outages', '/monitoring', '/assets',
   '/water-disruption', '/hydromet', '/drought', '/aquifer-bands', '/water-use', '/hydro-inventory',
-  '/electricity',
+  '/electricity', '/pr-iom',
   '/environmental-exposure', '/cave-karst', '/regulatory', '/regulatory/review',
   '/review', '/analytics', '/source-intelligence', '/logs', '/system',
 ]

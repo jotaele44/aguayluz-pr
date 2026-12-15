@@ -171,6 +171,22 @@ located intake or plant in the gauge's HUC10:
   `source_url` `data/hydro/features_<type>.jsonl`). Each hashes the exact bytes the index was
   parsed from. No snapshot is kept: the files are committed, so git history holds every hashed
   version. The integrity check fails a run whose edge cites a manifestation that is missing.
+- **Full-resolution check.** `data/hydro/huc10_boundary_check.json` may be current, that is,
+  every file it read still hashes the same
+  ([`HYDRO_FEATURE_INVENTORY.md`](HYDRO_FEATURE_INVENTORY.md#huc10-boundary-check)). If so, a
+  new edge also records the check:
+  - `spatial_state` is `FULLY_WITHIN` when the gauge and the facility are both `AGREES` (same
+    HUC10 at both resolutions, and clear of the 41.9 m band and of any published coordinate
+    accuracy). Otherwise it is `UNRESOLVED`.
+  - `method` gains each end's verdict, e.g. "full-resolution WBD check: gauge farther than
+    41.9 m from another HUC10; treatment_plant AGREES_NEAR_BOUNDARY, 16.0 m from HUC10 …".
+  - The edge cites the check as a third manifestation (`source_record_id`
+    `huc10_boundary_check.json`).
+
+  With no check, or a stale one, `spatial_state` is left unset. The receipt's
+  `watershed.boundary_check` says `current`, `stale` or `absent`. Edges already on the plane
+  are never rewritten, so the edges recorded before the check existed carry no
+  `spatial_state`.
 - **Backfill.** Each run also adds the edges that retained revisions lack, for example revisions
   written before the edges existed, or while the inventory was absent. The edge id is fixed by
   revision, predicate and facility, so a second run adds nothing, and an edge keeps the
@@ -182,6 +198,24 @@ located intake or plant in the gauge's HUC10:
 - These inventory manifestations are cited evidence, not a monitored source: the
   `source_monitors` export never reports them (`HYDROMET_DERIVED_SYSTEMS` in
   `scripts/federation_export.py`).
+- **In the app.** The River rise panel of the NWS Hydromet page
+  (`dashboard/src/pages/HydrometPage.jsx`) lists every episode, open or closed, with the
+  intakes and plants the plane recorded for its current revision. Each opens on the Hydro
+  Inventory page, and each edge's method is its tooltip. A note above the list gives the
+  number of edges recorded, the last run's `watershed` counts and unresolved gauges, and each
+  cited file with its SHA-256, row count and when it was read. A file whose bytes on disk no
+  longer match the cited hash is marked "older than the committed file"; its edges keep the old
+  citation until the episode gets a new revision.
+- **HUC10 boundary marks.** Each gauge, intake and plant that the current full-resolution
+  check does not find clear of every other HUC10 is marked. An example is "near a HUC10
+  boundary · 16 m from HUC10 2101000205 · position accuracy not published". The episode summary
+  counts the placements to check, and each link also shows the `spatial_state` its edge
+  recorded. A line above the list cites the check: its path, SHA-256, band and date, and the
+  changed inputs when it is stale.
+- **Where the data comes from.** `GET /hydromet/river-rise` returns `episodes[].watershed`
+  with each item's `boundary` and `spatial_state`, and the episode's `gauge_boundary`. It also
+  returns `watershed` with `boundary_check`. It reads the persisted edges, not the current
+  inventory; `boundary` is what the check says now.
 
 The alert link and the plane edge come from the same index. The alert is built from the
 inventory as it is when `build_alerts.py` runs, and the edge keeps the inventory bytes it cited.
@@ -200,7 +234,7 @@ filtration plants; the most in one HUC10 is 20 intakes and 14 plants.
 |---|---|---|
 | `data/river_rise_state.jsonl` | yes | one row per stream site, rewritten every run: binding, NWPS link, latest reading, latency, data state, metrics, projection, class, thresholds applied, the open episode and its quiet clock, and a 25-point 15-minute grid of stage and discharge |
 | `data/hydromet_records.jsonl` | yes | `USGS_RISE:` episode revisions (`RIVER_STAGE_RATE_OF_RISE`, provisional); opening and closing revisions embed the series |
-| `data/hydromet_relationships.jsonl` | yes | `SAME_LOCATION → USGS_<site>` (STABLE_ID), `SPATIALLY_INTERSECTS → <GEOID>` and `SAME_WATERSHED → INTAKE:/PLANT:` (POINT_IN_POLYGON) per revision |
+| `data/hydromet_relationships.jsonl` | yes | `SAME_LOCATION → USGS_<site>` (STABLE_ID), `SPATIALLY_INTERSECTS → <GEOID>` and `SAME_WATERSHED → INTAKE:/PLANT:` (POINT_IN_POLYGON; `spatial_state` from the HUC10 boundary check on edges written while it is current) per revision |
 | `data/hydromet_manifestations.jsonl`, `data/hydromet_receipts.json` | yes | byte SHA-256 of each response and of each cited hydro-inventory file; the run receipt (arithmetic, latency p50/p90, classes, episode actions, watershed edges) |
 | `data/hydromet_snapshots/usgs_river_rise/` | no | raw response bytes, pruned each run to the responses still referenced |
 
@@ -289,7 +323,13 @@ dashboard show every class either way.
 - **Only PRASA's 2020 layer is placed.** EPA SDWIS lists 690 intakes and 1,648 treatment plants
   with no coordinates, so they get no HUC10 and are never linked. PRASA's layer is a May 2020
   snapshot.
-- **HUC10 boundaries are simplified** (0.0003°). A gauge or facility close to a boundary can be
-  placed in the neighbouring HUC10.
+- **HUC10 boundaries are simplified** (0.0003°), up to 41.9 m from the full-resolution WBD
+  line. The [HUC10 boundary check](HYDRO_FEATURE_INVENTORY.md#huc10-boundary-check) found:
+  - no intake or plant placed differently at full resolution;
+  - no edge on the plane on 2026-12-15 that changes membership;
+  - two linked plants within the band.
+
+  PRASA publishes no position accuracy, so a facility near a boundary can be checked but
+  never settled.
 - **Burst arrival.** A rise that starts in the last reading of a burst may wait for the next
   burst to be confirmed.

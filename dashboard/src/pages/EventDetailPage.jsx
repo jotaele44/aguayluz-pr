@@ -62,13 +62,16 @@ export default function EventDetailPage() {
 
   return (
     <div className="p-6 space-y-6 max-w-3xl">
-      <div className="flex items-center gap-3">
-        <Link to="/outages" className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-300 transition">
-          <ArrowLeft className="h-3.5 w-3.5" /> Outages
+      {/* The link, the separator and the page itself are three different
+          things, so they are three different shades: the link in the
+          link colour, the current page lighter than the separator. */}
+      <nav aria-label="Breadcrumb" className="flex items-center gap-3">
+        <Link to="/outages" className="flex items-center gap-1.5 text-xs text-sky-300 underline-offset-2 transition hover:text-sky-200 hover:underline focus-visible:underline">
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Outages
         </Link>
-        <span className="text-slate-400">/</span>
-        <span className="text-xs font-mono text-slate-400 truncate">{id}</span>
-      </div>
+        <span className="text-slate-400" aria-hidden="true">/</span>
+        <span aria-current="page" className="truncate font-mono text-xs text-slate-300">{id}</span>
+      </nav>
 
       <div className="rounded-xl border border-slate-800 bg-slate-900 p-6">
         <div className="flex items-start justify-between gap-4 mb-4">
