@@ -86,13 +86,16 @@ export default function AlertDetailPage() {
 
   return (
     <div className="max-w-3xl space-y-6 p-6">
-      <div className="flex items-center gap-3">
-        <Link to="/alerts" className="flex items-center gap-1.5 text-xs text-slate-400 transition hover:text-slate-300">
-          <ArrowLeft className="h-3.5 w-3.5" /> Alerts
+      {/* The link, the separator and the page itself are three different
+          things, so they are three different shades: the link in the
+          link colour, the current page lighter than the separator. */}
+      <nav aria-label="Breadcrumb" className="flex items-center gap-3">
+        <Link to="/alerts" className="flex items-center gap-1.5 text-xs text-sky-300 underline-offset-2 transition hover:text-sky-200 hover:underline focus-visible:underline">
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Alerts
         </Link>
-        <span className="text-slate-400">/</span>
-        <span className="truncate font-mono text-xs text-slate-400">{alert.alert_id}</span>
-      </div>
+        <span className="text-slate-400" aria-hidden="true">/</span>
+        <span aria-current="page" className="truncate font-mono text-xs text-slate-300">{alert.alert_id}</span>
+      </nav>
 
       <div className={cn(
         'rounded-xl border bg-slate-900 p-6',

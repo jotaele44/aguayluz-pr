@@ -52,6 +52,24 @@ function renderPage() {
 
 const linkTo = (name) => screen.getByRole('link', { name: new RegExp(name) })
 
+describe('AlertDetailPage breadcrumb', () => {
+  it('shows the link, the separator and the current page in three different shades', () => {
+    renderPage()
+    const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' })
+    const back = screen.getByRole('link', { name: 'Alerts' })
+    const current = crumbs.querySelector('[aria-current="page"]')
+    const separator = crumbs.querySelector('[aria-hidden="true"]:not(svg)')
+    expect(crumbs).toContainElement(back)
+    expect(back).toHaveAttribute('href', '/alerts')
+    expect(current).toHaveTextContent(ALERT.alert_id)
+    const shade = (node) => node.className.match(/(?:^|\s)text-(?:sky|slate)-\d+/)[0].trim()
+    expect(new Set([shade(back), shade(current), shade(separator)]).size).toBe(3)
+    // The link is also marked on hover and keyboard focus, not by colour alone.
+    expect(back.className).toMatch(/hover:underline/)
+    expect(back.className).toMatch(/focus-visible:underline/)
+  })
+})
+
 describe('AlertDetailPage linked assets', () => {
   it('sends a linked intake to its Hydro Inventory detail instead of an asset search that cannot find it', () => {
     renderPage()

@@ -44,9 +44,25 @@ function QualityBadge({ quality }) {
   )
 }
 
+const RANGES = ['7d', '30d', '90d', 'all']
+
 export default function MonitoringCharts() {
   const [seriesKey, setSeriesKey] = useState('reservoir_elevation')
   const [range, setRange] = useState('all')
+  // One choice of several: a radio group, so arrow keys move the choice and
+  // Tab enters and leaves the group in one stop.
+  const onRangeKeyDown = (event) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
+    const at = RANGES.indexOf(range)
+    let next
+    if (step) next = RANGES[(at + step + RANGES.length) % RANGES.length]
+    else if (event.key === 'Home') next = RANGES[0]
+    else if (event.key === 'End') next = RANGES[RANGES.length - 1]
+    else return
+    event.preventDefault()
+    setRange(next)
+    event.currentTarget.querySelector(`[data-range="${next}"]`)?.focus()
+  }
   const [site, setSite] = useState(null)
   const [aquifer, setAquifer] = useState('')
   const [includePolygon, setIncludePolygon] = useState(false)
@@ -147,9 +163,9 @@ export default function MonitoringCharts() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 rounded-md border border-slate-800 bg-slate-950 p-0.5">
-            {['7d', '30d', '90d', 'all'].map((r) => (
-              <button key={r} type="button" aria-pressed={range === r} onClick={() => setRange(r)} className={`rounded px-2 py-1 text-[10px] uppercase tracking-wide transition ${range === r ? 'bg-sky-700 text-white' : 'text-slate-400 hover:text-slate-200'}`}>{r}</button>
+          <div role="radiogroup" aria-label="Time range" onKeyDown={onRangeKeyDown} className="flex items-center gap-1 rounded-md border border-slate-800 bg-slate-950 p-0.5">
+            {RANGES.map((r) => (
+              <button key={r} type="button" role="radio" aria-checked={range === r} tabIndex={range === r ? 0 : -1} data-range={r} onClick={() => setRange(r)} className={`rounded px-2 py-1 text-[10px] uppercase tracking-wide transition ${range === r ? 'bg-sky-700 text-white' : 'text-slate-400 hover:text-slate-200'}`}>{r}</button>
             ))}
           </div>
           <Select value={seriesKey} onValueChange={(value) => { setSeriesKey(value); setSite(null) }}>
@@ -194,7 +210,7 @@ export default function MonitoringCharts() {
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
             <div className="text-xs uppercase tracking-wide text-slate-400">{series.label}{activeSite ? ` · site ${activeSite}` : ''} · {readings.length} readings ({series.unit})</div>
-            <p className="mt-1 text-[11px] leading-relaxed text-slate-400">{series.note}</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-300">{series.note}</p>
             <p className="mt-1 text-[10px] text-slate-400">{provenance?.threshold
               ? `Threshold source: ${provenance.threshold.provenance}`
               : provenance
@@ -228,7 +244,7 @@ export default function MonitoringCharts() {
         {(anomalies.length > 0 || gapBands.length > 0) && (
           <div className="mt-3 space-y-2 border-t border-slate-800 pt-3">
             {anomalies.length > 0 && <div className="rounded border border-red-900/40 bg-red-950/20 p-2.5"><p className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-red-400"><AlertCircle className="h-3 w-3" /> {anomalies.length} certified anomaly signal{anomalies.length > 1 ? 's' : ''}</p>{anomalies.map((a) => <div key={`${a.fullDate}-${a.identity}`} className="flex items-center justify-between text-[11px]"><span className="font-mono text-slate-400">{a.name}</span><span className="font-mono text-red-300">{a.value.toFixed(2)} {series.unit} ({a.sigma}σ)</span></div>)}</div>}
-            {gapBands.length > 0 && <div className="rounded border border-slate-700/50 bg-slate-900/50 p-2.5"><p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Data gaps</p>{gapBands.map((gap) => <p key={`${gap.x1}-${gap.x2}`} className="font-mono text-[11px] text-slate-400">{gap.x1} → {gap.x2} <span className="text-slate-400">({gap.days}d gap)</span></p>)}</div>}
+            {gapBands.length > 0 && <div className="rounded border border-slate-700/50 bg-slate-900/50 p-2.5"><p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Data gaps</p>{gapBands.map((gap) => <p key={`${gap.x1}-${gap.x2}`} className="font-mono text-[11px] text-slate-300">{gap.x1} → {gap.x2} <span className="text-slate-400">({gap.days}d gap)</span></p>)}</div>}
           </div>
         )}
       </div>
