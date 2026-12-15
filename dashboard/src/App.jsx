@@ -37,6 +37,7 @@ const ElectricityPage = lazy(() => import('./pages/ElectricityPage'))
 const AquiferBandsPage = lazy(() => import('./pages/AquiferBandsPage'))
 const WaterUsePage = lazy(() => import('./pages/WaterUsePage'))
 const HydroInventoryPage = lazy(() => import('./pages/HydroInventoryPage'))
+const PrIomPage = lazy(() => import('./pages/PrIomPage'))
 const ReviewPage = lazy(() => import('./pages/ReviewPage'))
 const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'))
 const LiveLogsPage = lazy(() => import('./pages/LiveLogsPage'))
@@ -85,6 +86,7 @@ function App() {
               <Route path="/aquifer-bands" element={<AquiferBandsPage />} />
               <Route path="/water-use" element={<WaterUsePage />} />
               <Route path="/hydro-inventory" element={<HydroInventoryPage />} />
+              <Route path="/pr-iom" element={<PrIomPage />} />
               <Route path="/review" element={<ReviewPage />} />
               <Route path="/analytics" element={<AnalyticsPage />} />
               <Route path="/logs" element={<LiveLogsPage />} />

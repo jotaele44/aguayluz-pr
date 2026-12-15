@@ -2550,6 +2550,69 @@
       }
     },
     {
+      "id": "pr-iom-obsolescence-ledger",
+      "classification": "analysis",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "The PR-IOM-001 infrastructure obsolescence ledger (research/pr_iom_v0_1), shown on the Infrastructure Obsolescence page under Electricity Intelligence: component records transcribed from public PREB, Genera and PREPA filings, replacement and funding status, the FEMA PW 10710 critical-component list with its stated total checked against its line sum, unit-level manufacturer candidates, the Spiderweb-PR binding request, and the SHA-256 source receipts. Every record stays O0_UNVERIFIED and the server refuses to serve one that is not (500 INVARIANT_BROKEN); manufacturer candidates are only ever CANDIDATE and never a record's manufacturer; location keys are stripped server-side, so no coordinates leave the backend; raw documents are not served. A server without the package answers 503 PACKAGE_ABSENT_ON_SERVER and the page says so instead of showing an empty ledger. Read-only by design: the package is researched and edited by a maintainer and committed, so no normal user path requires a terminal. Controls: section tabs, a class filter on the component records, source links, and Retry after a failed load. Loading, error-with-retry, absent-package and empty states are rendered and unit-tested.",
+      "backend": {
+        "files": [
+          "server/backend/pr_iom_api.py",
+          "server/backend/app.py"
+        ],
+        "endpoints": [
+          "GET /pr-iom/binding-request",
+          "GET /pr-iom/components",
+          "GET /pr-iom/manufacturer-candidates",
+          "GET /pr-iom/pw10710",
+          "GET /pr-iom/replacement-status",
+          "GET /pr-iom/sources",
+          "GET /pr-iom/summary"
+        ],
+        "symbols": [
+          "server/backend/pr_iom_api.py:InvariantBroken",
+          "server/backend/pr_iom_api.py:PackageAbsent",
+          "server/backend/pr_iom_api.py:pr_iom_binding_request",
+          "server/backend/pr_iom_api.py:pr_iom_components",
+          "server/backend/pr_iom_api.py:pr_iom_manufacturer_candidates",
+          "server/backend/pr_iom_api.py:pr_iom_pw10710",
+          "server/backend/pr_iom_api.py:pr_iom_replacement_status",
+          "server/backend/pr_iom_api.py:pr_iom_sources",
+          "server/backend/pr_iom_api.py:pr_iom_summary"
+        ]
+      },
+      "frontend": {
+        "routes": [
+          "/pr-iom"
+        ],
+        "e2e_routes": [
+          "/pr-iom"
+        ],
+        "components": [
+          "dashboard/src/components/layout/Sidebar.jsx",
+          "dashboard/src/lib/pr-iom-api.js",
+          "dashboard/src/pages/PrIomPage.jsx"
+        ],
+        "discoverability": [
+          "dashboard/src/components/layout/Sidebar.jsx"
+        ]
+      },
+      "tests": {
+        "backend": [
+          "tests/test_pr_iom_api.py"
+        ],
+        "contract": [
+          "tests/test_pr_iom.py"
+        ],
+        "unit": [
+          "dashboard/src/pages/PrIomPage.test.jsx"
+        ],
+        "e2e": [
+          "dashboard/tests/pr-iom.spec.mjs"
+        ]
+      }
+    },
+    {
       "id": "nws-cloudgis-map-overlays",
       "classification": "client_only",
       "status": "active",
