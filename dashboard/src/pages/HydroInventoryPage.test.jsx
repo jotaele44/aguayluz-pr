@@ -36,6 +36,29 @@ const SUMMARY = {
   monitoring: { readings_present: false, wells_by_state: { READINGS_ABSENT_ON_SERVER: 7061 } },
   conflicts: 16,
   sources: [],
+  // Values from data/hydro/huc10_boundary_check.json (two types shown).
+  huc10_check: {
+    file: { path: 'data/hydro/huc10_boundary_check.json', byte_sha256: 'c3fdc472dc633c66582d045fd7e4ea06f8e6adedfdeda8c6b59141382dd54db6', rows: 845 },
+    generated_at: '2026-12-15T14:04:30Z',
+    statement: "Placement check of the hydro inventory's HUC10s against the full-resolution WBD. A HUC10 is not a flow path, and SAME_WATERSHED is never exposure.",
+    band_m: 41.9,
+    wbd: { byte_sha256: '8c6e1c15cfe6280e13e46bb509895aca0aed9b37414c59236e210d9191e65ae7', pinned_sha256: '8c6e1c15cfe6280e13e46bb509895aca0aed9b37414c59236e210d9191e65ae7', matches_surface_receipt: true, huc10s: 29, evidence_tier: 'T1' },
+    accuracy_codes: { byte_sha256: 'fdd3754df27c4a9fc73ff3f0136740bb05b04be7344ce10a133c7759cf62dc9b', evidence_tier: 'T1' },
+    inputs: [
+      { path: 'data/geo/pr_watersheds.geojson', byte_sha256: '789f57f9909785b0c0b5f56c0ba2c5f63b43db3d18eefa1aa1f9461b1a4caa45', matches_committed_file: true },
+      { path: 'data/hydro/features_gauge.jsonl', byte_sha256: 'd'.repeat(64), rows: 1585, matches_committed_file: true },
+      { path: 'data/hydro/features_treatment_plant.jsonl', byte_sha256: 'e'.repeat(64), rows: 114, matches_committed_file: true },
+    ],
+    current: true,
+    counts: {
+      by_type: {
+        gauge: { located: 1585, AGREES: 1513, AGREES_NEAR_BOUNDARY: 67, DIFFERS_UNRESOLVED: 5 },
+        treatment_plant: { located: 114, AGREES: 106, AGREES_NEAR_BOUNDARY: 8 },
+      },
+      total: { located: 1699, AGREES: 1619, AGREES_NEAR_BOUNDARY: 75, DIFFERS_UNRESOLVED: 5 },
+    },
+    usgs_huc_crosscheck: { gauge: { agrees_with_both: 1430, agrees_with_full: 3, agrees_with_simplified: 2, agrees_with_neither: 62, huc8_only: 74 } },
+  },
 }
 const AQUIFERS = { total: 2, items: [
   { feature_id: 'AQ:USGS_AQFR:110SCPL', feature_type: 'aquifer', display_name: 'South Coastal Plain Alluvial Aquifer', sources: ['usgs_aquifer_codes'], member_wells: { AUTHORITATIVE: 145, DERIVED_TOPOLOGICAL: 0 } },
@@ -72,6 +95,19 @@ const DETAIL = {
   member_wells: { authoritative: 0, polygon_only: 0 },
   conflicts: [],
 }
+// GET /hydro/features/{id} huc10_check, as the API returns it for these features.
+const CHECKED_AT = { band_m: 41.9, current: true, generated_at: '2026-12-15T14:04:30Z' }
+const PLANT_CHECK = {
+  feature_id: 'PLANT:PRASA:WTP0000131CDM0701', feature_type: 'treatment_plant', state: 'AGREES_NEAR_BOUNDARY',
+  simplified_huc10: '2101000204', full_huc10s: ['2101000204'], distance_m: 16.0, nearest_other_huc10: '2101000205',
+  accuracy_code: null, accuracy_m: null, usgs_huc: null, usgs_agrees: null, ...CHECKED_AT,
+}
+const GAUGE_CHECK = {
+  feature_id: 'GAUGE:USGS:50093083', feature_type: 'gauge', state: 'DIFFERS_UNRESOLVED',
+  simplified_huc10: '2101000405', full_huc10s: ['2101000404'], distance_m: 13.8, nearest_other_huc10: '2101000405',
+  accuracy_code: 'S', accuracy_m: 30.9, accuracy_description: 'Accurate to + or - 1 sec.', usgs_huc: '210100040416', usgs_agrees: 'full', ...CHECKED_AT,
+}
+const withCheck = (huc10_check) => ({ ...DETAIL, huc10_check })
 
 // Shows the router's query string so a test can see what the page put in the URL.
 function SearchProbe() {
@@ -209,6 +245,88 @@ describe('HydroInventoryPage', () => {
     const panel = await screen.findByTestId('hydro-sources')
     expect(panel).toHaveTextContent('209.5 m north')
     expect(panel).toHaveTextContent('spring, stream')
+  })
+
+  it('shows a feature near a HUC10 boundary, and that PRASA publishes no coordinate accuracy', async () => {
+    client.getHydroFeature.mockResolvedValue(withCheck(PLANT_CHECK))
+    renderPage('/hydro-inventory?feature=PLANT%3APRASA%3AWTP0000131CDM0701')
+    const note = await screen.findByTestId('feature-huc10-check')
+    expect(note).toHaveAccessibleName('HUC10 boundary check')
+    expect(note).toHaveTextContent('Near a HUC10 boundary')
+    expect(note).toHaveTextContent('Full-resolution WBD: HUC10 2101000204 · inventory (simplified polygons): HUC10 2101000204')
+    expect(note).toHaveTextContent('16 m from HUC10 2101000205')
+    expect(note).toHaveTextContent('The source publishes no coordinate accuracy.')
+    expect(note).toHaveTextContent('simplification band 41.9 m. A placement check, not a flow path.')
+  })
+
+  it('shows a gauge the two resolutions place differently as unresolved, with its USGS accuracy code and published HUC', async () => {
+    client.getHydroFeature.mockResolvedValue(withCheck(GAUGE_CHECK))
+    renderPage('/hydro-inventory?feature=GAUGE%3AUSGS%3A50093083')
+    const note = await screen.findByTestId('feature-huc10-check')
+    expect(note).toHaveTextContent('HUC10 placement unresolved')
+    expect(note).toHaveTextContent('Full-resolution WBD: HUC10 2101000404 · inventory (simplified polygons): HUC10 2101000405')
+    expect(note).toHaveTextContent('Coordinates accurate to ±30.9 m (USGS code S: Accurate to + or - 1 sec.)')
+    expect(note).toHaveTextContent('USGS publishes HUC 210100040416 for this site, which agrees with the full-resolution placement.')
+  })
+
+  it('says a feature the check does not list is clear of every boundary, and says when the check is older than the inventory', async () => {
+    client.getHydroFeature.mockResolvedValue(withCheck({ feature_id: 'WELL:USGS:175947066130601', state: 'AGREES', ...CHECKED_AT }))
+    const { unmount } = renderPage('/hydro-inventory?feature=WELL%3AUSGS%3A175947066130601')
+    let note = await screen.findByTestId('feature-huc10-check')
+    expect(note).toHaveTextContent('HUC10 placement holds at full resolution')
+    expect(note).toHaveTextContent('farther than 41.9 m')
+    unmount()
+    client.getHydroFeature.mockResolvedValue(withCheck({ feature_id: 'WELL:USGS:175947066130601', state: 'NOT_CHECKED', ...CHECKED_AT, current: false }))
+    renderPage('/hydro-inventory?feature=WELL%3AUSGS%3A175947066130601')
+    note = await screen.findByTestId('feature-huc10-check')
+    expect(note).toHaveTextContent('Not checked against the current inventory')
+    expect(note).toHaveTextContent('re-run scripts/check_hydro_huc10_boundaries.py')
+  })
+
+  it('shows no HUC10 note for a feature the inventory does not place in a HUC10', async () => {
+    renderPage('/hydro-inventory?feature=WELL%3AUSGS%3A175947066130601')
+    await screen.findByTestId('feature-detail')
+    expect(screen.queryByTestId('feature-huc10-check')).not.toBeInTheDocument()
+  })
+
+  it('shows the HUC10 boundary check in Sources & coverage: source hash, band, counts and inputs', async () => {
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sources & coverage' }))
+    const block = await screen.findByTestId('huc10-boundary-check')
+    expect(block).toHaveTextContent('sha256 8c6e1c15cfe6…, the bytes the simplified polygons were made from')
+    expect(block).toHaveTextContent('Simplification band: 41.9 m')
+    const row = within(block).getByRole('row', { name: /^gauge/ })
+    expect(within(row).getAllByRole('cell').map((c) => c.textContent)).toEqual(['1585', '1513', '67', '0', '5', '0'])
+    expect(within(block).getByRole('row', { name: /^All placed features/ })).toHaveTextContent('1699')
+    expect(block).toHaveTextContent('gauges 1430 agree with both, 3 with full resolution only, 2 with the simplified polygons only, 62 with neither, 74 HUC8 only')
+    expect(block).toHaveTextContent('All 3 input files match what the check read.')
+    expect(block).toHaveTextContent('data/hydro/huc10_boundary_check.json · sha256 c3fdc472dc63… · 845 listed features · checked 2026-12-15')
+  })
+
+  it('flags inputs that changed after the check', async () => {
+    const stale = { ...SUMMARY.huc10_check, current: false,
+      inputs: SUMMARY.huc10_check.inputs.map((i, n) => (n === 1 ? { ...i, matches_committed_file: false } : i)) }
+    client.getHydroSummary.mockResolvedValue({ ...SUMMARY, huc10_check: stale })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sources & coverage' }))
+    const block = await screen.findByTestId('huc10-boundary-check')
+    expect(within(block).getByRole('status')).toHaveTextContent('Changed since the check: data/hydro/features_gauge.jsonl. Re-run scripts/check_hydro_huc10_boundaries.py.')
+  })
+
+  it('says when no HUC10 boundary check is committed', async () => {
+    client.getHydroSummary.mockResolvedValue({ ...SUMMARY, huc10_check: null })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sources & coverage' }))
+    expect(await screen.findByTestId('huc10-boundary-check')).toHaveTextContent('No HUC10 boundary check is committed on this server.')
+  })
+
+  it('has no detectable accessibility violations with the HUC10 check open', async () => {
+    client.getHydroFeature.mockResolvedValue(withCheck(GAUGE_CHECK))
+    const { container } = renderPage('/hydro-inventory?feature=GAUGE%3AUSGS%3A50093083')
+    await screen.findByTestId('feature-huc10-check')
+    fireEvent.click(screen.getByRole('button', { name: 'Sources & coverage' }))
+    await screen.findByTestId('huc10-boundary-check')
+    expect(await axe(container)).toHaveNoViolations()
   })
 
   it('offers a retry when the inventory cannot be read', async () => {

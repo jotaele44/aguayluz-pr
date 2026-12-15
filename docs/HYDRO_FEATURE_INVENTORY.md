@@ -207,6 +207,112 @@ NWI geometry is committed simplified (0.0003°, five decimals) as `data/geo/wetl
 the largest tile is 1.3 MB. The PRASA facility points are shown with their vintage on the page
 and the map.
 
+## HUC10 boundary check
+
+Every HUC10 a feature carries comes from point-in-polygon against the **simplified**
+polygons in `data/geo/pr_watersheds.geojson`. River-rise alert links and the hydromet
+plane's `SAME_WATERSHED` edges rely on those placements
+([`RIVER_RISE_MONITORING.md`](RIVER_RISE_MONITORING.md#alerts-same-watershed-huc10-links)).
+A feature near a boundary could therefore sit in the wrong HUC10.
+`scripts/check_hydro_huc10_boundaries.py` places every located feature of a placed type again
+against the **full-resolution** WBD HUC10 layer. The placed types are every type except
+stream, canal, wetland, watershed and aquifer. The check changes no HUC10. It records what it
+finds in `data/hydro/huc10_boundary_check.json`.
+
+How it works:
+
+- **The same source bytes.** The layer is fetched from the URL that
+  `data/hydro/ingest_surface_receipt.json` pins. The check fails unless its SHA-256 equals the
+  pin, which means these are the exact bytes the simplified polygons were derived from. It
+  also fails if the two resolutions hold different HUC10 codes.
+- **A band, not a guess.** The band is the largest Hausdorff distance between a simplified
+  and a full-resolution HUC10 boundary: **41.9 m**, rounded up (median 32.9 m across the 29
+  HUC10s). A point farther than the band from every other HUC10 gets the same HUC10 at both
+  resolutions. The check fails if any difference lies outside the band.
+- **Coordinate accuracy where it is published.** The accuracy comes from the USGS
+  `horizontal_positional_accuracy_code` on the claim that supplied the coordinates. The USGS
+  code table is frozen by SHA-256, and a code converts at 30.9 m per arc-second (`S` is
+  ±30.9 m). The PRASA, GNIS, NHD, NID and NWI sources publish no accuracy.
+- **Distances in metres.** Distance is to the nearest *other* full-resolution HUC10. It is
+  measured on a local equirectangular projection at 18.2°N, with under 0.3 % scale error
+  across Puerto Rico.
+- **USGS's own site HUC is compared, never used to place.** It is the first 10 digits of the
+  `hydrologic_unit_code` on USGS site claims.
+
+| State | Meaning |
+|---|---|
+| `AGREES` | Same HUC10 at both resolutions, and farther from another HUC10 than both the band and the published accuracy |
+| `AGREES_NEAR_BOUNDARY` | Same HUC10, but within the band or within the published accuracy |
+| `DIFFERS_SETTLED` | The resolutions differ, and the published accuracy is finer than the distance |
+| `DIFFERS_UNRESOLVED` | The resolutions differ, and the accuracy is unpublished or not finer than the distance |
+| `ON_SHARED_EDGE`, `FULL_ONLY`, `SIMPLIFIED_ONLY`, `OUTSIDE_BOTH` | Inside two full-resolution polygons, placed by one resolution only, or by neither |
+
+The ledger lists every feature that is not `AGREES`, plus the features whose USGS HUC names
+another HUC10. It also records:
+
+- the counts per type and state;
+- both frozen sources;
+- each input file with its SHA-256: the simplified polygons, the surface receipt, the USGS
+  site claims and every features file that has a placed row.
+
+Result on 2026-12-15:
+
+| | Located | Agrees | Near a boundary | Differs, unresolved | Other |
+|---|---|---|---|---|---|
+| Gauges | 1,585 | 1,513 | 67 | 5 | 0 |
+| Intakes | 138 | 137 | 1 | 0 | 0 |
+| Treatment plants | 114 | 106 | 8 | 0 | 0 |
+| All placed features | 18,147 | 17,621 | 472 | 48 | 6 (3 full-resolution only, 3 outside both) |
+
+- **No difference is settled.** The largest distance for a difference is 22.0 m. The 5
+  gauges that differ are 3–14 m from the full-resolution boundary, but USGS states their
+  coordinates to ±30.9 m. USGS's own HUC agrees with the full-resolution placement for 3 of
+  them and with the simplified one for 2.
+- **No intake or treatment plant differs.**
+- **Edges.** No committed `SAME_WATERSHED` edge changes membership. Two linked plants are near
+  a boundary: `PLANT:PRASA:WTP0000014CDM0701` at 30.3 m and `PLANT:PRASA:WTP0000131CDM0701` at
+  16.0 m. PRASA publishes no position accuracy for either.
+- **USGS's published HUC against the placements:**
+
+  | | Agrees with both | Full resolution only | Simplified only | Neither | HUC8 only |
+  |---|---|---|---|---|---|
+  | Gauges | 1,430 | 3 | 2 | 62 | 74 |
+  | Wells | 4,701 | 3 | 2 | 297 | 433 |
+  | Springs | 198 | 0 | 0 | 5 | 18 |
+
+  319 of the 364 "neither" sites are farther from another HUC10 than the band, so this is a
+  separate signal, not a simplification error. It is recorded, not resolved.
+
+Where it is shown:
+
+- The **Hydro Inventory** feature detail has a "HUC10 boundary check" note giving:
+  - the state;
+  - both placements;
+  - the distance;
+  - the accuracy, or that none is published;
+  - USGS's HUC.
+- **Sources & coverage** shows:
+  - the source hash and pin match;
+  - the band;
+  - the counts;
+  - the USGS cross-check;
+  - any input that changed since the check.
+- The river-rise links on **NWS Hydromet** mark each gauge and facility that is not clear of
+  every other HUC10.
+- New `SAME_WATERSHED` edges record the verdict as `spatial_state`
+  ([`RIVER_RISE_MONITORING.md`](RIVER_RISE_MONITORING.md#the-same-relationship-on-the-hydromet-plane)).
+
+When any input changes, the check is **stale**:
+
+- the API reports `current: false` and names the changed files;
+- a feature the ledger does not list reads `NOT_CHECKED`, because it may be new;
+- the river-rise ingest stops recording `spatial_state` until the check is re-run.
+
+```bash
+python scripts/check_hydro_huc10_boundaries.py --fetch    # needs shapely; fetches WBD HUC10 and the USGS code table
+python scripts/check_hydro_huc10_boundaries.py --verify   # offline: do the inputs still match what the check read?
+```
+
 ## Identity: when two claims are one feature
 
 | Tier | Evidence | Effect |
@@ -300,15 +406,16 @@ That is a property of the server, not of the wells, and the page says so.
 | Water-infrastructure ingest | `scripts/ingest_hydro_infrastructure.py` |
 | Wetlands ingest (needs shapely) | `scripts/ingest_hydro_wetlands.py` |
 | Builder, with `--check` | `scripts/build_hydro_inventory.py` |
+| HUC10 boundary check (needs shapely), with `--verify`; its ledger (committed) | `scripts/check_hydro_huc10_boundaries.py`; `data/hydro/huc10_boundary_check.json` ([HUC10 boundary check](#huc10-boundary-check)) |
 | Claims, features, links, conflicts, receipts (committed) | `data/hydro/` |
 | Aquifer polygons, WGS84 (committed) | `data/geo/pr_aquifers.geojson` |
 | Stream, waterbody, watershed and wetland geometry (committed) | `data/geo/streams/`, `data/geo/pr_waterbodies.geojson`, `data/geo/pr_watersheds.geojson`, `data/geo/wetlands/` |
-| API | `server/backend/hydro_inventory_api.py`: `/hydro/aquifer-series`, `/hydro/points.geojson`, `/hydro/geo/{name}.geojson`, `/hydro/stream-tiles`, `/hydro/inventory/summary`, `/hydro/features`, `/hydro/features/{id}`, `/hydro/aquifer-wells`, `/hydro/conflicts`, `/hydro/candidates`, `/hydro/aquifers.geojson` |
+| API | `server/backend/hydro_inventory_api.py`: `/hydro/aquifer-series`, `/hydro/points.geojson`, `/hydro/geo/{name}.geojson`, `/hydro/stream-tiles`, `/hydro/inventory/summary`, `/hydro/features`, `/hydro/features/{id}`, `/hydro/aquifer-wells`, `/hydro/conflicts`, `/hydro/candidates`, `/hydro/aquifers.geojson`. The summary and each placed feature's detail carry `huc10_check`; it is `null` when no check is committed |
 | Page | **Hydro Inventory** (`/hydro-inventory`, under Water & Weather): `dashboard/src/pages/HydroInventoryPage.jsx`; the open feature is in the URL, so `/hydro-inventory?feature=<id>` opens its detail (river-rise alerts link their intakes and plants this way) |
-| Watershed consumers (stdlib only) | `src/aguayluz/hydro_watershed.py` reads `features_gauge.jsonl`, `features_intake.jsonl` and `features_treatment_plant.jsonl` for river-rise alert links and the hydromet plane's `SAME_WATERSHED` edges, which cite those files by SHA-256 ([`RIVER_RISE_MONITORING.md`](RIVER_RISE_MONITORING.md#the-same-relationship-on-the-hydromet-plane)); test `tests/test_hydro_watershed.py` |
+| Watershed consumers (stdlib only) | `src/aguayluz/hydro_watershed.py` reads `features_gauge.jsonl`, `features_intake.jsonl` and `features_treatment_plant.jsonl` for river-rise alert links and the hydromet plane's `SAME_WATERSHED` edges, which cite those files by SHA-256 ([`RIVER_RISE_MONITORING.md`](RIVER_RISE_MONITORING.md#the-same-relationship-on-the-hydromet-plane)). It also reads the boundary check (`load_boundary_check`), re-hashing each input to say whether the check is current. Test `tests/test_hydro_watershed.py` |
 | Monitoring | aquifer filter and aquifer depth anomaly (`dashboard/src/components/MonitoringCharts.jsx`, `AquiferSeriesChart.jsx`); map workspace (`HydroMapWorkspace.jsx` in `WaterMonitoringConsole.jsx`) |
 | GUI-parity capability | `hydro-feature-inventory` in `.federation/gui-capabilities.json` |
-| Tests | `tests/test_hydro_inventory.py`, `tests/test_ingest_hydro_sites.py`, `tests/test_ingest_hydro_names.py`, `tests/test_ingest_hydro_nhd.py`, `tests/test_ingest_hydro_infrastructure.py`, `tests/test_ingest_hydro_wetlands.py`, `tests/test_ingest_hydro_aquifers.py`, `tests/test_hydro_inventory_api.py`, `dashboard/src/pages/HydroInventoryPage.test.jsx`, `dashboard/src/lib/hydro-inventory-api.test.js`, `dashboard/tests/hydro-inventory.spec.mjs` |
+| Tests | `tests/test_hydro_inventory.py`, `tests/test_ingest_hydro_sites.py`, `tests/test_ingest_hydro_names.py`, `tests/test_ingest_hydro_nhd.py`, `tests/test_ingest_hydro_infrastructure.py`, `tests/test_ingest_hydro_wetlands.py`, `tests/test_ingest_hydro_aquifers.py`, `tests/test_hydro_inventory_api.py`, `tests/test_check_hydro_huc10_boundaries.py`, `dashboard/src/pages/HydroInventoryPage.test.jsx`, `dashboard/src/lib/hydro-inventory-api.test.js`, `dashboard/tests/hydro-inventory.spec.mjs` |
 
 Claims are stored with the fields every claim in a file shares written once per block. The
 per-claim SHA-256 is kept as an index into the block's list of manifestations, which keeps
@@ -339,6 +446,17 @@ every file under the 5,120 KB commit limit. `read_claims` restores full claims.
   intakes, linked to SDWIS by name only.
 - **Gauge position on the stream network.** Gauges are placed in watersheds by location;
   their reach is not computed.
+- **PRASA positional accuracy.** PRASA publishes none for its intakes and plants, so a
+  facility near a HUC10 boundary stays `AGREES_NEAR_BOUNDARY`. A difference for one could
+  never be settled.
+- **WBD delineation accuracy.** The boundary check measures simplification error against the
+  full-resolution WBD. It does not measure how far the WBD line itself is from the true
+  divide, and no figure for that was found.
+- **Polygon features are checked by one point.** Waterbodies, reservoirs and other features
+  with a polygon are placed and checked by their representative point, not by overlap.
+- **USGS-published site HUCs that disagree with both placements.** 62 gauges and 297 wells
+  are mostly far from any boundary. The [HUC10 boundary check](#huc10-boundary-check)
+  records them, but their cause is not established.
 - **DRNA reservoir and embalse lists.** `sige.pr.gov` could not be reached.
 - **Springs outside the public sources.** GNIS names only 2 springs in Puerto Rico and USGS
   monitors 221; no public spring registry was found.
@@ -348,8 +466,9 @@ every file under the 5,120 KB commit limit. `read_claims` restores full claims.
 ## Verifying a change
 
 ```bash
-python -m pytest -q tests/test_hydro_inventory.py tests/test_ingest_hydro_*.py tests/test_hydro_inventory_api.py
+python -m pytest -q tests/test_hydro_inventory.py tests/test_ingest_hydro_*.py tests/test_hydro_inventory_api.py tests/test_check_hydro_huc10_boundaries.py tests/test_hydro_watershed.py
 python scripts/build_hydro_inventory.py --check       # committed outputs equal a rebuild
+python scripts/check_hydro_huc10_boundaries.py --verify   # the boundary check still matches its inputs (re-run with --fetch if not)
 python scripts/ingest_hydro_sites.py --fetch --dry-run
 python scripts/ingest_hydro_aquifers.py --fetch --dry-run   # needs .[geo]
 python scripts/ingest_hydro_infrastructure.py --fetch --dry-run
