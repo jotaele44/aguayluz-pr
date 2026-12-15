@@ -24,6 +24,7 @@ from server.backend.grid_v2_api import router as grid_v2_router
 from server.backend.hydro_inventory_api import router as hydro_inventory_router
 from server.backend.hydromet_api import router as hydromet_router
 from server.backend.ionosphere_api import router as ionosphere_router
+from server.backend.pr_iom_api import router as pr_iom_router
 from server.backend.monitoring_alert_operations import federation_alert_export, lifecycle_alerts
 from server.backend.monitoring_incident_ledger import (
     ALLOWED_EVENTS,
@@ -93,6 +94,7 @@ app.include_router(ionosphere_router)
 app.include_router(aquifer_router)
 app.include_router(water_use_router)
 app.include_router(hydro_inventory_router)
+app.include_router(pr_iom_router)
 # GIS viewer API: catalog/identify/search/query/export plus trace, scenario,
 # history, documents and per-layer GeoJSON (docs/GIS_VIEWER_API.md).
 app.include_router(gis_core_router)

@@ -34,6 +34,8 @@ datas = [
     (str(REPO_ROOT / "src"), "src"),
     (str(REPO_ROOT / "schemas"), "schemas"),
     (str(REPO_ROOT / "config"), "config"),
+    # PR-IOM ledger (server/backend/pr_iom_api.py) reads the committed research package.
+    (str(REPO_ROOT / "research" / "pr_iom_v0_1"), "research/pr_iom_v0_1"),
     (str(BRANDING / "icon-256.png"), "assets/branding"),
 ]
 if EVIDENCE_SOURCE_INTELLIGENCE.exists():
