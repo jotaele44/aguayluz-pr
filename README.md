@@ -260,6 +260,17 @@ product role remain intact. See the [architecture](docs/electricity/ADR-0001-nat
 [requirement ledger](docs/electricity/requirements.v1.json) and
 [validation/recovery runbook](docs/electricity/OPERATIONS.md).
 
+## Infrastructure obsolescence ledger
+
+The **Infrastructure Obsolescence** page (`/pr-iom`, listed under Electricity
+Intelligence) shows the PR-IOM-001 research package
+([`research/pr_iom_v0_1/`](research/pr_iom_v0_1/README.md)) read-only:
+component records transcribed from public PREB, Genera and PREPA filings,
+replacement and funding status, the FEMA PW 10710 component list, unit-level
+manufacturer candidates, the Spiderweb-PR binding request and SHA-256 source
+receipts. Nothing is verified past `O0_UNVERIFIED`, no manufacturer is verified,
+and no coordinates are served.
+
 ## Desktop app
 
 Double-click launchers at the repo root start the local desktop app (first run
