@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 
 from aguayluz import DATA_DIR
 from aguayluz.environmental_exposure_db import graph_integrity, load
+from aguayluz.solid_waste_closure_view import ClosureViewError, build_closure_view
 from server.backend.hazard_advisory_api import router as hazard_advisory_router
 
 router = APIRouter(tags=["environmental-exposure"])
@@ -236,3 +237,34 @@ def environmental_exposure_entity(entity_id: str) -> JSONResponse:
 @router.get("/environmental-exposure/integrity")
 def environmental_exposure_integrity() -> JSONResponse:
     return JSONResponse(graph_integrity())
+
+
+CLOSURE_FILE = "solid_waste_closure_comparison.json"
+
+
+def _closure_unavailable(reason: str) -> HTTPException:
+    return HTTPException(
+        status_code=503,
+        detail={"error": "solid_waste_closure_unavailable", "reason": reason},
+    )
+
+
+@router.get("/environmental-exposure/solid-waste-closure")
+def environmental_exposure_solid_waste_closure() -> JSONResponse:
+    """EPA's closure table against the LMOP registry, with what the 14 agreements say, read-only.
+
+    Fail closed: a missing, unreadable or inconsistent file is a 503 that names why, never an empty
+    list and never a partial table. The body is the committed document re-verified, with nothing
+    added to it and no category changed.
+    """
+    try:
+        document = _read_json(CLOSURE_FILE)
+    except UnicodeDecodeError:
+        raise _closure_unavailable("file_unreadable") from None
+    if document is None:
+        raise _closure_unavailable("file_missing_or_unreadable")
+    try:
+        view = build_closure_view(document)
+    except ClosureViewError as error:
+        raise _closure_unavailable(error.code) from error
+    return JSONResponse(view)

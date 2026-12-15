@@ -59,10 +59,10 @@ from ..hazard_adapters.stage_iv_qpe import (
     heavy_rain_severity,
 )
 from ..hazard_plane import HazardRecord
+from ..hydro_watershed import WatershedIndex
 from ..hydromet.store import current_by_event, revision_chains
 from ..impact import AssetIndex, in_alert_bounds, link_impact, merge_asset_ids
 from ..water_alerts import _centroid, _slug
-from .watershed import WatershedIndex
 
 NWPS_FLOOD_MARKER = "_nwpsflood_"
 

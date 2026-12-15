@@ -43,6 +43,7 @@ from server.backend.monitoring_quality import (
     series_policy,
     series_quality,
 )
+from server.backend.pr_iom_api import router as pr_iom_router
 from server.backend.regulatory_api import router as regulatory_router
 from server.backend.source_intelligence_api import router as source_intelligence_router
 from server.backend.water_disruption_api import router as water_disruption_router
@@ -93,6 +94,7 @@ app.include_router(ionosphere_router)
 app.include_router(aquifer_router)
 app.include_router(water_use_router)
 app.include_router(hydro_inventory_router)
+app.include_router(pr_iom_router)
 # GIS viewer API: catalog/identify/search/query/export plus trace, scenario,
 # history, documents and per-layer GeoJSON (docs/GIS_VIEWER_API.md).
 app.include_router(gis_core_router)

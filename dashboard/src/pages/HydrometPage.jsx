@@ -303,6 +303,134 @@ function RiverRiseTable({ rows }) {
   )
 }
 
+const WATERSHED_KIND_LABEL = { intakes: ['intake', 'intakes'], plants: ['treatment plant', 'treatment plants'] }
+
+const countOf = (n, [one, many]) => `${n} ${n === 1 ? one : many}`
+
+// States of the hydro inventory's full-resolution HUC10 check (src/aguayluz/hydro_watershed.py).
+const BOUNDARY_MARK = {
+  AGREES_NEAR_BOUNDARY: 'near a HUC10 boundary',
+  DIFFERS_SETTLED: 'the full-resolution WBD places it in another HUC10',
+  DIFFERS_UNRESOLVED: 'HUC10 placement unresolved',
+  ON_SHARED_EDGE: 'on a HUC10 boundary',
+  FULL_ONLY: 'placed only by the full-resolution WBD',
+  SIMPLIFIED_ONLY: 'placed only by the simplified polygons',
+  OUTSIDE_BOTH: 'outside every HUC10',
+  NOT_CHECKED: 'not checked against the current inventory',
+}
+
+// One line on a placement that is not clear of every other HUC10; null when it is.
+function boundaryMark(boundary) {
+  if (!boundary || boundary.state === 'AGREES') return null
+  const parts = [BOUNDARY_MARK[boundary.state] ?? pretty(boundary.state).toLowerCase()]
+  if (boundary.distance_m != null) parts.push(`${boundary.distance_m} m from HUC10 ${boundary.nearest_other_huc10}`)
+  if (boundary.state !== 'NOT_CHECKED') {
+    parts.push(boundary.accuracy_m != null ? `position ±${boundary.accuracy_m} m`
+      : boundary.accuracy_code ? `USGS accuracy code ${boundary.accuracy_code}` : 'position accuracy not published')
+  }
+  return parts.join(' · ')
+}
+
+// SAME_WATERSHED edges the river-rise ingest recorded on the hydromet plane, with the hydro
+// inventory files they cite (server/backend/hydromet_api.py `_river_rise_watershed`).
+function WatershedNote({ watershed }) {
+  const run = watershed.run
+  const unresolved = run?.sites_unresolved ?? []
+  const files = watershed.inventory_files ?? []
+  const check = watershed.boundary_check
+  return (
+    <div role="note" className="space-y-0.5" data-testid="river-rise-watershed">
+      <div>
+        Same-watershed links: {countOf(watershed.edges_recorded ?? 0, ['edge', 'edges'])} recorded
+        {run
+          ? ` · last run: inventory ${run.inventory}, ${run.edges_added} added, ${run.backfilled} backfilled`
+          : ' · no run has recorded them yet'}
+        {run?.boundary_check ? ` · boundary check ${run.boundary_check} at that run` : ''}
+        {unresolved.length ? ` · gauges with no HUC10 in the inventory: ${unresolved.join(', ')}` : ''}
+      </div>
+      <div data-testid="river-rise-boundary-check">
+        {check ? (
+          <>
+            Each link is checked against the full-resolution USGS WBD: {check.path} · sha256{' '}
+            <span className="font-mono">{String(check.byte_sha256).slice(0, 12)}</span> · simplification band {check.band_m} m
+            {check.generated_at && ` · checked ${fmtDate(check.generated_at)}`}
+            {check.current ? '' : (
+              <span className="text-amber-300"> · the inventory changed since ({check.changed_inputs.join(', ')}), so unlisted links read not checked</span>
+            )}
+          </>
+        ) : 'No full-resolution HUC10 boundary check on this server; links carry only the simplified-polygon placement.'}
+      </div>
+      {files.map((file) => (
+        <div key={file.manifestation_id}>
+          Cites {file.source_url} · sha256 <span className="font-mono">{String(file.byte_sha256).slice(0, 12)}</span>
+          {file.record_count != null && ` · ${file.record_count} rows`}
+          {file.retrieved_at && ` · read ${fmtDate(file.retrieved_at)}`}
+          {file.matches_committed_file === false && (
+            <span className="text-amber-300"> · older than the committed file (the inventory changed since)</span>
+          )}
+          {file.matches_committed_file === null && ' · file not found here'}
+        </div>
+      ))}
+      <div>{watershed.statement}</div>
+    </div>
+  )
+}
+
+function RiverRiseEpisodes({ episodes }) {
+  return (
+    <ul aria-label="River-rise episodes" className="space-y-1" data-testid="river-rise-episodes">
+      {episodes.map((episode) => {
+        const shed = episode.watershed ?? { intakes: [], plants: [] }
+        const facilities = ['intakes', 'plants'].flatMap((kind) => (shed[kind] ?? []).map((item) => ({ ...item, kind })))
+        const flagged = facilities.filter((item) => boundaryMark(item.boundary)).length
+          + (boundaryMark(shed.gauge_boundary) ? 1 : 0)
+        const summary = facilities.length
+          ? `same HUC10${shed.huc10 ? ` ${shed.huc10}` : ''}: ${countOf(shed.intakes.length, WATERSHED_KIND_LABEL.intakes)} · ${countOf(shed.plants.length, WATERSHED_KIND_LABEL.plants)}${flagged ? ` · ${countOf(flagged, ['placement', 'placements'])} to check` : ''}`
+          : 'no same-watershed intake or plant recorded'
+        const gaugeMark = boundaryMark(shed.gauge_boundary)
+        return (
+          <li key={episode.canonical_event_id} data-testid={`river-rise-episode-${episode.site_no}`}>
+            <details>
+              <summary className="cursor-pointer">
+                {episode.name} · {pretty(episode.peak_class).toLowerCase()} · {episode.status} since {fmtDate(episode.onset)}
+                {episode.end ? `, ended ${fmtDate(episode.end)}` : ''} · {summary}
+              </summary>
+              {gaugeMark && (
+                <p className="mt-1 ml-4 text-amber-300" data-testid={`boundary-gauge-${episode.site_no}`}>
+                  Gauge {episode.site_no}: {gaugeMark}
+                </p>
+              )}
+              {facilities.length ? (
+                <ul className="mt-1 ml-4 list-disc space-y-0.5">
+                  {facilities.map((item) => {
+                    const mark = boundaryMark(item.boundary)
+                    return (
+                      <li key={item.id} data-testid={`watershed-link-${item.id}`}>
+                        <Link
+                          to={`/hydro-inventory?feature=${encodeURIComponent(item.id)}`}
+                          title={item.method}
+                          className="text-sky-300 underline-offset-2 hover:underline"
+                        >
+                          {item.id}
+                        </Link>
+                        {' '}({WATERSHED_KIND_LABEL[item.kind][0]})
+                        {mark && <span className="text-amber-300"> · {mark}</span>}
+                        {item.spatial_state && ` · edge records ${pretty(item.spatial_state).toLowerCase()}`}
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <p className="mt-1 ml-4">The ingest recorded no intake or plant in this gauge&apos;s HUC10.</p>
+              )}
+            </details>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 function RiverRisePanel({ up }) {
   const [risingOnly, setRisingOnly] = useState(false)
   const riseQuery = useRiverRise({ rising_only: risingOnly })
@@ -351,6 +479,12 @@ function RiverRisePanel({ up }) {
               Episode: {e.name} · {pretty(e.peak_class).toLowerCase()} since {fmtDate(e.onset)}{e.minor_within_60m ? ' · minor stage projected within 60 min' : ''}
             </div>
           ))}
+        </div>
+      )}
+      {(rise?.watershed || rise?.episodes?.length > 0) && (
+        <div className="mb-3 space-y-2 text-[11px] text-slate-400">
+          {rise.watershed && <WatershedNote watershed={rise.watershed} />}
+          {rise.episodes?.length > 0 && <RiverRiseEpisodes episodes={rise.episodes} />}
         </div>
       )}
       <PanelState

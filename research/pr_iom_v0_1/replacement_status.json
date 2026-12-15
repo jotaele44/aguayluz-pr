@@ -1,7 +1,7 @@
 {
   "schema_version": "aguayluz.pr-iom-replacement-status/v0.1",
   "investigation": "PR-IOM",
-  "captured_at": "2026-12-08",
+  "captured_at": "2026-12-14",
   "reading_rule": "Each entry is a later observation of a replacement or procurement programme for a registry component, in the source's own terms. A replacement programme is not evidence that the old component is obsolete, and a registry record's obsolescence_status is never changed from here. One component may have several entries.",
   "states": [
     "awarded",
@@ -12,7 +12,9 @@
     "reduced",
     "in_progress",
     "on_hold",
-    "completed"
+    "completed",
+    "funding_denied",
+    "pending_funding_approval"
   ],
   "state_meaning": {
     "awarded": "contract or purchase order signed (source's own term)",
@@ -23,7 +25,9 @@
     "reduced": "quantity cut in a later version of the funded list",
     "in_progress": "replacement under construction or partly installed",
     "on_hold": "replacement started and suspended",
-    "completed": "replacement in service"
+    "completed": "replacement in service",
+    "funding_denied": "the funding application covering the component was denied; an appeal or other funding is being sought",
+    "pending_funding_approval": "a funded project naming the facility awaits the funder's approval; component scope not itemised"
   },
   "entries": [
     {
@@ -82,6 +86,24 @@
     },
     {
       "component_id": "AYL_IOM_GEN_FY24CRP_20",
+      "observed_on": "2025-08-27",
+      "programme": "FEMA 673691 / PW 10710 (Critical Components)",
+      "state": "sole_source_review",
+      "detail": "Aguirre CC 2-3 'Turbine section Stage 1, 2 & 3': 'Sole Source', 'Legal Division'. Earliest retrieved listing.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2025-08",
+      "page": 28
+    },
+    {
+      "component_id": "AYL_IOM_GEN_FY24CRP_20",
+      "observed_on": "2025-09-26",
+      "programme": "FEMA 673691 / PW 10710 (Critical Components)",
+      "state": "sole_source_review",
+      "detail": "Unchanged: 'Sole Source', 'Legal Division'.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2025-09",
+      "page": 30
+    },
+    {
+      "component_id": "AYL_IOM_GEN_FY24CRP_20",
       "observed_on": "2026-02-27",
       "programme": "FEMA 673691 / PW 10710 (Critical Components)",
       "state": "sole_source_review",
@@ -106,6 +128,24 @@
       "detail": "Cambalache 13 kV generator breaker; procurement 221012, status Procurement.",
       "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-02",
       "page": 29
+    },
+    {
+      "component_id": "AYL_IOM_GEN_FY24CRP_42",
+      "observed_on": "2025-08-27",
+      "programme": "FEMA 673691 / PW 10710 (Critical Components)",
+      "state": "sole_source_review",
+      "detail": "Mayagüez DCS: 'Sole Source', 'Legal Division'. Earliest retrieved listing.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2025-08",
+      "page": 27
+    },
+    {
+      "component_id": "AYL_IOM_GEN_FY24CRP_42",
+      "observed_on": "2025-09-26",
+      "programme": "FEMA 673691 / PW 10710 (Critical Components)",
+      "state": "sole_source_review",
+      "detail": "Unchanged: 'Sole Source', 'Legal Division'.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2025-09",
+      "page": 30
     },
     {
       "component_id": "AYL_IOM_GEN_FY24CRP_42",
@@ -171,20 +211,20 @@
       "page": 25
     },
     {
-      "component_id": "AYL_IOM_PREPA_10YIP_OCB_COSTASUR_230",
-      "observed_on": "2026-07-28",
-      "programme": "LUMA BKRS P001 (Costa Sur, thirteen breakers)",
-      "state": "in_progress",
-      "detail": "Eight of thirteen breakers completed, one pending energization, four remaining; expected May 2027. The programme spans the 230 kV and 115 kV yards; breakers are not identified individually.",
-      "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-07",
-      "page": 25
-    },
-    {
       "component_id": "AYL_IOM_PREPA_10YIP_OCB_COSTASUR_115",
       "observed_on": "2026-07-28",
       "programme": "LUMA BKRS P001 (Costa Sur, thirteen breakers)",
       "state": "in_progress",
       "detail": "Same programme as the 230 kV record; breakers not identified individually.",
+      "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-07",
+      "page": 25
+    },
+    {
+      "component_id": "AYL_IOM_PREPA_10YIP_OCB_COSTASUR_230",
+      "observed_on": "2026-07-28",
+      "programme": "LUMA BKRS P001 (Costa Sur, thirteen breakers)",
+      "state": "in_progress",
+      "detail": "Eight of thirteen breakers completed, one pending energization, four remaining; expected May 2027. The programme spans the 230 kV and 115 kV yards; breakers are not identified individually.",
       "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-07",
       "page": 25
     },
@@ -205,6 +245,42 @@
       "detail": "Metal-clad switchgear at Lloréns TC 1118 under construction; expected December 2026.",
       "source_id": "PREB-MI20240005-COLLAB-REPORT-2026-07",
       "page": 22
+    },
+    {
+      "component_id": "AYL_IOM_PREPA_HYDRO_CAONILLAS1_GSU",
+      "observed_on": "2025-12-30",
+      "programme": "FEMA 728260, FAASt Caonillas Hydroelectric Power Plant I",
+      "state": "pending_funding_approval",
+      "detail": "Section 428 project, $3,611,152.00, 'Pending FEMA Approval'. The report does not say whether the scope includes the step-up transformers.",
+      "source_id": "PREPA-FEDERAL-FUNDING-REPORT-2025-12",
+      "page": 5
+    },
+    {
+      "component_id": "AYL_IOM_PREPA_HYDRO_YAUCO1_GOVERNOR",
+      "observed_on": "2025-12-30",
+      "programme": "FEMA 404 hydro retrofit, 15 projects (PREPA row 404-TBD-1)",
+      "state": "funding_denied",
+      "detail": "'FEMA response on Appeal received June 15, 2025. Project denied due mitigation alignment. Awaiting CDBG/PRDOH second appeal decision. Seeking new funding through DOE.' Yauco 1 is one of the 15 sites in the September 2024 description of this package; the report itself does not list sites.",
+      "source_id": "PREPA-FEDERAL-FUNDING-REPORT-2025-12",
+      "page": 5
+    },
+    {
+      "component_id": "AYL_IOM_PREPA_HYDRO_YAUCO1_RTU",
+      "observed_on": "2025-12-30",
+      "programme": "FEMA 404 hydro retrofit, 15 projects (PREPA row 404-TBD-1)",
+      "state": "funding_denied",
+      "detail": "'FEMA response on Appeal received June 15, 2025. Project denied due mitigation alignment. Awaiting CDBG/PRDOH second appeal decision. Seeking new funding through DOE.' Yauco 1 is one of the 15 sites in the September 2024 description of this package; the report itself does not list sites.",
+      "source_id": "PREPA-FEDERAL-FUNDING-REPORT-2025-12",
+      "page": 5
+    },
+    {
+      "component_id": "AYL_IOM_PREPA_HYDRO_YAUCO1_TURBINE",
+      "observed_on": "2025-12-30",
+      "programme": "FEMA 404 hydro retrofit, 15 projects (PREPA row 404-TBD-1)",
+      "state": "funding_denied",
+      "detail": "'FEMA response on Appeal received June 15, 2025. Project denied due mitigation alignment. Awaiting CDBG/PRDOH second appeal decision. Seeking new funding through DOE.' Yauco 1 is one of the 15 sites in the September 2024 description of this package; the report itself does not list sites.",
+      "source_id": "PREPA-FEDERAL-FUNDING-REPORT-2025-12",
+      "page": 5
     }
   ]
 }

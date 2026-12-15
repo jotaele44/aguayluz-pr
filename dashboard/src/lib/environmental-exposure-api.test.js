@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { getSolidWasteSites, SOLID_WASTE_KINDS } from './environmental-exposure-api'
+import { getSolidWasteClosure, getSolidWasteSites, SOLID_WASTE_KINDS } from './environmental-exposure-api'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -45,5 +45,24 @@ describe('getSolidWasteSites', () => {
   it('reports an empty list, never a partial success, when every request fails', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respond(500, {})))
     await expect(getSolidWasteSites()).resolves.toEqual({ total: 0, items: [] })
+  })
+})
+
+describe('getSolidWasteClosure', () => {
+  it('asks the one closure endpoint, read-only', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(respond(200, { result: 'OPEN' }))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(getSolidWasteClosure()).resolves.toEqual({ result: 'OPEN' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(new URL(url, 'http://x').pathname).toMatch(/\/environmental-exposure\/solid-waste-closure$/)
+    expect(init?.method ?? 'GET').toBe('GET')
+  })
+
+  it('reports null, never an empty table, when the API refuses or is unreachable', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respond(503, { detail: { error: 'solid_waste_closure_unavailable' } })))
+    await expect(getSolidWasteClosure()).resolves.toBeNull()
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network down')))
+    await expect(getSolidWasteClosure()).resolves.toBeNull()
   })
 })

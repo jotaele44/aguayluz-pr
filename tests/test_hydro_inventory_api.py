@@ -18,6 +18,7 @@ from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from aguayluz import hydro_inventory as hi  # noqa: E402
+from aguayluz import hydro_watershed as hw  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 AGUIRRE = "WELL:USGS:175947066130601"
@@ -27,7 +28,8 @@ AGUIRRE = "WELL:USGS:175947066130601"
 def data_dir(tmp_path, monkeypatch):
     shutil.copytree(REPO / "data" / "hydro", tmp_path / "hydro")
     (tmp_path / "geo").mkdir()
-    shutil.copy(REPO / "data" / "geo" / "pr_aquifers.geojson", tmp_path / "geo" / "pr_aquifers.geojson")
+    for name in ("pr_aquifers.geojson", "pr_watersheds.geojson"):  # the HUC10 check hashes the second
+        shutil.copy(REPO / "data" / "geo" / name, tmp_path / "geo" / name)
     monkeypatch.setattr(api, "DATA_DIR", tmp_path)
     monkeypatch.setattr(api, "_STORE", hi.InventoryStore())
     return tmp_path
@@ -119,3 +121,60 @@ def test_aquifer_series_reads_the_server_readings(data_dir):
         "membership_changed": False}
     assert "not a water-table elevation" in body["limits"]
     assert client().get("/hydro/aquifer-series", params={"aquifer": "WELL:USGS:175947066130601"}).status_code == 404
+
+
+PLANT = "PLANT:PRASA:WTP0000131CDM0701"
+GAUGE = "GAUGE:USGS:50093083"
+
+
+def test_summary_carries_the_committed_huc10_boundary_check(data_dir):
+    check = client().get("/hydro/inventory/summary").json()["huc10_check"]
+    assert check["current"] is True and all(i["matches_committed_file"] for i in check["inputs"])
+    assert check["wbd"]["matches_surface_receipt"] is True
+    assert check["wbd"]["byte_sha256"] == check["wbd"]["pinned_sha256"]
+    assert "codes" not in check["accuracy_codes"]
+    by_type, total = check["counts"]["by_type"], check["counts"]["total"]
+    assert total["located"] == sum(c["located"] for c in by_type.values())
+    for c in by_type.values():  # every placed feature has exactly one state
+        assert c["located"] == sum(v for k, v in c.items() if k != "located")
+    assert check["file"] == {"path": "data/hydro/huc10_boundary_check.json",
+                             "byte_sha256": hw.file_sha256(data_dir / "hydro" / "huc10_boundary_check.json"),
+                             "rows": check["file"]["rows"]}
+    assert "never exposure" in check["statement"]
+
+
+def test_feature_detail_carries_its_huc10_check(data_dir):
+    plant = client().get(f"/hydro/features/{PLANT}").json()["huc10_check"]
+    assert plant["state"] == "AGREES_NEAR_BOUNDARY" and plant["distance_m"] == 16.0
+    assert plant["nearest_other_huc10"] == "2101000205" and plant["accuracy_m"] is None
+    assert plant["current"] is True and plant["band_m"] >= 41.8
+    gauge = client().get(f"/hydro/features/{GAUGE}").json()["huc10_check"]
+    assert gauge["state"] == "DIFFERS_UNRESOLVED" and gauge["accuracy_code"] == "S"
+    assert gauge["accuracy_description"] == "Accurate to + or - 1 sec."
+    assert gauge["distance_m"] < gauge["accuracy_m"]
+    # A placed feature the check does not list agrees at both resolutions and is clear of the band.
+    assert client().get(f"/hydro/features/{AGUIRRE}").json()["huc10_check"] == {
+        "feature_id": AGUIRRE, "state": "AGREES", "band_m": plant["band_m"], "current": True,
+        "generated_at": plant["generated_at"]}
+
+
+def test_features_the_inventory_does_not_place_carry_no_huc10_check(data_dir):
+    assert client().get("/hydro/features/AQ:USGS_AQFR:110SCPL").json()["huc10_check"] is None
+    assert client().get("/hydro/features/WELL:SDWIS:PR0003373:1312").json()["huc10_check"] is None
+
+
+def test_a_changed_input_marks_the_check_stale(data_dir):
+    geo = data_dir / "geo" / "pr_watersheds.geojson"
+    geo.write_text(json.dumps(json.loads(geo.read_text())))  # same polygons, other bytes
+    check = client().get("/hydro/inventory/summary").json()["huc10_check"]
+    assert check["current"] is False
+    assert [i["path"] for i in check["inputs"] if not i["matches_committed_file"]] == ["data/geo/pr_watersheds.geojson"]
+    assert client().get(f"/hydro/features/{AGUIRRE}").json()["huc10_check"]["state"] == "NOT_CHECKED"
+    plant = client().get(f"/hydro/features/{PLANT}").json()["huc10_check"]
+    assert plant["state"] == "AGREES_NEAR_BOUNDARY" and plant["current"] is False
+
+
+def test_no_committed_check_means_no_check(data_dir):
+    (data_dir / "hydro" / "huc10_boundary_check.json").unlink()
+    assert client().get("/hydro/inventory/summary").json()["huc10_check"] is None
+    assert client().get(f"/hydro/features/{PLANT}").json()["huc10_check"] is None

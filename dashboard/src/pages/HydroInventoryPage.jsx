@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { AlertTriangle, Droplet, Factory, GitCompare, Layers, MapPinOff, Scale, Waves } from 'lucide-react'
 
 import ErrorBoundary from '@/components/ErrorBoundary'
@@ -134,6 +134,120 @@ function Tiles({ summary }) {
   )
 }
 
+// States of scripts/check_hydro_huc10_boundaries.py (src/aguayluz/hydro_watershed.py BOUNDARY_STATES).
+const HUC10_STATE = {
+  AGREES: 'HUC10 placement holds at full resolution',
+  AGREES_NEAR_BOUNDARY: 'Near a HUC10 boundary',
+  DIFFERS_SETTLED: 'The full-resolution WBD places it in another HUC10',
+  DIFFERS_UNRESOLVED: 'HUC10 placement unresolved',
+  ON_SHARED_EDGE: 'On a HUC10 boundary',
+  FULL_ONLY: 'Only the full-resolution WBD places it in a HUC10',
+  SIMPLIFIED_ONLY: 'Only the simplified polygons place it in a HUC10',
+  OUTSIDE_BOTH: 'Outside every HUC10',
+  NOT_CHECKED: 'Not checked against the current inventory',
+}
+const HUC10_COLUMNS = [
+  ['AGREES', 'Agrees'], ['AGREES_NEAR_BOUNDARY', 'Near a boundary'], ['DIFFERS_SETTLED', 'Differs, settled'],
+  ['DIFFERS_UNRESOLVED', 'Differs, unresolved'],
+]
+const HUC10_OTHER = ['ON_SHARED_EDGE', 'FULL_ONLY', 'SIMPLIFIED_ONLY', 'OUTSIDE_BOTH']
+const USGS_AGREES = {
+  both: 'agrees with both placements',
+  full: 'agrees with the full-resolution placement',
+  simplified: 'agrees with the simplified placement',
+  neither: 'names another HUC10',
+}
+
+// What the full-resolution HUC10 check says about one feature (GET /hydro/features/{id} huc10_check).
+function Huc10Check({ check }) {
+  if (!check) return null
+  const clear = check.state === 'AGREES'
+  const measured = check.distance_m != null
+  const fullHucs = check.full_huc10s ?? []
+  return (
+    <div role="note" aria-label="HUC10 boundary check" data-testid="feature-huc10-check"
+      className={cn('rounded border p-2 text-[11px]', clear ? 'border-slate-800 bg-slate-950/60 text-slate-300' : 'border-amber-500/30 bg-amber-500/10 text-amber-100/90')}>
+      <div className="font-medium">{HUC10_STATE[check.state] ?? check.state}</div>
+      {measured ? (
+        <ul className="mt-1 space-y-0.5">
+          <li>Full-resolution WBD: {fullHucs.length ? `HUC10 ${fullHucs.join(' and ')}` : 'no HUC10'} · inventory (simplified polygons): {check.simplified_huc10 ? `HUC10 ${check.simplified_huc10}` : 'no HUC10'}</li>
+          <li>{check.distance_m} m from HUC10 {check.nearest_other_huc10}{check.outline_m != null ? ` · ${check.outline_m} m from the island outline` : ''}</li>
+          <li>{check.accuracy_m != null
+            ? `Coordinates accurate to ±${check.accuracy_m} m (USGS code ${check.accuracy_code}: ${check.accuracy_description ?? ''})`
+            : check.accuracy_code
+              ? `USGS code ${check.accuracy_code}: ${check.accuracy_description ?? ''} (no figure published)`
+              : 'The source publishes no coordinate accuracy.'}</li>
+          {check.usgs_huc && <li>USGS publishes HUC {check.usgs_huc} for this site{check.usgs_agrees ? `, which ${USGS_AGREES[check.usgs_agrees]}` : ' (HUC8 only)'}.</li>}
+        </ul>
+      ) : clear ? (
+        <p className="mt-1">Both resolutions agree, and it is farther than {check.band_m} m (and than its published coordinate accuracy) from any other HUC10.</p>
+      ) : (
+        <p className="mt-1">The inventory changed after the check, so this feature may be new to it.</p>
+      )}
+      {check.current === false && <p className="mt-1">Checked against an older inventory; re-run scripts/check_hydro_huc10_boundaries.py.</p>}
+      <p className="mt-1 text-slate-400">Checked {String(check.generated_at ?? '').slice(0, 10)} against the full-resolution USGS WBD; simplification band {check.band_m} m. A placement check, not a flow path.</p>
+    </div>
+  )
+}
+
+// The check's provenance and counts, in Sources & coverage (GET /hydro/inventory/summary huc10_check).
+function Huc10CheckSummary({ check }) {
+  if (!check) {
+    return (
+      <div data-testid="huc10-boundary-check">
+        <div className="font-medium text-slate-300">HUC10 boundary check</div>
+        <p className="text-slate-400">No HUC10 boundary check is committed on this server. It is produced by scripts/check_hydro_huc10_boundaries.py.</p>
+      </div>
+    )
+  }
+  const byType = Object.entries(check.counts?.by_type ?? {})
+  const total = check.counts?.total ?? {}
+  const other = (c) => HUC10_OTHER.reduce((n, s) => n + (c[s] ?? 0), 0)
+  const stale = (check.inputs ?? []).filter((i) => i.matches_committed_file !== true)
+  const cross = Object.entries(check.usgs_huc_crosscheck ?? {})
+  return (
+    <div className="space-y-2" data-testid="huc10-boundary-check">
+      <div className="font-medium text-slate-300">HUC10 boundary check</div>
+      <p className="text-slate-400">
+        Every placed feature checked against the full-resolution USGS WBD HUC10 layer (sha256 {String(check.wbd?.byte_sha256 ?? '').slice(0, 12)}…,{' '}
+        {check.wbd?.matches_surface_receipt ? "the bytes the simplified polygons were made from" : 'not the pinned layer'}). Simplification band:{' '}
+        {check.band_m} m, the largest distance between a simplified and a full-resolution HUC10 boundary. Coordinate accuracy is read from USGS's code table; other sources publish none.
+      </p>
+      <div {...scrollRegion('HUC10 boundary check table')} className="overflow-x-auto">
+        <table className="w-full min-w-[720px] text-left" aria-label="HUC10 boundary check">
+          <thead className="text-[11px] uppercase tracking-wide text-slate-400">
+            <tr className="border-b border-slate-800">
+              <th className="py-2 pr-3 font-medium">Feature type</th><th className="py-2 pr-3 text-right font-medium">Located</th>
+              {HUC10_COLUMNS.map(([k, label]) => <th key={k} className="py-2 pr-3 text-right font-medium">{label}</th>)}
+              <th className="py-2 pr-3 text-right font-medium">Edge, coast or outside</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...byType, ['all', total]].map(([type, c]) => (
+              <tr key={type} className="border-b border-slate-900">
+                <th scope="row" className="py-1.5 pr-3 font-medium text-slate-200">{type === 'all' ? 'All placed features' : type.replace(/_/g, ' ')}</th>
+                <td className="py-1.5 pr-3 text-right text-slate-300">{c.located ?? 0}</td>
+                {HUC10_COLUMNS.map(([k]) => <td key={k} className="py-1.5 pr-3 text-right text-slate-300">{c[k] ?? 0}</td>)}
+                <td className="py-1.5 pr-3 text-right text-slate-300">{other(c)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {cross.length > 0 && (
+        <p className="text-slate-400">USGS's own published site HUC, compared and never used to place: {cross.map(([type, c]) =>
+          `${type.replace(/_/g, ' ')}s ${c.agrees_with_both ?? 0} agree with both, ${c.agrees_with_full ?? 0} with full resolution only, ${c.agrees_with_simplified ?? 0} with the simplified polygons only, ${c.agrees_with_neither ?? 0} with neither, ${c.huc8_only ?? 0} HUC8 only`).join('; ')}.</p>
+      )}
+      {stale.length > 0 ? (
+        <p role="status" className="text-amber-200/90">Changed since the check: {stale.map((i) => i.path).join(', ')}. Re-run scripts/check_hydro_huc10_boundaries.py.</p>
+      ) : (
+        <p className="text-slate-400">All {check.inputs?.length ?? 0} input files match what the check read.</p>
+      )}
+      <p className="text-slate-400">{check.file?.path} · sha256 {String(check.file?.byte_sha256 ?? '').slice(0, 12)}… · {check.file?.rows} listed features · checked {String(check.generated_at ?? '').slice(0, 10)}. {check.statement}</p>
+    </div>
+  )
+}
+
 function FeatureDetail({ id, onClose }) {
   const query = useHydroFeature(id)
   const data = query.data
@@ -152,6 +266,7 @@ function FeatureDetail({ id, onClose }) {
               {data.feature.monitoring && <Badge className={cn('mt-1', STATE_TONE[data.feature.monitoring.state])}>{STATE_LABEL[data.feature.monitoring.state]}{data.feature.monitoring.last_observed_date ? ` · ${data.feature.monitoring.last_observed_date}` : ''}</Badge>}
               {data.feature.feature_type === 'aquifer' && <p className="mt-1 text-[11px] text-slate-400">Wells: {data.member_wells.authoritative} assigned by a USGS aquifer code, {data.member_wells.polygon_only} only inside the mapped outline.</p>}
             </div>
+            <Huc10Check check={data.huc10_check} />
             <div>
               <div className="mb-1 font-medium text-slate-300">What each source says ({data.claims.length})</div>
               <ul className="space-y-1">
@@ -364,6 +479,7 @@ function SourcesPanel({ summary }) {
           </tbody>
         </table>
       </div>
+      <Huc10CheckSummary check={summary?.huc10_check} />
       {datum && (
         <p className="text-slate-400">Aquifer map datum: the file declares NAD27, which puts the island {datum.checks?.declared_nad27?.median_north_offset_m} m north of the coastline; read as {datum.used} it fits to a median of {datum.checks?.puerto_rico_1940?.median_m} m. The map is drawn with the datum that fits.</p>
       )}
@@ -383,7 +499,17 @@ export default function HydroInventoryPage() {
   const summaryQuery = useHydroSummary()
   const summary = summaryQuery.data
   const [section, setSection] = useState('aquifers')
-  const [selected, setSelected] = useState(null)
+  // The open feature lives in the URL (?feature=<id>) so other pages can link to it: an
+  // alert's intake or plant link opens its detail here. replace keeps Back on the page
+  // that linked in.
+  const [params, setParams] = useSearchParams()
+  const selected = params.get('feature')
+  const setSelected = useCallback((id) => setParams((prev) => {
+    const next = new URLSearchParams(prev)
+    if (id) next.set('feature', id)
+    else next.delete('feature')
+    return next
+  }, { replace: true }), [setParams])
   const readingsPresent = summary?.monitoring?.readings_present
 
   return (

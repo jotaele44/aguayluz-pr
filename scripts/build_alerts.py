@@ -49,15 +49,14 @@ _SRC = Path(__file__).resolve().parent.parent / "src"
 if _SRC.exists() and str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
-from aguayluz import hydro_inventory as hi  # noqa: E402
 from aguayluz.alert_promotion import (  # noqa: E402
     GENERATED_MARKERS,
     HydrometInputs,
     build_all_alerts,
     load_geo,
 )
-from aguayluz.alert_promotion.watershed import build_watershed_index  # noqa: E402
 from aguayluz.hazard_adapters import river_rise  # noqa: E402
+from aguayluz.hydro_watershed import load_watershed_index  # noqa: E402
 from aguayluz.hydromet import store as hydromet_store  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -134,15 +133,10 @@ def main() -> int:
 
     hydromet_dir = REPO_ROOT / args.hydromet_dir
     rise_config = river_rise.load_thresholds()
-    hydro_dir = REPO_ROOT / args.hydro_dir
-    gauge_features = hydro_dir / hi.FEATURES_FILE.format("gauge")
     # No gauge features means the inventory is absent: leave the watershed link unloaded
     # rather than report every site's HUC10 as unresolved.
-    watershed = build_watershed_index(
-        hi.read_jsonl(gauge_features),
-        hi.read_jsonl(hydro_dir / hi.FEATURES_FILE.format("intake"))
-        + hi.read_jsonl(hydro_dir / hi.FEATURES_FILE.format("treatment_plant")),
-    ) if gauge_features.is_file() else None
+    watershed_inputs = load_watershed_index(REPO_ROOT / args.hydro_dir)
+    watershed = watershed_inputs.index if watershed_inputs else None
     hydromet = HydrometInputs(
         records=hydromet_store.load_records(hydromet_dir),
         gauge_state=hydromet_store.load_gauge_state(hydromet_dir),

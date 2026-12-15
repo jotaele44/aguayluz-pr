@@ -4,6 +4,7 @@ import { axe } from 'vitest-axe'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import EnvironmentalExposurePage from '@/pages/EnvironmentalExposurePage'
+import CLOSURE_VIEW from '@/test/fixtures/solid-waste-closure-view.json'
 import {
   getEnvironmentalExposureIntegrity,
   getEnvironmentalExposureRelationships,
@@ -11,6 +12,7 @@ import {
   getHazardEvents,
   getHazardIntegrity,
   getHazardSummary,
+  getSolidWasteClosure,
   getSolidWasteSites,
 } from '@/lib/environmental-exposure-api'
 
@@ -24,6 +26,7 @@ vi.mock('@/lib/environmental-exposure-api', async (importOriginal) => ({
   getHazardEvents: vi.fn(),
   getHazardIntegrity: vi.fn(),
   getSolidWasteSites: vi.fn(),
+  getSolidWasteClosure: vi.fn(),
 }))
 
 // Shapes and values are rows from the committed registry (data/environmental_entities.jsonl).
@@ -93,6 +96,7 @@ beforeEach(() => {
   getHazardEvents.mockResolvedValue({ total: 0, items: [] })
   getHazardIntegrity.mockResolvedValue(null)
   getSolidWasteSites.mockResolvedValue({ total: 3, items: SITES })
+  getSolidWasteClosure.mockResolvedValue(CLOSURE_VIEW)
 })
 
 const section = () => screen.findByRole('region', { name: 'Solid-waste site registry' })
@@ -217,5 +221,26 @@ describe('EnvironmentalExposurePage solid-waste registry', () => {
     const region = await section()
     await within(region).findByText('Cayey Landfill')
     expect(await axe(container)).toHaveNoViolations()
+  })
+})
+
+describe('EnvironmentalExposurePage closure agreements', () => {
+  it('shows the closure section after the registry, from its own endpoint', async () => {
+    renderPage()
+    const registry = await section()
+    const closure = await screen.findByRole('region', { name: 'Solid-waste closure agreements' })
+    await within(closure).findByText('Toa Baja', { selector: 'td' })
+    expect(registry.compareDocumentPosition(closure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(getSolidWasteClosure).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the registry usable when the closure comparison cannot be loaded', async () => {
+    getSolidWasteClosure.mockResolvedValue(null)
+    renderPage()
+    const registry = await section()
+    await within(registry).findByText('Cayey Landfill')
+    expect(within(registry).queryByRole('alert')).toBeNull()
+    const closure = await screen.findByRole('region', { name: 'Solid-waste closure agreements' })
+    expect(await within(closure).findByRole('alert')).toBeInTheDocument()
   })
 })
