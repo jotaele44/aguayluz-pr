@@ -6,14 +6,25 @@ Rows are copied from ``data/hydro/`` via ``tests/fixtures/usgs_river_rise/hydro/
 from __future__ import annotations
 
 import hashlib
+import json
+import math
 import shutil
+from collections import Counter
 from pathlib import Path
+
+import pytest
 
 from aguayluz import hydro_inventory as hi
 from aguayluz.hydro_watershed import (
+    BOUNDARY_CHECK_FILE,
+    BOUNDARY_CHECK_SCHEMA,
+    BOUNDARY_STATES,
     INVENTORY_FILES,
+    NOT_CHECKED,
     SOURCE_SYSTEM,
+    load_boundary_check,
     load_watershed_index,
+    usgs_gauge_feature_id,
 )
 
 REPO = Path(__file__).resolve().parents[1]
@@ -65,3 +76,89 @@ def test_a_missing_facility_file_counts_as_empty(tmp_path):
     plants = inputs.files["treatment_plant"]
     assert (plants.rows, plants.byte_sha256) == (0, hashlib.sha256(b"").hexdigest())
     assert [f.feature_type for f in inputs.index.resolve("50111315")[1]] == ["intake", "intake"]
+
+
+# --------------------------------------------- full-resolution HUC10 boundary check
+
+COMMITTED = REPO / "data" / "hydro"
+
+
+def test_gauge_feature_ids_follow_the_usgs_site_convention():
+    rows = hi.read_jsonl(COMMITTED / INVENTORY_FILES["gauge"])
+    sited = [r for r in rows if r.get("site_no")]
+    assert sited and all(r["feature_id"] == usgs_gauge_feature_id(str(r["site_no"])) for r in sited)
+
+
+def test_the_committed_boundary_check_is_internally_consistent():
+    doc = json.loads((COMMITTED / BOUNDARY_CHECK_FILE).read_text())
+    assert doc["schema_version"] == BOUNDARY_CHECK_SCHEMA
+    band = doc["band_m"]
+    # The band is the largest simplified-vs-full Hausdorff distance, rounded up to 0.1 m.
+    assert band == math.ceil(max(doc["hausdorff_m_by_huc10"].values()) * 10) / 10
+    listed: Counter[tuple[str, str]] = Counter()
+    for row in doc["rows"]:
+        state, distance, accuracy = row["state"], row["distance_m"], row["accuracy_m"]
+        assert state in BOUNDARY_STATES
+        listed[(row["feature_type"], state)] += 1
+        if state.startswith("DIFFERS"):
+            assert distance <= band  # the Hausdorff bound: a difference lies inside the band
+            settled = accuracy is not None and accuracy < distance
+            assert settled == (state == "DIFFERS_SETTLED")
+        if state == "AGREES_NEAR_BOUNDARY":
+            assert distance <= max(band, accuracy or 0)
+        if state == "AGREES":  # listed only because USGS's own HUC disagrees with both
+            # Raw distance > threshold; stored to 0.1 m, so ≥ (the threshold is on that grid).
+            assert distance >= max(band, accuracy or 0) and row["usgs_agrees"] == "neither"
+    by_type = doc["counts"]["by_type"]
+    total: Counter[str] = Counter()
+    for kind, counts in by_type.items():
+        assert counts["located"] == sum(v for k, v in counts.items() if k != "located")
+        for state in BOUNDARY_STATES[1:]:  # every state but AGREES is listed row by row
+            assert counts.get(state, 0) == listed[(kind, state)]
+        total.update(counts)
+    assert dict(total) == doc["counts"]["total"]
+
+
+def _hydro_with_check(tmp_path: Path, rows: list[dict], **header: object) -> Path:
+    hydro = tmp_path / "hydro"
+    shutil.copytree(HYDRO, hydro)
+    inputs = [{"path": f"data/hydro/{name}", "byte_sha256": hashlib.sha256((hydro / name).read_bytes()).hexdigest()}
+              for name in INVENTORY_FILES.values()]
+    doc = {"schema_version": BOUNDARY_CHECK_SCHEMA, "band_m": 41.9, **header, "inputs": inputs, "rows": rows}
+    (hydro / BOUNDARY_CHECK_FILE).write_text(json.dumps(doc))
+    return hydro
+
+
+# CONSTRUCTED verdict for a fixture plant (the committed check lists none of them).
+NEAR = {"feature_id": "PLANT:PRASA:WTP0000004CDM0701", "state": "AGREES_NEAR_BOUNDARY", "distance_m": 12.5}
+
+
+def test_a_current_check_lists_its_rows_and_reads_unlisted_features_as_agrees(tmp_path):
+    hydro = _hydro_with_check(tmp_path, [NEAR])
+    check = load_boundary_check(hydro)
+    assert check is not None and check.current and check.band_m == 41.9
+    assert check.boundary(NEAR["feature_id"]) == NEAR
+    assert check.boundary("GAUGE:USGS:50111315") == {"feature_id": "GAUGE:USGS:50111315", "state": "AGREES"}
+    assert check.file.byte_sha256 == hashlib.sha256((hydro / BOUNDARY_CHECK_FILE).read_bytes()).hexdigest()
+    assert load_watershed_index(hydro).boundary == check
+
+
+def test_a_changed_or_missing_input_makes_the_check_stale(tmp_path):
+    hydro = _hydro_with_check(tmp_path, [NEAR])
+    (hydro / "features_intake.jsonl").write_bytes((hydro / "features_intake.jsonl").read_bytes() + b"\n")
+    (hydro / "features_treatment_plant.jsonl").unlink()
+    check = load_boundary_check(hydro)
+    assert not check.current
+    assert {i["path"]: i["matches_committed_file"] for i in check.inputs} == {
+        "data/hydro/features_gauge.jsonl": True, "data/hydro/features_intake.jsonl": False,
+        "data/hydro/features_treatment_plant.jsonl": None}
+    # An unlisted feature may be new to the inventory now; a listed row is still what was found.
+    assert check.boundary("GAUGE:USGS:50111315")["state"] == NOT_CHECKED
+    assert check.boundary(NEAR["feature_id"]) == NEAR
+
+
+def test_no_check_or_another_schema(tmp_path):
+    assert load_boundary_check(HYDRO) is None and load_watershed_index(HYDRO).boundary is None
+    hydro = _hydro_with_check(tmp_path, [], schema_version="aguayluz.hydro-huc10-boundary-check/v0")
+    with pytest.raises(ValueError, match="expected aguayluz.hydro-huc10-boundary-check/v1"):
+        load_boundary_check(hydro)
