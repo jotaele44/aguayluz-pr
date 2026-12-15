@@ -21,6 +21,16 @@ Per run:
    ``data/river_rise_state.jsonl`` with a 25-point 15-minute grid.
 4. A RAPID or FLASH rise opens a ``USGS_RISE:`` episode; revisions only on escalation,
    the first projected minor-stage crossing, or closure.
+5. Each episode revision gets a ``SAME_WATERSHED`` edge (``POINT_IN_POLYGON``) to every
+   located PRASA intake and filtration plant in the gauge's HUC10, from the hydro feature
+   inventory (``--hydro-dir``, default ``<data-dir>/hydro``). The edge cites the inventory
+   files it was read from by their byte SHA-256. Retained revisions written before an edge
+   existed get it on the next run. Same watershed only: not a flow path, never exposure.
+   While the inventory's full-resolution HUC10 boundary check
+   (``huc10_boundary_check.json``) matches every file it read, a new edge also records
+   ``spatial_state`` (``FULLY_WITHIN`` when both ends are clear of every other HUC10,
+   ``UNRESOLVED`` otherwise) and each end's distance, and cites the check. Edges already
+   on the plane are not rewritten.
 
 Rise episodes promote to WEATHER_HAZARD alerts in
 :mod:`aguayluz.alert_promotion.river_rise` once calibration enables promotion.
@@ -50,9 +60,17 @@ from aguayluz.hazard_plane import (  # noqa: E402
     EvidenceClass,
     HazardRecord,
     HazardRelationship,
+    Manifestation,
     RecordStatus,
     RelationshipType,
+    SpatialState,
     source_arithmetic,
+)
+from aguayluz.hydro_watershed import SOURCE_SYSTEM as INVENTORY_SYSTEM  # noqa: E402
+from aguayluz.hydro_watershed import (  # noqa: E402
+    WatershedInputs,
+    load_watershed_index,
+    usgs_gauge_feature_id,
 )
 from aguayluz.hydromet import store  # noqa: E402
 from aguayluz.outdoor.runner import Built, RunContext, base_parser, iso, run_ingest  # noqa: E402
@@ -61,6 +79,10 @@ SOURCE_ID = "usgs_river_rise"
 SOURCE_SYSTEM = "USGS Water Data OGC API (continuous)"
 STATE_FILE = "river_rise_state.jsonl"
 MAX_PAGES = 20
+#: Manifestation namespace and authority for the hydro-inventory files a SAME_WATERSHED
+#: edge cites (``HYDROMET:hydro_inventory:<sha>``).
+INVENTORY_SOURCE_ID = "hydro_inventory"
+INVENTORY_AUTHORITY = "AguaYLuz hydro feature inventory (WBD HUC10 point-in-polygon placement)"
 
 
 def _key(pcode: str, page: int) -> str:
@@ -162,6 +184,148 @@ def _relationships(record: HazardRecord, asset_id: str | None, binding: Any,
             spatial_state=binding.spatial_state,
         ))
     return rels
+
+
+def _inventory_url(path: Path, data_dir: Path) -> str:
+    """Where the file lives in the repository: repo-relative, or ``data/…`` for a data dir elsewhere."""
+    resolved = path.resolve()
+    if resolved.is_relative_to(REPO):
+        return resolved.relative_to(REPO).as_posix()
+    if resolved.is_relative_to(data_dir.resolve()):
+        return (Path("data") / resolved.relative_to(data_dir.resolve())).as_posix()
+    return resolved.as_posix()
+
+
+#: Key of the boundary-check manifestation among the inventory manifestations.
+BOUNDARY_KEY = "huc10_boundary_check"
+
+
+def boundary_check_state(inputs: WatershedInputs) -> str:
+    """``current`` when the full-resolution check matches every file it read, else ``stale`` or ``absent``."""
+    if inputs.boundary is None:
+        return "absent"
+    return "current" if inputs.boundary.current else "stale"
+
+
+def _inventory_manifestations(inputs: WatershedInputs, now: datetime,
+                              data_dir: Path) -> dict[str, Manifestation]:
+    """One manifestation per inventory file, hashing the exact bytes the index was built from.
+
+    The HUC10 boundary check is included only while it is current, since only then does an
+    edge use it. No snapshot is kept: the files are committed, so git history holds every
+    hashed version.
+    """
+    files = dict(inputs.files)
+    if inputs.boundary is not None and inputs.boundary.current:
+        files[BOUNDARY_KEY] = inputs.boundary.file
+    return {
+        key: store.freeze_bytes(
+            INVENTORY_SOURCE_ID, file.payload,
+            source_authority=INVENTORY_AUTHORITY, source_system=INVENTORY_SYSTEM,
+            source_record_id=file.path.name, source_url=_inventory_url(file.path, data_dir),
+            retrieved_at=now, record_count=file.rows,
+        )
+        for key, file in files.items()
+    }
+
+
+def _boundary_phrase(verdict: dict[str, Any], band_m: float) -> str:
+    """How far a placement is from another HUC10, as the full-resolution check found it."""
+    if verdict.get("distance_m") is None:
+        return f"farther than {band_m} m from another HUC10"
+    phrase = f"{verdict['state']}, {verdict['distance_m']} m from HUC10 {verdict['nearest_other_huc10']}"
+    if verdict.get("accuracy_m") is not None:
+        phrase += f", coordinates ±{verdict['accuracy_m']} m"
+    return phrase
+
+
+def _watershed_relationships(record: HazardRecord, inputs: WatershedInputs,
+                             manifestations: dict[str, Manifestation]) -> list[HazardRelationship]:
+    """``SAME_WATERSHED`` edges from a rise revision to the intakes and plants in its HUC10.
+
+    Both ends were placed by point-in-polygon in the same WBD HUC10 polygon, so the evidence
+    is ``POINT_IN_POLYGON`` and the edge cites the gauge file and the facility's file. It
+    says nothing about flow direction, exposure or effect.
+
+    While the full-resolution boundary check is current, the edge also records its verdict:
+    ``spatial_state`` is ``FULLY_WITHIN`` when both ends are ``AGREES`` (same HUC10 at both
+    resolutions, clear of the simplification band and of the coordinates' published accuracy)
+    and ``UNRESOLVED`` otherwise; the method gives each end's distance, and the edge cites
+    the check. With no check, or a stale one, ``spatial_state`` stays unset.
+    """
+    site = record.source_record_id
+    huc10, facilities = inputs.index.resolve(site)
+    if not huc10:
+        return []
+    gauge = manifestations["gauge"].manifestation_id
+    check = inputs.boundary if inputs.boundary is not None and inputs.boundary.current else None
+    gauge_verdict = check.boundary(usgs_gauge_feature_id(site)) if check else None
+    edges = []
+    for facility in facilities:
+        cites = [gauge, manifestations[facility.feature_type].manifestation_id]
+        method = (f"hydro inventory: USGS {site} and {facility.feature_type} {facility.feature_id} "
+                  f"both point-in-polygon in WBD HUC10 {huc10} (simplified polygons); "
+                  "same watershed, not a flow path")
+        state = None
+        if check is not None and gauge_verdict is not None:
+            verdict = check.boundary(facility.feature_id)
+            clear = gauge_verdict["state"] == verdict["state"] == "AGREES"
+            state = SpatialState.FULLY_WITHIN if clear else SpatialState.UNRESOLVED
+            method += (f"; full-resolution WBD check: gauge {_boundary_phrase(gauge_verdict, check.band_m)}; "
+                       f"{facility.feature_type} {_boundary_phrase(verdict, check.band_m)}")
+            cites.append(manifestations[BOUNDARY_KEY].manifestation_id)
+        edges.append(HazardRelationship(
+            relationship_id=store.relationship_id(record.record_id, "SAME_WATERSHED", facility.feature_id),
+            subject_id=record.record_id,
+            predicate=RelationshipType.SAME_WATERSHED,
+            object_id=facility.feature_id,
+            object_kind=EntityKind.FACILITY,
+            evidence_class=EvidenceClass.POINT_IN_POLYGON,
+            source_manifestation_ids=cites,
+            effective_from=record.observed_from,
+            method=method,
+            spatial_state=state,
+        ))
+    return edges
+
+
+def _add_watershed_edges(ctx: RunContext, built: Built, loaded: list[HazardRecord],
+                         pruned_events: set[str]) -> dict[str, Any]:
+    """Add the missing SAME_WATERSHED edges for this run's revisions and the retained ones.
+
+    An edge id is fixed by revision, predicate and facility, so an edge already on the plane
+    is never re-added and a second run adds nothing. Only the inventory manifestations that a
+    new edge cites are added.
+    """
+    inputs = load_watershed_index(ctx.args.hydro_dir or (ctx.paths.data_dir / "hydro"))
+    if inputs is None:
+        return {"inventory": "absent", "boundary_check": "absent", "edges_added": 0, "backfilled": 0,
+                "sites_unresolved": []}
+    manifestations = _inventory_manifestations(inputs, ctx.now, ctx.paths.data_dir)
+    known = {r.relationship_id for r in store.load_relationships(ctx.paths.data_dir)}
+    known.update(r.relationship_id for r in built.relationships)
+    new_ids = {r.record_id for r in built.records}
+    revisions = [r for r in loaded if r.canonical_event_id.startswith(adapter.CANONICAL_PREFIX)
+                 and r.canonical_event_id not in pruned_events] + built.records
+    added = backfilled = 0
+    unresolved: set[str] = set()
+    cited: set[str] = set()
+    for record in revisions:
+        if inputs.index.resolve(record.source_record_id)[0] is None:
+            unresolved.add(record.source_record_id)
+            continue
+        for edge in _watershed_relationships(record, inputs, manifestations):
+            if edge.relationship_id in known:
+                continue
+            known.add(edge.relationship_id)
+            built.relationships.append(edge)
+            cited.update(edge.source_manifestation_ids)
+            added += 1
+            if record.record_id not in new_ids:
+                backfilled += 1
+    built.manifestations.extend(m for m in manifestations.values() if m.manifestation_id in cited)
+    return {"inventory": "present", "boundary_check": boundary_check_state(inputs), "edges_added": added,
+            "backfilled": backfilled, "sites_unresolved": sorted(unresolved)}
 
 
 def _nwps_summary(nwps: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -322,6 +486,11 @@ def build(ctx: RunContext, responses: list) -> Built:
         return record.effective_to is None or record.effective_to >= cutoff
 
     built.retain_event = retain
+    # Events this run's retention drops take their edges with them: do not backfill those.
+    superseded_now = {r.supersedes_record_id for r in built.records}
+    pruned_events = {event_id for event_id, head in store.current_by_event(records, adapter.CANONICAL_PREFIX).items()
+                     if head.record_id not in superseded_now and not retain(head)}
+    watershed = _add_watershed_edges(ctx, built, records, pruned_events)
     built.arithmetic = source_arithmetic(collected.source, collected.retained,
                                          collected.excluded, collected.unresolved)
     rising = sorted(f"{r['site_no']} {r['rise_class']}" for r in built.state_rows
@@ -335,6 +504,7 @@ def build(ctx: RunContext, responses: list) -> Built:
         "new_revisions": len(built.records),
         "latency_minutes_p50": _percentile(latencies, 50),
         "latency_minutes_p90": _percentile(latencies, 90),
+        "watershed": watershed,
         "promotion_enabled": bool((config.get("promotion") or {}).get("enabled")),
         "calibration_status": (config.get("calibration") or {}).get("status"),
     }
@@ -355,6 +525,9 @@ def _parser():
     ap.add_argument("--municipios", type=Path, default=None)
     ap.add_argument("--history-hours", type=float, default=None,
                     help="window to read (default: the registry's window_hours)")
+    ap.add_argument("--hydro-dir", type=Path, default=None,
+                    help="hydro feature inventory for SAME_WATERSHED edges "
+                         "(default <data-dir>/hydro; absent means no edges)")
     return ap
 
 

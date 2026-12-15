@@ -187,7 +187,11 @@ corpus is real public data, with some sources external or point-in-time.
   paragraph with how it was verified, and each row says what kind of date EPA's table shows (an order's cessation
   deadline for 6, a closure-completion date for 2, a capacity estimate with no fixed date for 2, a reported
   completion for 2) and whether the clause covers the whole landfill or only a named part (4 rows). Category ids are
-  unchanged. ECHO silently ignores its
+  unchanged. `GET /environmental-exposure/solid-waste-closure` re-verifies that file (both ledgers close, every
+  citation resolves to a clause of its own municipality's documents) and the Environmental Exposure page shows it
+  read-only in a "Closure agreements" section: the 12 rows, the freshness of each source, the ledger, and per
+  row the cited clauses and the document behind them. It never says either source is wrong or states a landfill's
+  status today, and a file that fails its checks is shown as an alert with a retry button, never as rows. ECHO silently ignores its
   `p_naics` filter and its case service drops filters it does not know, so every ECHO query
   carries a filtered-versus-unfiltered control. Accepted sites export as `landfill_site`
   entities. The records are served by `GET /environmental-exposure/entities`, and the
@@ -256,6 +260,17 @@ product role remain intact. See the [architecture](docs/electricity/ADR-0001-nat
 [requirement ledger](docs/electricity/requirements.v1.json) and
 [validation/recovery runbook](docs/electricity/OPERATIONS.md).
 
+## Infrastructure obsolescence ledger
+
+The **Infrastructure Obsolescence** page (`/pr-iom`, listed under Electricity
+Intelligence) shows the PR-IOM-001 research package
+([`research/pr_iom_v0_1/`](research/pr_iom_v0_1/README.md)) read-only:
+component records transcribed from public PREB, Genera and PREPA filings,
+replacement and funding status, the FEMA PW 10710 component list, unit-level
+manufacturer candidates, the Spiderweb-PR binding request and SHA-256 source
+receipts. Nothing is verified past `O0_UNVERIFIED`, no manufacturer is verified,
+and no coordinates are served.
+
 ## Desktop app
 
 Double-click launchers at the repo root start the local desktop app (first run
@@ -293,7 +308,9 @@ plus a `manifest.json` validated against the vendored hub schema
 how that is known. For a hydromet source that is its run receipt
 (`data/hydromet_receipts.json`) or the latest retrieval in
 `data/hydromet_manifestations.jsonl`, whichever is more recent; a hydromet source with
-neither (for example AirNow before an API key exists) is reported as not recorded. Every
+neither (for example AirNow before an API key exists) is reported as not recorded. The
+committed hydro inventory files that river-rise `SAME_WATERSHED` edges cite are derived
+inputs (`HYDROMET_DERIVED_SYSTEMS`), not sources, so they never get a row. Every
 hazard-advisory and environmental-exposure source is reported as not recorded
 (`tests/test_federation_source_monitors.py`).
 

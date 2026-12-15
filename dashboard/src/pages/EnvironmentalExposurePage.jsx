@@ -3,6 +3,7 @@ import { Activity, AlertTriangle, Database, GitBranch, ShieldCheck } from 'lucid
 
 import ErrorBoundary from '@/components/ErrorBoundary'
 import PageHeader from '@/components/common/PageHeader'
+import SolidWasteClosure from '@/components/environmental/SolidWasteClosure'
 import {
   getEnvironmentalExposureIntegrity,
   getEnvironmentalExposureRelationships,
@@ -388,6 +389,8 @@ export default function EnvironmentalExposurePage() {
               )}
 
               <SolidWasteSites summary={summary} onRetry={() => summaryQuery.refetch()} />
+
+              <SolidWasteClosure />
 
               <section className="rounded-lg border border-slate-800 bg-slate-900/60">
                 <div className="border-b border-slate-800 px-4 py-3">

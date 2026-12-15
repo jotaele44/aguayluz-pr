@@ -311,6 +311,9 @@
           "tests/test_luma_status_changes.py",
           "tests/test_miluma_schema_evidence.py"
         ],
+        "unit": [
+          "dashboard/src/pages/AlertDetailPage.test.jsx"
+        ],
         "e2e": [
           "dashboard/tests/gui-parity.spec.mjs"
         ]
@@ -1272,7 +1275,7 @@
       "classification": "analysis",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "Read-only, fail-closed environmental source→pathway→receptor graph. It preserves existing utility/regulatory identities, exposes provenance and causal state, and prohibits proximity/name-only evidence from becoming causal attribution.",
+      "rationale": "Read-only, fail-closed environmental source\u2192pathway\u2192receptor graph. It preserves existing utility/regulatory identities, exposes provenance and causal state, and prohibits proximity/name-only evidence from becoming causal attribution.",
       "backend": {
         "files": [
           "server/backend/environmental_exposure_api.py",
@@ -1376,7 +1379,7 @@
       "classification": "internal",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "Bounded keyless EPA LMOP and ECHO ingestion that freezes the Puerto Rico solid-waste (landfill) site registry (ADR-0004), with ECHO enforcement cases and facility reports kept as RAW rows and candidate bindings only and feeds the existing Environmental Exposure graph. It is an internal producer workflow run on demand to refresh a hash-pinned snapshot, not a second user control surface: the records are read through the existing GET /environmental-exposure/entities endpoint and listed, read-only, in the Solid-waste sites section of the Environmental Exposure page (covered by the environmental-exposure-graph capability). RAW source rows stay apart from canonical records, cross-source matches stay CANDIDATE_NOT_IDENTITY, a filter the source silently ignores fails closed, and the result is always OPEN. EPA's September 2016 closure table is compared with the LMOP records by a second on-demand script, with every disagreement kept as a contradiction and no entity, geometry or event changed; the 14 agreement documents it links are read clause by clause from a curated, validated input that fails closed.",
+      "rationale": "Bounded keyless EPA LMOP and ECHO ingestion that freezes the Puerto Rico solid-waste (landfill) site registry (ADR-0004), with ECHO enforcement cases and facility reports kept as RAW rows and candidate bindings only and feeds the existing Environmental Exposure graph. It is an internal producer workflow run on demand to refresh a hash-pinned snapshot, not a second user control surface: the records are read through the existing GET /environmental-exposure/entities endpoint and listed, read-only, in the Solid-waste sites section of the Environmental Exposure page (covered by the environmental-exposure-graph capability). RAW source rows stay apart from canonical records, cross-source matches stay CANDIDATE_NOT_IDENTITY, a filter the source silently ignores fails closed, and the result is always OPEN. EPA's September 2016 closure table is compared with the LMOP records by a second on-demand script, with every disagreement kept as a contradiction and no entity, geometry or event changed; the 14 agreement documents it links are read clause by clause from a curated, validated input that fails closed. Those readings are shown, read-only, in the Closure agreements section of the Environmental Exposure page (the solid-waste-closure-readings capability).",
       "backend": {
         "files": [
           "src/aguayluz/solid_waste.py",
@@ -1450,6 +1453,60 @@
           "tests/test_solid_waste_closure.py",
           "tests/test_solid_waste_enforcement.py",
           "tests/test_solid_waste_registry.py"
+        ]
+      }
+    },
+    {
+      "id": "solid-waste-closure-readings",
+      "classification": "analysis",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "Read-only view of EPA's September 2016 closure table against the solid-waste registry, with the 14 agreement documents read clause by clause. The page shows the committed comparison as it stands: every contradiction retained, no category id renamed, the result always OPEN, and nothing stating a landfill's status today. Each row opens to the cited clauses (paragraph, page, verification mode) and the source document with its link and SHA-256, and the part-against-facility caveat carries its tier and confidence. Freshness is shown (EPA fact sheet date, agreements index last-updated, LMOP release, date the documents were read). The API re-verifies the committed file before serving it (schema versions, row counts, both ledgers close, every citation resolves to a clause of its own municipality's documents) and answers 503 with a reason code instead of a partial or empty 200; the page then shows an alert with a retry control rather than rows, and does the same for a response whose own integrity block does not close.",
+      "backend": {
+        "files": [
+          "server/backend/environmental_exposure_api.py",
+          "server/backend/app.py",
+          "src/aguayluz/solid_waste_closure_view.py"
+        ],
+        "endpoints": [
+          "GET /environmental-exposure/solid-waste-closure"
+        ],
+        "symbols": [
+          "server/backend/environmental_exposure_api.py:environmental_exposure_solid_waste_closure",
+          "src/aguayluz/solid_waste_closure_view.py:ClosureViewError",
+          "src/aguayluz/solid_waste_closure_view.py:build_closure_view"
+        ]
+      },
+      "frontend": {
+        "routes": [
+          "/environmental-exposure"
+        ],
+        "e2e_routes": [
+          "/environmental-exposure"
+        ],
+        "components": [
+          "dashboard/src/lib/environmental-exposure-api.js",
+          "dashboard/src/components/environmental/SolidWasteClosure.jsx",
+          "dashboard/src/pages/EnvironmentalExposurePage.jsx",
+          "dashboard/src/components/layout/Sidebar.jsx"
+        ],
+        "discoverability": [
+          "dashboard/src/components/layout/Sidebar.jsx"
+        ]
+      },
+      "tests": {
+        "backend": [
+          "tests/test_solid_waste_closure_api.py"
+        ],
+        "contract": [
+          "tests/test_solid_waste_closure_view.py",
+          "tests/test_gui_parity.py",
+          "dashboard/src/components/environmental/SolidWasteClosure.test.jsx",
+          "dashboard/src/pages/EnvironmentalExposurePage.test.jsx",
+          "dashboard/src/lib/environmental-exposure-api.test.js"
+        ],
+        "e2e": [
+          "dashboard/tests/solid-waste-closure.spec.mjs"
         ]
       }
     },
@@ -1662,7 +1719,7 @@
       "classification": "internal",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "Offline-first Puerto Rico Department of Health annual drinking-water artifact freeze, immutable page-evidence audit, OCR evidence derivation, and EPA SDWIS reconciliation feeding the existing Environmental Exposure hazard plane. The source-freeze, page-evidence audit, OCR derivation, PRDOH structural/internal closure, SDWIS sentinel adjudication, downstream immutable-residue adjudication, and PRDOH↔SDWIS candidate/revision/set-algebra validators are CI/provenance infrastructure rather than operator features: the freeze captures official Salud bytes (kept separate from derived OCR) and a bounded EPA violations-member manifestation, while user consumption remains on the existing Environmental Exposure hazard surface, so no duplicate route or terminal workflow is required. Unfrozen locators remain explicit BLOCKED/PRESENT states; PRDOH page renders are evidence-only and extraction rows remain CANDIDATE_UNVERIFIED until separate review; federal snapshots preserve PWSID/VIOLATION_ID revision identity and cannot substitute for the state annual-report manifestation. Canonical identity remains stable-ID-only; shorthand and OCR-assisted composites remain discovery-only.",
+      "rationale": "Offline-first Puerto Rico Department of Health annual drinking-water artifact freeze, immutable page-evidence audit, OCR evidence derivation, and EPA SDWIS reconciliation feeding the existing Environmental Exposure hazard plane. The source-freeze, page-evidence audit, OCR derivation, PRDOH structural/internal closure, SDWIS sentinel adjudication, downstream immutable-residue adjudication, and PRDOH\u2194SDWIS candidate/revision/set-algebra validators are CI/provenance infrastructure rather than operator features: the freeze captures official Salud bytes (kept separate from derived OCR) and a bounded EPA violations-member manifestation, while user consumption remains on the existing Environmental Exposure hazard surface, so no duplicate route or terminal workflow is required. Unfrozen locators remain explicit BLOCKED/PRESENT states; PRDOH page renders are evidence-only and extraction rows remain CANDIDATE_UNVERIFIED until separate review; federal snapshots preserve PWSID/VIOLATION_ID revision identity and cannot substitute for the state annual-report manifestation. Canonical identity remains stable-ID-only; shorthand and OCR-assisted composites remain discovery-only.",
       "backend": {
         "files": [
           "src/aguayluz/hazard_adapters/sdwa_drinking_water.py"
@@ -1789,7 +1846,7 @@
       "classification": "analysis",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "Puerto Rico NOAA/NWS hydrometeorological observations (NWPS river/reservoir gauge flood status; Stage IV daily rainfall summarised per municipio over HRAP cells) frozen with byte SHA-256 provenance, source arithmetic and evidence-classed bindings to USGS_ assets (stable ID) and municipios (point-in-polygon + source alias; raster cell centres in polygon). The NWS Hydromet page exposes results, freshness, failures and a guarded refresh per source; the map shows gauges by flood category and a Stage IV rainfall municipio fill; gauge flood episodes and heavy-rain days promote into WEATHER_HAZARD alerts. Observations are hazard context, not confirmed impact. The outdoor-condition sources (NWS Surf Zone Forecast, NWS marine-zone alerts for PR waters, NDBC/CARICOOS buoys, EPA UV index per municipio, NWS gridded heat index per municipio, and the key-gated AirNow AQI) are registry entries on the same plane: the NWS Hydromet page lists each with its freshness, arithmetic, failure and a guarded refresh, and rip current risk High and PR marine alerts promote into WEATHER_HAZARD alerts (src/aguayluz/alert_promotion/outdoor.py). USGS river stage rate of rise (scripts/ingest_usgs_river_rise.py) grades every stream gauge each refresh; the NWS Hydromet page lists every site's rise, latency, projection and a 6-hour sparkline with the calibration state, and rapid/flash rise episodes promote into WEATHER_HAZARD alerts (src/aguayluz/alert_promotion/river_rise.py) once calibration enables promotion. Each rise alert also links the located PRASA intakes and filtration plants in the gauge's HUC10 from the hydro feature inventory (same watershed, not a flow path), adding intake_dependency only when an intake shares that HUC10.",
+      "rationale": "Puerto Rico NOAA/NWS hydrometeorological observations (NWPS river/reservoir gauge flood status; Stage IV daily rainfall summarised per municipio over HRAP cells) frozen with byte SHA-256 provenance, source arithmetic and evidence-classed bindings to USGS_ assets (stable ID) and municipios (point-in-polygon + source alias; raster cell centres in polygon). The NWS Hydromet page exposes results, freshness, failures and a guarded refresh per source; the map shows gauges by flood category and a Stage IV rainfall municipio fill; gauge flood episodes and heavy-rain days promote into WEATHER_HAZARD alerts. Observations are hazard context, not confirmed impact. The outdoor-condition sources (NWS Surf Zone Forecast, NWS marine-zone alerts for PR waters, NDBC/CARICOOS buoys, EPA UV index per municipio, NWS gridded heat index per municipio, and the key-gated AirNow AQI) are registry entries on the same plane: the NWS Hydromet page lists each with its freshness, arithmetic, failure and a guarded refresh, and rip current risk High and PR marine alerts promote into WEATHER_HAZARD alerts (src/aguayluz/alert_promotion/outdoor.py). USGS river stage rate of rise (scripts/ingest_usgs_river_rise.py) grades every stream gauge each refresh; the NWS Hydromet page lists every site's rise, latency, projection and a 6-hour sparkline with the calibration state, and rapid/flash rise episodes promote into WEATHER_HAZARD alerts (src/aguayluz/alert_promotion/river_rise.py) once calibration enables promotion. Each rise alert also links the located PRASA intakes and filtration plants in the gauge's HUC10 from the hydro feature inventory (src/aguayluz/hydro_watershed.py; same watershed, not a flow path), adding intake_dependency only when an intake shares that HUC10; the alert detail page opens those links on the Hydro Inventory page. The ingest also records each rise revision's SAME_WATERSHED edges (POINT_IN_POLYGON) on the plane, citing the inventory files by byte SHA-256, and backfills retained revisions; the NWS Hydromet river-rise panel lists every episode with those recorded intakes and plants (each opening on the Hydro Inventory page), the cited files with whether each still matches the committed file, and the last run's watershed outcome (GET /hydromet/river-rise episodes[].watershed and watershed). While the hydro inventory's full-resolution HUC10 boundary check is current, new SAME_WATERSHED edges also record spatial_state (FULLY_WITHIN when the gauge and the facility are both clear of every other HUC10, UNRESOLVED otherwise) and cite the check; edges already on the plane are never rewritten. The river-rise panel marks each gauge and facility the check does not find clear (distance, position accuracy or that none is published), shows the spatial_state each edge recorded, and cites the check with its SHA-256, band and any changed inputs (GET /hydromet/river-rise boundary, gauge_boundary and watershed.boundary_check).",
       "backend": {
         "files": [
           "server/backend/hydromet_api.py",
@@ -1810,7 +1867,7 @@
           "src/aguayluz/hazard_adapters/nws_surf_zone.py",
           "src/aguayluz/hazard_adapters/river_rise.py",
           "src/aguayluz/alert_promotion/river_rise.py",
-          "src/aguayluz/alert_promotion/watershed.py"
+          "src/aguayluz/hydro_watershed.py"
         ],
         "endpoints": [
           "GET /hydromet/gauges",
@@ -1966,10 +2023,16 @@
           "src/aguayluz/alert_promotion/river_rise.py:flash_flood_windows",
           "src/aguayluz/alert_promotion/river_rise.py:river_rise_alert",
           "src/aguayluz/alert_promotion/river_rise.py:river_rise_alerts",
-          "src/aguayluz/alert_promotion/watershed.py:WatershedFacility",
-          "src/aguayluz/alert_promotion/watershed.py:WatershedIndex",
-          "src/aguayluz/alert_promotion/watershed.py:build_watershed_index",
-          "server/backend/hydromet_api.py:hydromet_river_rise"
+          "src/aguayluz/hydro_watershed.py:InventoryFile",
+          "src/aguayluz/hydro_watershed.py:WatershedFacility",
+          "src/aguayluz/hydro_watershed.py:WatershedIndex",
+          "src/aguayluz/hydro_watershed.py:WatershedInputs",
+          "src/aguayluz/hydro_watershed.py:build_watershed_index",
+          "src/aguayluz/hydro_watershed.py:load_watershed_index",
+          "server/backend/hydromet_api.py:hydromet_river_rise",
+          "src/aguayluz/hydro_watershed.py:BoundaryCheck",
+          "src/aguayluz/hydro_watershed.py:load_boundary_check",
+          "src/aguayluz/hydro_watershed.py:usgs_gauge_feature_id"
         ]
       },
       "analysis": {
@@ -2044,7 +2107,8 @@
           "scripts/calibrate_river_rise.py:write_config",
           "scripts/calibrate_river_rise.py:main",
           "scripts/calibrate_river_rise.py:corroborating_product",
-          "scripts/calibrate_river_rise.py:load_nws_products"
+          "scripts/calibrate_river_rise.py:load_nws_products",
+          "scripts/ingest_usgs_river_rise.py:boundary_check_state"
         ]
       },
       "frontend": {
@@ -2088,7 +2152,8 @@
           "tests/test_hazard_adapter_river_rise.py",
           "tests/test_ingest_usgs_river_rise.py",
           "tests/test_calibrate_river_rise.py",
-          "tests/test_alert_promotion_river_rise.py"
+          "tests/test_alert_promotion_river_rise.py",
+          "tests/test_hydro_watershed.py"
         ],
         "unit": [
           "dashboard/src/pages/HydrometPage.test.jsx",
@@ -2279,12 +2344,13 @@
       "classification": "analysis",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "The reconciled inventory of Puerto Rico's aquifers, wells, springs, stream reaches, canals, watercourses, waterbodies, wetlands, reservoirs, dams, intakes, treatment and wastewater plants, pump stations, tanks, non-PRASA community water systems, gauges and watersheds, shown on the Hydro Inventory page and used by the Monitoring page's groundwater series. Every source statement (USGS HA 730-N polygons and text, USGS aquifer codes, USGS monitoring locations, the Water Quality Portal, EPA SDWIS, USGS GNIS, USGS NHD and WBD, NOAA NWPS, DRNA PIRA 2016, PRASA's public May 2020 facility layer, the USACE National Inventory of Dams, EPA ECHO NPDES permits, FEMA Region 2's non-PRASA sites and the USFWS National Wetlands Inventory) is kept as a claim; claims merge into one feature only on a published identifier, and name or distance matches are listed as candidates, so counts are shown as a range. Source disagreements are listed unresolved. Each well's monitoring state is computed per request from the reading files on the server, and a server without them says so. Read-only by design: the ingests (scripts/ingest_hydro_aquifers.py, scripts/ingest_hydro_sites.py, scripts/ingest_hydro_names.py, scripts/ingest_hydro_nhd.py, scripts/ingest_hydro_infrastructure.py, scripts/ingest_hydro_wetlands.py) and scripts/build_hydro_inventory.py are run by a maintainer, and their outputs are committed, so no normal user path requires a terminal. Controls: section buttons, a well search and source filter with paging, opening a feature's detail, Retry after a failed load, and on Monitoring an aquifer filter with an opt-in toggle for wells that are only inside the mapped outline. Loading, error-with-retry, empty, readings-absent, unlocated-well and unnamed-polygon states are rendered and unit-tested. On Monitoring, choosing an aquifer also shows the aquifer depth anomaly: the median of each contributing well's monthly departure from its own calendar-month median, parameter 72019 only, at least five years per baseline and three wells per point, with membership changes marked; wells USGS assigns to another aquifer are never pooled in, it is labelled as not a water-table elevation or storage estimate, and nothing alerts on it. Monitoring's map workspace draws only source geometry (aquifers, watersheds, waterbodies, stream reaches and canals and NWI wetlands loaded per HUC8, located wells, springs, gauges, NID dams, treatment plants, pump stations and tanks) with per-layer toggles, and reports a layer that fails to load.",
+      "rationale": "The reconciled inventory of Puerto Rico's aquifers, wells, springs, stream reaches, canals, watercourses, waterbodies, wetlands, reservoirs, dams, intakes, treatment and wastewater plants, pump stations, tanks, non-PRASA community water systems, gauges and watersheds, shown on the Hydro Inventory page and used by the Monitoring page's groundwater series. Every source statement (USGS HA 730-N polygons and text, USGS aquifer codes, USGS monitoring locations, the Water Quality Portal, EPA SDWIS, USGS GNIS, USGS NHD and WBD, NOAA NWPS, DRNA PIRA 2016, PRASA's public May 2020 facility layer, the USACE National Inventory of Dams, EPA ECHO NPDES permits, FEMA Region 2's non-PRASA sites and the USFWS National Wetlands Inventory) is kept as a claim; claims merge into one feature only on a published identifier, and name or distance matches are listed as candidates, so counts are shown as a range. Source disagreements are listed unresolved. Each well's monitoring state is computed per request from the reading files on the server, and a server without them says so. Read-only by design: the ingests (scripts/ingest_hydro_aquifers.py, scripts/ingest_hydro_sites.py, scripts/ingest_hydro_names.py, scripts/ingest_hydro_nhd.py, scripts/ingest_hydro_infrastructure.py, scripts/ingest_hydro_wetlands.py) and scripts/build_hydro_inventory.py are run by a maintainer, and their outputs are committed, so no normal user path requires a terminal. Controls: section buttons, a well search and source filter with paging, opening a feature's detail, Retry after a failed load, and on Monitoring an aquifer filter with an opt-in toggle for wells that are only inside the mapped outline. Loading, error-with-retry, empty, readings-absent, unlocated-well and unnamed-polygon states are rendered and unit-tested. On Monitoring, choosing an aquifer also shows the aquifer depth anomaly: the median of each contributing well's monthly departure from its own calendar-month median, parameter 72019 only, at least five years per baseline and three wells per point, with membership changes marked; wells USGS assigns to another aquifer are never pooled in, it is labelled as not a water-table elevation or storage estimate, and nothing alerts on it. Monitoring's map workspace draws only source geometry (aquifers, watersheds, waterbodies, stream reaches and canals and NWI wetlands loaded per HUC8, located wells, springs, gauges, NID dams, treatment plants, pump stations and tanks) with per-layer toggles, and reports a layer that fails to load. Every HUC10 placement is also checked against the full-resolution WBD HUC10 layer (scripts/check_hydro_huc10_boundaries.py, run by a maintainer, ledger committed as data/hydro/huc10_boundary_check.json): the same hash-pinned bytes the simplified polygons came from, a 41.9 m simplification band, USGS coordinate-accuracy codes where published, and USGS's own site HUC compared but never used to place. A feature's detail shows its check (state, both placements, distance to the nearest other HUC10, accuracy or that none is published), and Sources & coverage shows the source hash and pin match, the band, the counts by type and state, the USGS cross-check, and any input that changed since the check (unlisted features then read not checked). No HUC10 is changed by it.",
       "backend": {
         "files": [
           "server/backend/hydro_inventory_api.py",
           "server/backend/app.py",
-          "src/aguayluz/hydro_inventory.py"
+          "src/aguayluz/hydro_inventory.py",
+          "src/aguayluz/hydro_watershed.py"
         ],
         "endpoints": [
           "GET /hydro/aquifer-series",
@@ -2352,7 +2418,12 @@
           "src/aguayluz/hydro_inventory.py:wells_in_aquifer",
           "src/aguayluz/hydro_inventory.py:write_claims",
           "src/aguayluz/hydro_inventory.py:write_fail_receipt",
-          "src/aguayluz/hydro_inventory.py:write_jsonl"
+          "src/aguayluz/hydro_inventory.py:write_jsonl",
+          "src/aguayluz/hydro_watershed.py:BoundaryCheck",
+          "src/aguayluz/hydro_watershed.py:load_boundary_check",
+          "src/aguayluz/hydro_watershed.py:file_sha256",
+          "src/aguayluz/hydro_watershed.py:resolve_data_path",
+          "src/aguayluz/hydro_inventory.py:cached_file_sha256"
         ]
       },
       "analysis": {
@@ -2363,7 +2434,8 @@
           "scripts/ingest_hydro_names.py",
           "scripts/ingest_hydro_nhd.py",
           "scripts/ingest_hydro_sites.py",
-          "scripts/ingest_hydro_wetlands.py"
+          "scripts/ingest_hydro_wetlands.py",
+          "scripts/check_hydro_huc10_boundaries.py"
         ],
         "symbols": [
           "scripts/build_hydro_inventory.py:asset_ids_by_site",
@@ -2416,7 +2488,15 @@
           "scripts/ingest_hydro_wetlands.py:acquire",
           "scripts/ingest_hydro_wetlands.py:main",
           "scripts/ingest_hydro_wetlands.py:nwi_claims",
-          "scripts/ingest_hydro_wetlands.py:write_tiles"
+          "scripts/ingest_hydro_wetlands.py:write_tiles",
+          "scripts/check_hydro_huc10_boundaries.py:CheckError",
+          "scripts/check_hydro_huc10_boundaries.py:data_path",
+          "scripts/check_hydro_huc10_boundaries.py:wbd_pin",
+          "scripts/check_hydro_huc10_boundaries.py:accuracy_radii",
+          "scripts/check_hydro_huc10_boundaries.py:check",
+          "scripts/check_hydro_huc10_boundaries.py:render",
+          "scripts/check_hydro_huc10_boundaries.py:verify",
+          "scripts/check_hydro_huc10_boundaries.py:main"
         ]
       },
       "frontend": {
@@ -2453,7 +2533,9 @@
           "tests/test_ingest_hydro_names.py",
           "tests/test_ingest_hydro_nhd.py",
           "tests/test_ingest_hydro_sites.py",
-          "tests/test_ingest_hydro_wetlands.py"
+          "tests/test_ingest_hydro_wetlands.py",
+          "tests/test_check_hydro_huc10_boundaries.py",
+          "tests/test_hydro_watershed.py"
         ],
         "unit": [
           "dashboard/src/components/AquiferSeriesChart.test.jsx",
@@ -2464,6 +2546,69 @@
         "e2e": [
           "dashboard/tests/hydro-inventory.spec.mjs",
           "dashboard/tests/gui-parity.spec.mjs"
+        ]
+      }
+    },
+    {
+      "id": "pr-iom-obsolescence-ledger",
+      "classification": "analysis",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "The PR-IOM-001 infrastructure obsolescence ledger (research/pr_iom_v0_1), shown on the Infrastructure Obsolescence page under Electricity Intelligence: component records transcribed from public PREB, Genera and PREPA filings, replacement and funding status, the FEMA PW 10710 critical-component list with its stated total checked against its line sum, unit-level manufacturer candidates, the Spiderweb-PR binding request, and the SHA-256 source receipts. Every record stays O0_UNVERIFIED and the server refuses to serve one that is not (500 INVARIANT_BROKEN); manufacturer candidates are only ever CANDIDATE and never a record's manufacturer; location keys are stripped server-side, so no coordinates leave the backend; raw documents are not served. A server without the package answers 503 PACKAGE_ABSENT_ON_SERVER and the page says so instead of showing an empty ledger. Read-only by design: the package is researched and edited by a maintainer and committed, so no normal user path requires a terminal. Controls: section tabs, a class filter on the component records, source links, and Retry after a failed load. Loading, error-with-retry, absent-package and empty states are rendered and unit-tested.",
+      "backend": {
+        "files": [
+          "server/backend/pr_iom_api.py",
+          "server/backend/app.py"
+        ],
+        "endpoints": [
+          "GET /pr-iom/binding-request",
+          "GET /pr-iom/components",
+          "GET /pr-iom/manufacturer-candidates",
+          "GET /pr-iom/pw10710",
+          "GET /pr-iom/replacement-status",
+          "GET /pr-iom/sources",
+          "GET /pr-iom/summary"
+        ],
+        "symbols": [
+          "server/backend/pr_iom_api.py:InvariantBroken",
+          "server/backend/pr_iom_api.py:PackageAbsent",
+          "server/backend/pr_iom_api.py:pr_iom_binding_request",
+          "server/backend/pr_iom_api.py:pr_iom_components",
+          "server/backend/pr_iom_api.py:pr_iom_manufacturer_candidates",
+          "server/backend/pr_iom_api.py:pr_iom_pw10710",
+          "server/backend/pr_iom_api.py:pr_iom_replacement_status",
+          "server/backend/pr_iom_api.py:pr_iom_sources",
+          "server/backend/pr_iom_api.py:pr_iom_summary"
+        ]
+      },
+      "frontend": {
+        "routes": [
+          "/pr-iom"
+        ],
+        "e2e_routes": [
+          "/pr-iom"
+        ],
+        "components": [
+          "dashboard/src/components/layout/Sidebar.jsx",
+          "dashboard/src/lib/pr-iom-api.js",
+          "dashboard/src/pages/PrIomPage.jsx"
+        ],
+        "discoverability": [
+          "dashboard/src/components/layout/Sidebar.jsx"
+        ]
+      },
+      "tests": {
+        "backend": [
+          "tests/test_pr_iom_api.py"
+        ],
+        "contract": [
+          "tests/test_pr_iom.py"
+        ],
+        "unit": [
+          "dashboard/src/pages/PrIomPage.test.jsx"
+        ],
+        "e2e": [
+          "dashboard/tests/pr-iom.spec.mjs"
         ]
       }
     },

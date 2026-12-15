@@ -598,6 +598,14 @@ HYDROMET_SOURCE_SYSTEMS = {
     "AirNow API (observation/latLong/current)": "airnow",
     "USGS Water Data OGC API (continuous)": "usgs_river_rise",
 }
+# Repository-derived inputs the hydromet plane cites as evidence, which are not monitored
+# sources: an edge cites the committed file it was computed from (for example a river-rise
+# episode's SAME_WATERSHED edge cites the hydro inventory files). They never produce a
+# source_monitors row. Pinned the same way: each string is the SOURCE_SYSTEM constant of the
+# module named, and tests/test_federation_source_monitors.py checks both.
+HYDROMET_DERIVED_SYSTEMS = {
+    "Hydro feature inventory (data/hydro)": "src/aguayluz/hydro_watershed.py",
+}
 _RECEIPT_ATTEMPT_STATUS = {"PASS": "success", "FAIL": "failure"}
 _CADENCE_WINDOWS = {
     "realtime": 3600, "hourly": 3600, "daily": 86400, "weekly": 7 * 86400,
