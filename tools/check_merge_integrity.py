@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
 """Fail on what a conflict resolution that keeps both sides leaves behind.
 
+Rendered from thehub-pr/federation-templates/baseline/check_merge_integrity.py.
+Do not hand-edit - template-drift.yml fails the build if you do. Change the
+template in the hub and re-render (tools/render_federation_templates.py).
+
 A merge that resolves a conflict by keeping both sides (``git merge-file
---union`` does exactly this) is harmless where the two sides only added
-lines, but where both changed the same lines it keeps both versions. In
-2026-11 that broke three JSON files on main (#453) and, twice, left an object
-with two ``"rationale"`` keys: valid JSON, but a parser keeps only the last
-one, so the other text was silently lost.
+--union`` does exactly this, and so can a web conflict editor) is harmless
+where the two sides only added lines, but where both changed the same lines it
+keeps both versions. In the federation that has left JSON that no longer
+parses, objects with two ``"rationale"`` or ``"source_commit"`` keys (valid
+JSON, but a parser keeps only the last one, so the other value is silently
+lost) and capability lists missing the separator between two entries, on the
+``main`` branch of four repositories, while each branch looked like any other
+red CI run.
 
 This checks every tracked file, with the standard library only:
 
@@ -16,7 +23,13 @@ This checks every tracked file, with the standard library only:
   ``>>>>>>> ``), and no bare ``=======`` line outside Markdown, where it can
   underline a heading.
 
-``dashboard/scripts/check-merge-integrity.mjs`` covers the JavaScript side.
+An empty (zero-byte) file is skipped: a merge that keeps both sides only ever
+adds lines, so it cannot produce one, and some repositories keep empty JSON
+captures whose hashes are pinned as evidence.
+
+A repository may add its own checks for other languages next to this one;
+aguayluz-pr also parses its JavaScript with the parser its dashboard build
+already ships.
 
 Usage: ``python tools/check_merge_integrity.py [--root PATH]``. Exit status 1
 when anything is found. Under GitHub Actions each finding is also printed as
@@ -104,6 +117,8 @@ def check_markers(text: str, suffix: str) -> list[tuple[int, str]]:
 
 def check_file(path: Path) -> list[tuple[int, str]]:
     data = path.read_bytes()
+    if not data:
+        return []  # empty: a keep-both merge only adds lines, so it never makes one
     if b"\0" in data[:8192]:
         return []  # binary
     try:
