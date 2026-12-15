@@ -46,6 +46,13 @@ export async function getSolidWasteSites() {
   }
 }
 
+// EPA's closure table against the LMOP registry, with what the agreement documents say, read-only.
+// null means "could not be loaded or failed its own checks": callers show an error, never an empty table.
+export const getSolidWasteClosure = () => getJSON(
+  '/environmental-exposure/solid-waste-closure',
+  null,
+)
+
 export const getEnvironmentalExposureRelationships = (filters = {}) => getJSON(
   `/environmental-exposure/relationships${qs(filters)}`,
   { total: 0, items: [] },

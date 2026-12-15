@@ -2,7 +2,7 @@
 
 - Status: Proposed
 - Date: 2026-11-05
-- Last amended: 2026-12-11 (the 14 EPA agreement documents read and recorded per row; before that, 2026-12-07: hub ADR statuses recorded against `thehub-pr` at `9092f70`; see git history)
+- Last amended: 2026-12-14 (the closure comparison is shown read-only on the Environmental Exposure page; before that, 2026-12-11: the 14 EPA agreement documents read and recorded per row; before that, 2026-12-07: hub ADR statuses recorded against `thehub-pr` at `9092f70`; see git history)
 - Scope: `aguayluz-pr` registry. Cross-references hub ADR 0006, 0008, 0009 and 0013 (`thehub-pr/docs/adr/`) and `spiderweb-pr/docs/REPO_BOUNDARY.md`.
 
 ## Context
@@ -70,6 +70,7 @@ The first release of this comparison said the dates inside the agreement documen
 - **Vega Baja** paragraph 53 records the operator's intention to take Florida's waste (tier T1 for the intention). That a contract was signed or performed is shown by neither document.
 - **Reading notes.** Toa Baja's 2008 order (document 12) numbers its cessation clauses paragraph 63; paragraph 68 is the numbering of the Consent Order that the Amendment (document 13) amends, and is not borrowed. Santa Isabel's paragraph 53.b is in the 2011 administrative order on consent (Docket RCRA-02-2011-7303) that begins on page 5 of the PDF the index lists as a Modification. Juncos paragraph 79 is on printed page 13; the PDF's pages 15 and 16 are two scans of that page. The parties each document names are recorded as that document states them (for example the Puerto Rico Land Authority is the only respondent in Toa Baja's 2008 order) and are not a finding of who owns or operates a landfill today.
 - **Still not covered:** EPA's current position (the fact sheet is a 2016 table and EPA's later letters are not among the 14 documents); extensions agreed in writing outside the 14; documents 4 and 14 are scans, their clauses carry the IMAGE or OCR mark recorded in the readings, and the 2026-12-11 re-check did not re-examine them. The EPA index page's whole-HTML hash is not stable across fetches, so the parsed "Last updated" date and the ordered 14 title and link pairs, not the page hash, are what a later re-read should compare.
+- **Where it is shown.** `GET /environmental-exposure/solid-waste-closure` re-verifies the committed comparison before serving it (schema versions, row counts, both ledgers close, every citation resolves to a clause of its own municipality's documents) and answers 503 with a reason code rather than a partial result. The Environmental Exposure page shows it read-only in a "Closure agreements" section, with the freshness of each source and, per row, the cited clauses and their documents. It adds no claim: contradictions stay retained, category ids unchanged, the result OPEN.
 
 ## Imagery
 
