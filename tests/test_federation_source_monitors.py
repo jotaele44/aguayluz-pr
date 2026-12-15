@@ -28,6 +28,10 @@ def _hydromet_sources() -> list[dict]:
     return json.loads((REPO / "config/hydromet_sources.v1.json").read_text())["sources"]
 
 
+def _hydro_ids() -> set[str]:
+    return {s["source_id"] for s in _hydromet_sources()}
+
+
 def _registry_ids() -> list[str]:
     hydro = [s["source_id"] for s in json.loads((REPO / "config/hydromet_sources.v1.json").read_text())["sources"]]
     families = []
@@ -71,9 +75,34 @@ def test_one_row_per_registered_source_on_committed_data():
 def test_every_committed_manifestation_system_is_mapped():
     systems = {json.loads(line).get("source_system")
                for line in (REPO / "data/hydromet_manifestations.jsonl").read_text().splitlines() if line.strip()}
-    assert systems <= set(fe.HYDROMET_SOURCE_SYSTEMS), systems - set(fe.HYDROMET_SOURCE_SYSTEMS)
+    known = set(fe.HYDROMET_SOURCE_SYSTEMS) | set(fe.HYDROMET_DERIVED_SYSTEMS)
+    assert systems <= known, systems - known
     hydro_ids = {s["source_id"] for s in json.loads((REPO / "config/hydromet_sources.v1.json").read_text())["sources"]}
     assert set(fe.HYDROMET_SOURCE_SYSTEMS.values()) <= hydro_ids
+
+
+def _declared_source_system(path: Path) -> list[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return [n.value.value for n in tree.body
+            if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant)
+            and isinstance(n.value.value, str)
+            and any(isinstance(t, ast.Name) and t.id == "SOURCE_SYSTEM" for t in n.targets)]
+
+
+def test_derived_systems_match_their_modules_and_are_not_monitored_sources():
+    # A derived system is cited evidence (a committed repository file), never a source the
+    # export reports as monitored, so it must not share a string with a monitored one.
+    assert not set(fe.HYDROMET_DERIVED_SYSTEMS) & set(fe.HYDROMET_SOURCE_SYSTEMS)
+    for system, module in fe.HYDROMET_DERIVED_SYSTEMS.items():
+        assert _declared_source_system(REPO / module) == [system], module
+
+
+def test_a_derived_manifestation_never_counts_as_a_source_success(tmp_path):
+    (derived,) = fe.HYDROMET_DERIVED_SYSTEMS
+    data = _data(tmp_path, None, [{"source_system": derived, "retrieved_at_utc": "2026-11-10T00:00:00Z"}])
+    rows = fe.build_source_monitors(NOW, data_root=data)
+    assert len(rows) == len(_registry_ids())
+    assert all(r["last_success_at"] is None for r in rows if r["source_ref"] in _hydro_ids())
 
 
 def test_hydromet_source_systems_match_the_ingest_scripts():
@@ -83,11 +112,7 @@ def test_hydromet_source_systems_match_the_ingest_scripts():
     # is covered too, and so are extra, missing and misattributed entries.
     declared: dict[str, str] = {}
     for src in _hydromet_sources():
-        tree = ast.parse((REPO / src["refresh_script"]).read_text(encoding="utf-8"))
-        values = [n.value.value for n in tree.body
-                  if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant)
-                  and isinstance(n.value.value, str)
-                  and any(isinstance(t, ast.Name) and t.id == "SOURCE_SYSTEM" for t in n.targets)]
+        values = _declared_source_system(REPO / src["refresh_script"])
         assert len(values) == 1, f"{src['refresh_script']} must define one module-level SOURCE_SYSTEM string"
         declared[src["source_id"]] = values[0]
     assert len(set(declared.values())) == len(declared), "two sources share a source_system"

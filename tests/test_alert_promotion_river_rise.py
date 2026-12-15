@@ -29,10 +29,10 @@ from aguayluz.alert_promotion.river_rise import (
     flash_flood_windows,
     river_rise_alerts,
 )
-from aguayluz.alert_promotion.watershed import WatershedIndex, build_watershed_index
 from aguayluz.alert_validation import validate_alerts
 from aguayluz.hazard_adapters import nwps_gauges
 from aguayluz.hazard_adapters import river_rise as rr
+from aguayluz.hydro_watershed import WatershedIndex, build_watershed_index
 from aguayluz.impact import build_asset_index
 
 FIXTURES = Path(__file__).parent / "fixtures"

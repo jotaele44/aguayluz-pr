@@ -45,6 +45,22 @@ test('Hydro Inventory is reachable from the sidebar and shows coverage, aquifers
   expect(failures, failures.join('\n')).toEqual([])
 })
 
+test('a ?feature= link (an alert\'s intake link) opens that PRASA intake\'s detail', async ({ page, request }) => {
+  const failures = trackRuntimeFailures(page)
+  const intakes = await (await request.get(`${backendUrl}/hydro/features?type=intake&source=prasa_facilities&limit=1`)).json()
+  expect(intakes.total).toBeGreaterThan(0)
+  const intake = intakes.items[0]
+  expect(intake.feature_id).toMatch(/^INTAKE:PRASA:/)
+  await page.goto(`/hydro-inventory?feature=${encodeURIComponent(intake.feature_id)}`, { waitUntil: 'domcontentloaded' })
+  const detail = page.getByTestId('feature-detail')
+  await expect(detail).toBeVisible()
+  await expect(detail).toContainText(intake.feature_id)
+  await page.getByRole('button', { name: 'Close detail' }).click()
+  await expect(detail).toHaveCount(0)
+  await expect(page).toHaveURL(/\/hydro-inventory\/?$/)
+  expect(failures, failures.join('\n')).toEqual([])
+})
+
 test('groundwater series on Monitoring can be filtered by aquifer', async ({ page, request }) => {
   const failures = trackRuntimeFailures(page)
   const wells = await (await request.get(`${backendUrl}/hydro/aquifer-wells?aquifer=AQ:USGS_AQFR:110SCPL`)).json()

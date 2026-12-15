@@ -63,7 +63,10 @@ with a FAIL receipt. A record revision is written only when the *material state*
 
 - `data/hydromet_records.jsonl` — `HazardRecord` revisions (family `HYDROMETEOROLOGY`)
 - `data/hydromet_relationships.jsonl` — bindings
-- `data/hydromet_manifestations.jsonl` — frozen responses, pruned to those still referenced
+- `data/hydromet_manifestations.jsonl` — frozen responses, plus the committed hydro-inventory
+  files a river-rise `SAME_WATERSHED` edge cites (`source_system` "Hydro feature inventory
+  (data/hydro)": cited evidence, not a monitored source, so `source_monitors` never reports
+  it), pruned to those still referenced
 - `data/hydromet_receipts.json` — last attempt / last success per source (also the run
   receipts behind each hydromet row of the `source_monitors` federation export stream)
 - `data/nwps_gauge_state.jsonl` — current per-gauge snapshot
@@ -154,12 +157,20 @@ calibration and limits are in [`RIVER_RISE_MONITORING.md`](RIVER_RISE_MONITORING
 | Readings | `GET https://api.waterdata.usgs.gov/ogcapi/v0/collections/continuous/items` — PR bbox, 00065 then 00060, last 6 h |
 | Registry | `config/hydromet_sources.v1.json` (`usgs_river_rise`: cadence 15 min, stale after 2 h) |
 | Thresholds | `config/river_rise_thresholds.v1.json` (classes, per-site overrides, calibration, `promotion.enabled`) |
-| Ingest | `scripts/ingest_usgs_river_rise.py` (`--src`, `--data-dir`, `--now`, `--dry-run`) |
+| Ingest | `scripts/ingest_usgs_river_rise.py` (`--src`, `--data-dir`, `--now`, `--dry-run`, `--hydro-dir`) |
 | Schedule | every `scripts/refresh.py` cadence, optional, right after the NWPS gauges |
 
 It reads `data/nwps_gauge_state.jsonl` for NWPS thresholds and uses them only when the NWPS
 stage equals the USGS reading at a common timestamp. It writes
 `data/river_rise_state.jsonl` (one row per stream gauge) and `USGS_RISE:` episode records.
+
+**Bindings and evidence.**
+
+| Binding | Evidence class | Notes |
+|---|---|---|
+| revision → `USGS_<site>` asset | `STABLE_ID` | |
+| revision → municipio | evidence of the asset's point-in-polygon binding | as for NWPS gauges |
+| revision → `INTAKE:PRASA:…` / `PLANT:PRASA:…` in the gauge's HUC10 (`SAME_WATERSHED`) | `POINT_IN_POLYGON` | from the hydro feature inventory; cites the gauge and facility files by byte SHA-256; retained revisions are backfilled; same watershed, not a flow path or exposure |
 
 **Alerts** (`src/aguayluz/alert_promotion/river_rise.py`, marker `_riverrise_`). Rapid 2,
 flash 3. One point is added, up to 4 (critical), only when an NWS Flash Flood Warning names

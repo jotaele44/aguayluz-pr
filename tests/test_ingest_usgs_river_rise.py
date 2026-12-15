@@ -5,9 +5,15 @@
 a synthetic stage history for site 50111315 (a real stream gauge with no NWPS gauge, so
 no datum check intervenes) replayed as successive 15-minute runs, each seeing only
 readings at least 45 minutes old, like the GOES-relayed live feed.
+
+``tests/fixtures/usgs_river_rise/hydro/`` holds rows copied verbatim from the hydro feature
+inventory (``data/hydro/``): gauges 50111315 (HUC10 2101000403) and 50043000, two PRASA
+intakes and one PRASA plant in 2101000403, one PRASA intake in another HUC10 and one
+unlocated SDWIS intake.
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import shutil
@@ -22,6 +28,7 @@ pytest.importorskip("shapely")
 REPO = Path(__file__).resolve().parents[1]
 FIX = REPO / "tests" / "fixtures" / "usgs_river_rise"
 ASSETS = FIX / "utility_assets.jsonl"
+HYDRO = FIX / "hydro"
 CAPTURE_END = "2026-11-27T00:03:36Z"
 
 
@@ -164,16 +171,30 @@ def write_src(folder: Path, now: datetime, points: list[tuple[datetime, float]])
     return folder
 
 
-def replay(data_dir: Path, tmp_path: Path, visible_hours: list[float]) -> list[dict]:
+def replay(data_dir: Path, tmp_path: Path, visible_hours: list[float], *extra: str) -> list[dict]:
     """One run per visible-data hour; returns each run's state row for SITE."""
     out = []
     points = history()
     for n, hours in enumerate(visible_hours):
         now = H0 + timedelta(hours=hours, minutes=45)
         src = write_src(tmp_path / f"run{n}", now, points)
-        assert run(data_dir, src, _iso(now)) == 0
+        assert run(data_dir, src, _iso(now), *extra) == 0
         out.append(state(data_dir)[SITE])
     return out
+
+
+def relationships(data_dir: Path) -> list[dict]:
+    path = data_dir / "hydromet_relationships.jsonl"
+    return [json.loads(line) for line in path.read_text().splitlines()] if path.is_file() else []
+
+
+def manifestations(data_dir: Path) -> dict[str, dict]:
+    rows = [json.loads(line) for line in (data_dir / "hydromet_manifestations.jsonl").read_text().splitlines()]
+    return {r["manifestation_id"]: r for r in rows}
+
+
+def watershed_edges(data_dir: Path) -> list[dict]:
+    return [r for r in relationships(data_dir) if r["predicate"] == "SAME_WATERSHED"]
 
 
 def test_rise_opens_escalates_and_closes_one_episode(data_dir, tmp_path):
@@ -232,3 +253,74 @@ def test_offline_multi_page_responses_are_all_read(data_dir, tmp_path):
     other.mkdir()
     assert run(other, FIX, CAPTURE_END) == 0
     assert state(other)["50043000"]["metrics"] == paged
+
+
+# ------------------------------------------------------ same watershed (HUC10)
+
+SHED = {"INTAKE:PRASA:WI0000003AAA0701", "INTAKE:PRASA:WI0000981MCS1209", "PLANT:PRASA:WTP0000004CDM0701"}
+
+
+def test_each_revision_gets_same_watershed_edges_citing_the_inventory_files(data_dir, tmp_path):
+    replay(data_dir, tmp_path, [6, 7, 7, 8, 9, 10, 11, 11.5, 12, 12.5], "--hydro-dir", str(HYDRO))
+    revisions = records(data_dir)
+    assert len(revisions) == 3
+    edges = watershed_edges(data_dir)
+    # Every revision links the two intakes and the plant in HUC10 2101000403; the intake in
+    # another HUC10 and the unlocated SDWIS intake are never linked.
+    assert {(e["subject_id"], e["object_id"]) for e in edges} == {
+        (r["record_id"], f) for r in revisions for f in SHED}
+    assert len(edges) == 9
+    men = manifestations(data_dir)
+    for edge in edges:
+        assert edge["object_kind"] == "FACILITY" and edge["evidence_class"] == "POINT_IN_POLYGON"
+        assert "HUC10 2101000403" in edge["method"] and "not a flow path" in edge["method"]
+        gauge_man, facility_man = edge["source_manifestation_ids"]
+        kind = "intake" if edge["object_id"].startswith("INTAKE:") else "treatment_plant"
+        for man_id, name in ((gauge_man, "features_gauge.jsonl"), (facility_man, f"features_{kind}.jsonl")):
+            man = men[man_id]
+            assert man_id.startswith("HYDROMET:hydro_inventory:")
+            assert man["source_system"] == "Hydro feature inventory (data/hydro)"
+            assert man["source_url"] == f"tests/fixtures/usgs_river_rise/hydro/{name}"
+            assert man["byte_sha256"] == hashlib.sha256((HYDRO / name).read_bytes()).hexdigest()
+    last = receipt(data_dir)["last_success"]
+    assert last["integrity"] == "PASS"
+    assert last["watershed"]["inventory"] == "present" and last["watershed"]["sites_unresolved"] == []
+    # The plane says same watershed only; the location edges are unchanged.
+    opened = revisions[0]["record_id"]
+    assert {r["predicate"] for r in relationships(data_dir) if r["subject_id"] == opened} == {
+        "SAME_LOCATION", "SPATIALLY_INTERSECTS", "SAME_WATERSHED"}
+
+
+def test_revisions_written_without_the_inventory_are_backfilled_once(data_dir, tmp_path):
+    replay(data_dir, tmp_path, [6, 7])  # opens the episode with no inventory present
+    (opened,) = records(data_dir)
+    assert watershed_edges(data_dir) == []
+    assert receipt(data_dir)["last_success"]["watershed"]["inventory"] == "absent"
+
+    replay(data_dir, tmp_path / "with", [7], "--hydro-dir", str(HYDRO))  # same data: no new revision
+    assert len(records(data_dir)) == 1
+    assert {(e["subject_id"], e["object_id"]) for e in watershed_edges(data_dir)} == {
+        (opened["record_id"], f) for f in SHED}
+    watershed = receipt(data_dir)["last_success"]["watershed"]
+    assert watershed["edges_added"] == 3 and watershed["backfilled"] == 3
+    before = (data_dir / "hydromet_relationships.jsonl").read_text()
+
+    replay(data_dir, tmp_path / "again", [7], "--hydro-dir", str(HYDRO))
+    assert receipt(data_dir)["last_success"]["watershed"]["edges_added"] == 0
+    assert (data_dir / "hydromet_relationships.jsonl").read_text() == before
+
+
+def test_a_gauge_with_no_huc10_in_the_inventory_gets_no_watershed_edge(data_dir, tmp_path):
+    hydro = tmp_path / "hydro"
+    hydro.mkdir()
+    for name in ("features_intake.jsonl", "features_treatment_plant.jsonl"):
+        shutil.copy(HYDRO / name, hydro / name)
+    (hydro / "features_gauge.jsonl").write_text(
+        "".join(line + "\n" for line in (HYDRO / "features_gauge.jsonl").read_text().splitlines()
+                if '"site_no":"50111315"' not in line))
+    replay(data_dir, tmp_path, [6, 7], "--hydro-dir", str(hydro))
+    assert len(records(data_dir)) == 1
+    assert watershed_edges(data_dir) == []
+    watershed = receipt(data_dir)["last_success"]["watershed"]
+    assert watershed["sites_unresolved"] == [SITE] and watershed["edges_added"] == 0
+    assert not any(m.startswith("HYDROMET:hydro_inventory:") for m in manifestations(data_dir))

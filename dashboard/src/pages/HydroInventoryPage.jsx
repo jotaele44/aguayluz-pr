@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { AlertTriangle, Droplet, Factory, GitCompare, Layers, MapPinOff, Scale, Waves } from 'lucide-react'
 
 import ErrorBoundary from '@/components/ErrorBoundary'
@@ -383,7 +383,17 @@ export default function HydroInventoryPage() {
   const summaryQuery = useHydroSummary()
   const summary = summaryQuery.data
   const [section, setSection] = useState('aquifers')
-  const [selected, setSelected] = useState(null)
+  // The open feature lives in the URL (?feature=<id>) so other pages can link to it: an
+  // alert's intake or plant link opens its detail here. replace keeps Back on the page
+  // that linked in.
+  const [params, setParams] = useSearchParams()
+  const selected = params.get('feature')
+  const setSelected = useCallback((id) => setParams((prev) => {
+    const next = new URLSearchParams(prev)
+    if (id) next.set('feature', id)
+    else next.delete('feature')
+    return next
+  }, { replace: true }), [setParams])
   const readingsPresent = summary?.monitoring?.readings_present
 
   return (
