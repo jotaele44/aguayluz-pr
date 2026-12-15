@@ -71,8 +71,8 @@ export default function SectorDetailPage() {
                 <ResponsiveContainer width="100%" height={180}>
                   <BarChart data={byStatus} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" vertical={false} />
-                    <XAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 10 }} tickLine={false} axisLine={false} />
-                    <YAxis tick={{ fill: '#64748b', fontSize: 10 }} tickLine={false} axisLine={false} />
+                    <XAxis dataKey="name" tick={{ fill: '#94a3b8', fontSize: 10 }} tickLine={false} axisLine={false} />
+                    <YAxis tick={{ fill: '#94a3b8', fontSize: 10 }} tickLine={false} axisLine={false} />
                     <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                     <Bar dataKey="value" fill="#38bdf8" radius={[3, 3, 0, 0]} />
                   </BarChart>
