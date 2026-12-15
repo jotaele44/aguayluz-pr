@@ -197,3 +197,65 @@ test('River rise is listed on NWS Hydromet with its source health, calibration s
 
   expect(failures, failures.join('\n')).toEqual([])
 })
+
+test('river-rise episodes show the same-watershed intakes and plants the plane recorded, with cited files', async ({ page, request }) => {
+  const failures = trackRuntimeFailures(page)
+  const rise = await (await request.get(`${backendUrl}/hydromet/river-rise`)).json()
+  await page.goto('/hydromet', { waitUntil: 'domcontentloaded' })
+
+  const note = page.getByTestId('river-rise-watershed')
+  await expect(note).toContainText(`${rise.watershed.edges_recorded} edge`)
+  await expect(note).toContainText('not a flow path and never exposure')
+  for (const file of rise.watershed.inventory_files) {
+    await expect(note).toContainText(file.byte_sha256.slice(0, 12))
+  }
+
+  if (!rise.episodes.length) {
+    await expect(page.getByTestId('river-rise-episodes')).toHaveCount(0)
+    expect(failures, failures.join('\n')).toEqual([])
+    return
+  }
+  const list = page.getByRole('list', { name: 'River-rise episodes' })
+  await expect(list.locator(':scope > li')).toHaveCount(rise.episodes.length)
+
+  const linked = rise.episodes.find((e) => e.watershed.intakes.length + e.watershed.plants.length > 0)
+  if (linked) {
+    const facility = [...linked.watershed.intakes, ...linked.watershed.plants][0]
+    const row = list.locator(':scope > li').nth(rise.episodes.indexOf(linked))
+    await row.locator('summary').click()
+    await row.getByRole('link', { name: facility.id }).click()
+    await expect(page).toHaveURL(/\/hydro-inventory\?feature=/)
+    await expect(page.getByTestId('feature-detail')).toContainText(facility.id)
+  }
+  expect(failures, failures.join('\n')).toEqual([])
+})
+
+test('river-rise links carry the full-resolution HUC10 check: a plant near a boundary is marked', async ({ page, request }) => {
+  const failures = trackRuntimeFailures(page)
+  const rise = await (await request.get(`${backendUrl}/hydromet/river-rise`)).json()
+  const check = rise.watershed.boundary_check
+  await page.goto('/hydromet', { waitUntil: 'domcontentloaded' })
+  const line = page.getByTestId('river-rise-boundary-check')
+  if (!check) {
+    await expect(line).toContainText('No full-resolution HUC10 boundary check on this server')
+    expect(failures, failures.join('\n')).toEqual([])
+    return
+  }
+  await expect(line).toContainText(`sha256 ${check.byte_sha256.slice(0, 12)}`)
+  await expect(line).toContainText(`simplification band ${check.band_m} m`)
+
+  const flagged = rise.episodes.flatMap((episode, index) => [...episode.watershed.intakes, ...episode.watershed.plants]
+    .filter((item) => item.boundary && item.boundary.state !== 'AGREES').map((item) => ({ item, index })))
+  if (flagged.length) {
+    const { item, index } = flagged[0]
+    const row = page.getByRole('list', { name: 'River-rise episodes' }).locator(':scope > li').nth(index)
+    await expect(row.locator('summary')).toContainText('to check')
+    await row.locator('summary').click()
+    const link = row.getByTestId(`watershed-link-${item.id}`)
+    if (item.boundary.distance_m != null) {
+      await expect(link).toContainText(`${item.boundary.distance_m} m from HUC10 ${item.boundary.nearest_other_huc10}`)
+    }
+    if (item.boundary.state === 'AGREES_NEAR_BOUNDARY') await expect(link).toContainText('near a HUC10 boundary')
+  }
+  expect(failures, failures.join('\n')).toEqual([])
+})

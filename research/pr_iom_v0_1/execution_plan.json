@@ -2,7 +2,7 @@
   "schema_version": "aguayluz.pr-iom-execution-plan/v0.1",
   "investigation": "PR-IOM",
   "vector": "PR-IOM-001",
-  "captured_at": "2026-12-08",
+  "captured_at": "2026-12-14",
   "states": [
     "open",
     "partial",
@@ -154,38 +154,45 @@
       "evidence": [
         "GAO-26-107772",
         "PREB-MI20210002-PW10710-SOW-2024",
+        "PREB-MI20210002-RO-GENERA-2024-04",
         "PREB-MI20210014-F00",
         "PREB-MI20210014-GENERA-PARTIAL-COMPLIANCE-2026-10",
-        "PREPA-RECOVERY-SUMMIT-HYDRO-2024-09"
+        "PREPA-FEDERAL-FUNDING-REPORT-2025-12",
+        "PREPA-RECOVERY-SUMMIT-HYDRO-2024-09",
+        "research/pr_iom_v0_1/pw10710_component_list_2024.json"
       ],
       "exit_criteria": "COR3 / FEMA scopes of work for equipment replacement hashed.",
-      "blocker": "PW 10710's 2024 component list located but not transcribed row by row; hydro reconstruction scopes (package 1966) await FEMA approval; fema.gov refused automated retrieval."
+      "blocker": "PW 10710 versions 8 and 10 are not public as lists; the hydro retrofit package was denied on appeal and its site scopes are not public; fema.gov refused automated retrieval."
     },
     {
       "id": "PR-IOM-001-S10",
       "phase": 1,
       "title": "Recover manufacturer documentation",
-      "state": "open",
+      "state": "partial",
       "owner": "aguayluz-pr",
       "dependency": [
         "PR-IOM-001-S11"
       ],
-      "evidence": [],
+      "evidence": [
+        "research/pr_iom_v0_1/manufacturer_candidates.json"
+      ],
       "exit_criteria": "Catalogues and discontinuation notices hashed for each resolved manufacturer.",
-      "blocker": null
+      "blocker": "Only unit-level OEMs for 15 generation records are public (June 2023 inventory); no component nameplate, manual or OEM bulletin has been located."
     },
     {
       "id": "PR-IOM-001-S11",
       "phase": 2,
       "title": "Resolve manufacturer identities",
-      "state": "open",
+      "state": "partial",
       "owner": "aguayluz-pr",
       "dependency": [
         "PR-IOM-001-S05"
       ],
-      "evidence": [],
+      "evidence": [
+        "research/pr_iom_v0_1/manufacturer_candidates.json"
+      ],
       "exit_criteria": "Manufacturer of each registry record identified from a primary record.",
-      "blocker": "Registry records carry no manufacturer."
+      "blocker": "No component maker verified. Unit OEM candidates (GE, Alstom, Pratt & Whitney) are leads only; the Yauco 1 governor maker (Woodward) is the only component maker named by a source."
     },
     {
       "id": "PR-IOM-001-S12",

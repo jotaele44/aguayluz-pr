@@ -31,7 +31,7 @@ No alert is raised until the thresholds config says calibration passed
 :class:`~aguayluz.alert_promotion.hydromet.HydrometInputs`.
 
 **Same watershed (HUC10).** When ``HydrometInputs.watershed`` carries a
-:class:`~aguayluz.alert_promotion.watershed.WatershedIndex` (built from the hydro feature
+:class:`~aguayluz.hydro_watershed.WatershedIndex` (built from the hydro feature
 inventory, ``data/hydro/``), the
 gauge's HUC10 is resolved by its USGS site number and every located PRASA intake and
 filtration plant placed in that HUC10 is added to ``linked_asset_ids`` (sector ``water``).
@@ -53,11 +53,11 @@ from typing import Any, Literal
 from ..alerts import AlertEvent
 from ..hazard_adapters import nwps_gauges, river_rise
 from ..hazard_plane import EvidenceClass, HazardRecord, RecordStatus, RelationshipType
+from ..hydro_watershed import WATERSHED_FACILITY_SECTORS, WatershedFacility, WatershedIndex
 from ..hydromet.store import revision_chains
 from ..impact import DEFAULT_MAX_ASSETS, AssetIndex, in_alert_bounds, link_impact, merge_asset_ids
 from ..water_alerts import _geo_key
 from .hydromet import NWPS_FLOOD_MARKER, HydrometInputs, flood_episodes
-from .watershed import WATERSHED_FACILITY_SECTORS, WatershedFacility, WatershedIndex
 
 RIVER_RISE_MARKER = "_riverrise_"
 
