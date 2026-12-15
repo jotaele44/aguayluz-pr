@@ -150,6 +150,15 @@ def test_a_verified_candidate_breaks_the_invariant(package):
     assert r.json()["state"] == "INVARIANT_BROKEN"
 
 
+def test_package_resolves_from_the_frozen_bundle_root(tmp_path, monkeypatch):
+    # PyInstaller sets sys._MEIPASS; desktop/pyinstaller.spec puts the package under it.
+    monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path), raising=False)
+    assert api._bundle_root() == tmp_path
+    monkeypatch.delattr(sys, "_MEIPASS")
+    assert api._bundle_root() == api.REPO_ROOT
+    assert api.PACKAGE_DIR == api.REPO_ROOT / "research" / "pr_iom_v0_1"
+
+
 def test_router_is_mounted_in_the_app():
     from server.backend.app import app
 

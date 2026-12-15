@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
+import sys
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -33,7 +34,17 @@ router = APIRouter(tags=["pr-iom"])
 logger = logging.getLogger(__name__)
 
 #: Resolved per request so tests can redirect it.
-PACKAGE_DIR: Path = REPO_ROOT / "research" / "pr_iom_v0_1"
+def _bundle_root() -> Path:
+    """The frozen desktop bundle's data root (sys._MEIPASS), else the repository root.
+
+    desktop/pyinstaller.spec places the package at <_MEIPASS>/research/pr_iom_v0_1, while
+    REPO_ROOT, computed from aguayluz/__init__.py, lands one level above that in a bundle.
+    Same resolution as src/aguayluz/ionosphere_transport.py.
+    """
+    return Path(getattr(sys, "_MEIPASS", REPO_ROOT))
+
+
+PACKAGE_DIR: Path = _bundle_root() / "research" / "pr_iom_v0_1"
 
 ALLOWED_OBSOLESCENCE = {"O0_UNVERIFIED"}
 ALLOWED_RECORD_IDENTITY = {"UNVERIFIED", "CANDIDATE"}
