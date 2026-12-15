@@ -380,6 +380,69 @@ describe('HydrometPage', () => {
     expect(await screen.findByTestId('river-rise-watershed')).toHaveTextContent('0 edges recorded · no run has recorded them yet')
   })
 
+  // CONSTRUCTED: the committed check lists none of these fixture features; this puts the plant
+  // near a boundary (shapes from server/backend/hydromet_api.py `_boundary_verdict`).
+  const CLEAR = { state: 'AGREES', distance_m: null, nearest_other_huc10: null, accuracy_m: null, accuracy_code: null }
+  const NEAR = { state: 'AGREES_NEAR_BOUNDARY', distance_m: 12.5, nearest_other_huc10: '2101000404', accuracy_m: null, accuracy_code: null }
+  const CHECK = {
+    path: 'data/hydro/huc10_boundary_check.json', byte_sha256: 'c3fdc472dc633c66582d045fd7e4ea06f8e6adedfdeda8c6b59141382dd54db6',
+    generated_at: '2026-12-15T14:04:30Z', band_m: 41.9, current: true, changed_inputs: [],
+    statement: "Placement check of the hydro inventory's HUC10s against the full-resolution WBD. A HUC10 is not a flow path, and SAME_WATERSHED is never exposure.",
+  }
+  function withBoundary({ gauge = CLEAR, plant = NEAR, intake = CLEAR, check = CHECK } = {}) {
+    const [open, ...rest] = RIVER_RISE.episodes
+    const shed = open.watershed
+    return {
+      ...RIVER_RISE,
+      episodes: [{ ...open, watershed: { ...shed, gauge_boundary: gauge,
+        intakes: shed.intakes.map((i) => ({ ...i, boundary: intake, spatial_state: 'FULLY_WITHIN' })),
+        plants: shed.plants.map((p) => ({ ...p, boundary: plant, spatial_state: 'UNRESOLVED' })) } }, ...rest],
+      watershed: { ...RIVER_RISE.watershed, run: { ...RIVER_RISE.watershed.run, boundary_check: 'current' }, boundary_check: check },
+    }
+  }
+
+  it('marks a linked plant near a HUC10 boundary and cites the full-resolution check', async () => {
+    getRiverRise.mockResolvedValue(withBoundary())
+    renderPage()
+    const open = await screen.findByTestId('river-rise-episode-50111315')
+    expect(open).toHaveTextContent('same HUC10 2101000403: 2 intakes · 1 treatment plant · 1 placement to check')
+    expect(within(open).getByTestId('watershed-link-PLANT:PRASA:WTP0000004CDM0701')).toHaveTextContent(
+      '(treatment plant) · near a HUC10 boundary · 12.5 m from HUC10 2101000404 · position accuracy not published · edge records unresolved')
+    const intake = within(open).getByTestId('watershed-link-INTAKE:PRASA:WI0000003AAA0701')
+    expect(intake).toHaveTextContent('(intake) · edge records fully within')
+    expect(intake).not.toHaveTextContent('HUC10 boundary')
+    expect(within(open).queryByTestId('boundary-gauge-50111315')).not.toBeInTheDocument()
+    expect(screen.getByTestId('river-rise-watershed')).toHaveTextContent('3 added, 0 backfilled · boundary check current at that run')
+    expect(screen.getByTestId('river-rise-boundary-check')).toHaveTextContent(
+      'Each link is checked against the full-resolution USGS WBD: data/hydro/huc10_boundary_check.json · sha256 c3fdc472dc63 · simplification band 41.9 m')
+  })
+
+  it('says links are not checked once the inventory changed after the check', async () => {
+    const NOT_CHECKED = { ...CLEAR, state: 'NOT_CHECKED' }
+    getRiverRise.mockResolvedValue(withBoundary({ gauge: NOT_CHECKED, intake: NOT_CHECKED,
+      check: { ...CHECK, current: false, changed_inputs: ['data/hydro/features_gauge.jsonl'] } }))
+    renderPage()
+    const open = await screen.findByTestId('river-rise-episode-50111315')
+    expect(within(open).getByTestId('boundary-gauge-50111315')).toHaveTextContent('Gauge 50111315: not checked against the current inventory')
+    expect(open).toHaveTextContent('4 placements to check')
+    expect(screen.getByTestId('river-rise-boundary-check')).toHaveTextContent(
+      'the inventory changed since (data/hydro/features_gauge.jsonl), so unlisted links read not checked')
+  })
+
+  it('says when the server has no full-resolution check', async () => {
+    getRiverRise.mockResolvedValue(withBoundary({ gauge: null, plant: null, intake: null, check: null }))
+    renderPage()
+    expect(await screen.findByTestId('river-rise-boundary-check')).toHaveTextContent('No full-resolution HUC10 boundary check on this server')
+    expect(screen.getByTestId('river-rise-episode-50111315')).not.toHaveTextContent('to check')
+  })
+
+  it('has no detectable accessibility violations with the boundary marks shown', async () => {
+    getRiverRise.mockResolvedValue(withBoundary())
+    const { container } = renderPage()
+    await screen.findByTestId('river-rise-boundary-check')
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
   it('has no detectable accessibility violations', async () => {
     const { container } = renderPage()
     await screen.findByText('Lago Guajataca at Damsite')

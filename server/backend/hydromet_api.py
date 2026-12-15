@@ -23,6 +23,8 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
 
+from aguayluz import hydro_inventory as hi
+from aguayluz import hydro_watershed as hw
 from aguayluz.hazard_adapters import river_rise, stage_iv_qpe
 from aguayluz.hazard_adapters.nwps_gauges import FLOOD_CATEGORIES, parse_time
 from aguayluz.hazard_plane import current_records
@@ -137,6 +139,32 @@ WATERSHED_STATEMENT = (
 _WATERSHED_KINDS = {"INTAKE": "intakes", "PLANT": "plants"}
 #: The ingest writes "... point-in-polygon in WBD HUC10 <code> ..." into each edge's method.
 _HUC10_IN_METHOD = re.compile(r"\bWBD HUC10 (\d{10})\b")
+#: Reads the hydro inventory's full-resolution HUC10 boundary check, cached on file stats.
+_INVENTORY = hi.InventoryStore()
+
+
+def _boundary_verdict(check: hw.BoundaryCheck | None, feature_id: str) -> dict[str, Any] | None:
+    """What the current boundary check says about one placed feature (``None`` without a check)."""
+    if check is None:
+        return None
+    verdict = check.boundary(feature_id)
+    return {"state": verdict["state"], "distance_m": verdict.get("distance_m"),
+            "nearest_other_huc10": verdict.get("nearest_other_huc10"),
+            "accuracy_m": verdict.get("accuracy_m"), "accuracy_code": verdict.get("accuracy_code")}
+
+
+def _boundary_check_summary(check: hw.BoundaryCheck | None) -> dict[str, Any] | None:
+    if check is None:
+        return None
+    return {
+        "path": f"data/{hi.HYDRO_DIR}/{hw.BOUNDARY_CHECK_FILE}",
+        "byte_sha256": check.file.byte_sha256,
+        "generated_at": check.header.get("generated_at"),
+        "band_m": check.band_m,
+        "statement": check.header.get("statement"),
+        "current": check.current,
+        "changed_inputs": [str(i["path"]) for i in check.inputs if i.get("matches_committed_file") is not True],
+    }
 
 
 @functools.lru_cache(maxsize=16)
@@ -174,8 +202,11 @@ def _river_rise_watershed(episodes: list[dict[str, Any]],
     """Attach each episode's ``SAME_WATERSHED`` edges and list the inventory files they cite.
 
     Reads the edges the ingest persisted (``data/hydromet_relationships.jsonl``), not the
-    current inventory, so what is shown is what the plane recorded and cited.
+    current inventory, so what is shown is what the plane recorded and cited. Each end also
+    carries what the hydro inventory's full-resolution HUC10 boundary check says about it now
+    (``boundary``), next to the ``spatial_state`` the edge recorded, if any.
     """
+    check = _INVENTORY.huc10_check(DATA_DIR)
     by_subject: dict[str, list[Any]] = {}
     recorded = 0
     for rel in store.load_relationships(DATA_DIR):
@@ -186,7 +217,8 @@ def _river_rise_watershed(episodes: list[dict[str, Any]],
     for episode in episodes:
         edges = sorted(by_subject.get(str(episode.get("record_id") or ""), []),
                        key=lambda rel: rel.object_id)
-        block: dict[str, Any] = {"huc10": None, "intakes": [], "plants": [], "manifestation_ids": []}
+        block: dict[str, Any] = {"huc10": None, "intakes": [], "plants": [], "manifestation_ids": [],
+                                 "gauge_boundary": None}
         hucs: set[str] = set()
         for rel in edges:
             kind = _WATERSHED_KINDS.get(rel.object_id.split(":", 1)[0])
@@ -197,6 +229,8 @@ def _river_rise_watershed(episodes: list[dict[str, Any]],
                 "relationship_id": rel.relationship_id,
                 "effective_from": _iso(rel.effective_from) if rel.effective_from else None,
                 "method": rel.method,
+                "spatial_state": rel.spatial_state.value if rel.spatial_state else None,
+                "boundary": _boundary_verdict(check, rel.object_id),
             })
             match = _HUC10_IN_METHOD.search(rel.method or "")
             hucs.add(match.group(1) if match else "")
@@ -207,6 +241,8 @@ def _river_rise_watershed(episodes: list[dict[str, Any]],
         # One HUC10 only when every edge names the same one; otherwise leave it to each method.
         if len(hucs) == 1 and "" not in hucs:
             block["huc10"] = hucs.pop()
+        if (block["intakes"] or block["plants"]) and episode.get("site_no"):  # only a placed gauge has edges
+            block["gauge_boundary"] = _boundary_verdict(check, hw.usgs_gauge_feature_id(str(episode["site_no"])))
         episode["watershed"] = block
     manifestations = {m.manifestation_id: m for m in store.load_manifestations(DATA_DIR)}
     files = []
@@ -226,7 +262,8 @@ def _river_rise_watershed(episodes: list[dict[str, Any]],
     files.sort(key=lambda f: str(f["source_record_id"] or ""))
     run = ((receipt or {}).get("last_success") or {}).get("watershed")
     return {"statement": WATERSHED_STATEMENT, "run": run if isinstance(run, dict) else None,
-            "edges_recorded": recorded, "inventory_files": files}
+            "edges_recorded": recorded, "inventory_files": files,
+            "boundary_check": _boundary_check_summary(check)}
 
 
 def _rainfall_records(records: list[Any], window: str) -> dict[str, list[Any]]:

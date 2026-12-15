@@ -4,7 +4,10 @@ Serves the committed inventory written by ``scripts/build_hydro_inventory.py``: 
 wells reconciled across USGS, the Water Quality Portal, EPA SDWIS and DRNA, with every
 source claim kept, candidate matches listed rather than merged, and source disagreements
 shown. Each well's monitoring state is computed per request from whatever reading files
-the server holds; a server without them says so instead of reporting "no data".
+the server holds; a server without them says so instead of reporting "no data". The summary
+and each placed feature also carry the full-resolution HUC10 boundary check that
+``scripts/check_hydro_huc10_boundaries.py`` commits, re-hashing its inputs so a check older
+than the inventory says so.
 
 Stdlib + FastAPI only (the GUI-parity CI job boots this backend without the geospatial
 stack). No write path: the ingests are run by a maintainer, never from the page.
@@ -20,6 +23,7 @@ from fastapi.responses import JSONResponse, Response
 
 from aguayluz import DATA_DIR as _DEFAULT_DATA_DIR
 from aguayluz import hydro_inventory as hi
+from aguayluz import hydro_watershed as hw
 
 router = APIRouter(tags=["hydro-inventory"])
 
@@ -48,6 +52,42 @@ ROW_FIELDS = ("feature_id", "feature_type", "display_name", "sources", "lat", "l
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _huc10_check_summary() -> dict[str, Any] | None:
+    """The HUC10 boundary check's provenance and counts, or ``None`` when none is committed."""
+    check = _STORE.huc10_check(DATA_DIR)
+    if check is None:
+        return None
+    h = check.header
+    sources = h.get("sources") or {}
+    codes = sources.get("coordinate_accuracy_codes") or {}
+    return {
+        "file": {"path": f"data/{hi.HYDRO_DIR}/{hw.BOUNDARY_CHECK_FILE}", "byte_sha256": check.file.byte_sha256,
+                 "rows": len(check.rows)},
+        "generated_at": h.get("generated_at"),
+        "statement": h.get("statement"),
+        "method": h.get("method"),
+        "band_m": check.band_m,
+        "wbd": sources.get("wbd_huc10"),
+        "accuracy_codes": {k: v for k, v in codes.items() if k != "codes"},
+        "inputs": list(check.inputs),
+        "current": check.current,
+        "counts": h.get("counts"),
+        "usgs_huc_crosscheck": h.get("usgs_huc_crosscheck"),
+    }
+
+
+def _feature_huc10_check(feature: dict[str, Any]) -> dict[str, Any] | None:
+    """The check's verdict on one feature; ``None`` when unplaced or when there is no check."""
+    check = _STORE.huc10_check(DATA_DIR)
+    if check is None or feature.get("lat") is None or feature.get("feature_type") in hi.HUC10_UNPLACED_TYPES:
+        return None
+    verdict = dict(check.boundary(feature["feature_id"]))
+    codes = ((check.header.get("sources") or {}).get("coordinate_accuracy_codes") or {}).get("codes") or {}
+    if verdict.get("accuracy_code"):
+        verdict["accuracy_description"] = (codes.get(verdict["accuracy_code"]) or {}).get("description")
+    return {**verdict, "band_m": check.band_m, "current": check.current, "generated_at": check.header.get("generated_at")}
 
 
 def _data() -> dict[str, Any]:
@@ -102,6 +142,7 @@ def hydro_summary() -> JSONResponse:
         "monitoring": {"readings_present": last_obs is not None, "wells_by_state": states},
         "conflicts": len(data["conflicts"]),
         "sources": sorted(sources.values(), key=lambda s: s["source_key"]),
+        "huc10_check": _huc10_check_summary(),
         "related": {"aquifer_bands": "/aquifer-bands", "water_use": "/water-use", "monitoring": "/monitoring"},
     })
 
@@ -193,6 +234,7 @@ def hydro_feature(feature_id: str) -> JSONResponse:
                          "polygon_only": sum(1 for lk in wells if lk["edge_class"] == "DERIVED_TOPOLOGICAL")},
         "member_springs": len(springs),
         "conflicts": [c for c in data["conflicts"] if feature_id in c.get("feature_ids", [])],
+        "huc10_check": _feature_huc10_check(feature),
     })
 
 

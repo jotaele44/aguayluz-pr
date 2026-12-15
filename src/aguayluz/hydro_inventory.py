@@ -24,6 +24,7 @@ processing that needs shapely or pyproj lives in ``scripts/ingest_hydro_aquifers
 """
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import math
@@ -36,6 +37,8 @@ from collections.abc import Iterable, Mapping
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
+
+from . import hydro_watershed as hw
 
 SOURCES_CONFIG = "hydro_inventory_sources.v1.json"
 HYDRO_DIR = "hydro"
@@ -58,6 +61,9 @@ GW_SITE_TYPES = ("GW", "GW-TH", "GW-MW", "GW-CR")
 COORDINATE_CONFLICT_M = 100.0
 READING_FILES = ("groundwater_levels.jsonl", "usgs_field_measurements_readings.jsonl", "usgs_continuous_readings.jsonl")
 PR_BOUNDS = (-68.0, 17.5, -65.1, 18.7)
+#: Feature types :func:`surface_links` never places in a HUC10 (lines, areas and the units
+#: themselves); every other located feature is placed by point-in-polygon.
+HUC10_UNPLACED_TYPES: tuple[str, ...] = ("stream", "canal", "wetland", "watershed", "aquifer")
 
 GENERIC_NAME_TOKENS = frozenset({
     "A", "DE", "DEL", "EL", "LA", "LAS", "LOS", "THE", "OF", "AND", "D", "B", "PR", "WELL", "POZO", "NO",
@@ -1004,7 +1010,7 @@ def surface_links(features: list[dict[str, Any]], waterbody_geojson: Mapping[str
         if f["feature_type"] in ("waterbody", "reservoir") and f.get("nhd_polygons"):
             polygon_feature.update({pid: f["feature_id"] for pid in f.get("_nhd_ids", [])})
     for f in features:
-        if f["lat"] is None or f["feature_type"] in ("stream", "canal", "wetland", "watershed", "aquifer"):
+        if f["lat"] is None or f["feature_type"] in HUC10_UNPLACED_TYPES:
             continue
         sheds = [h.get("id") for h in huc10.containing(f["lon"], f["lat"])]
         if sheds:
@@ -1188,6 +1194,26 @@ class InventoryStore:
         self._data: dict[str, Any] = {}
         self._state_key: tuple[Any, ...] | None = None
         self._last_obs: dict[str, str] | None = None
+        self._check_key: tuple[Any, ...] | None = None
+        self._check: hw.BoundaryCheck | None = None
+
+    def huc10_check(self, data_dir: Path) -> hw.BoundaryCheck | None:
+        """The committed HUC10 boundary check, or ``None`` when there is none.
+
+        Re-read when the ledger or any input it names changes on disk, so ``current`` and
+        each input's ``matches_committed_file`` describe the files the server holds now.
+        """
+        hydro = data_dir / HYDRO_DIR
+        path = hydro / hw.BOUNDARY_CHECK_FILE
+        key: tuple[Any, ...] = (_stat_key(path),)
+        if self._check is not None:
+            key += tuple(_stat_key(hw.resolve_data_path(data_dir, str(i["path"]))) for i in self._check.inputs)
+        if key != self._check_key:
+            self._check = hw.load_boundary_check(hydro, data_dir=data_dir, sha256_of=cached_file_sha256)
+            self._check_key = (_stat_key(path),) + (
+                tuple(_stat_key(hw.resolve_data_path(data_dir, str(i["path"]))) for i in self._check.inputs)
+                if self._check is not None else ())
+        return self._check
 
     def load(self, data_dir: Path) -> dict[str, Any]:
         hydro = data_dir / HYDRO_DIR
@@ -1231,6 +1257,24 @@ class InventoryStore:
             self._last_obs = latest
         self._state_key = key
         return self._last_obs
+
+
+def _stat_key(path: Path) -> tuple[str, int, int] | None:
+    if not path.is_file():
+        return None
+    st = path.stat()
+    return (str(path), st.st_mtime_ns, st.st_size)
+
+
+@functools.lru_cache(maxsize=64)
+def _sha256_at(path: str, mtime_ns: int, size: int) -> str:
+    return hw.file_sha256(Path(path)) or ""
+
+
+def cached_file_sha256(path: Path) -> str | None:
+    """SHA-256 of a file, cached on (path, mtime, size): re-hashed only when it changes."""
+    key = _stat_key(path)
+    return None if key is None else _sha256_at(*key)
 
 
 def _index_links(links: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:

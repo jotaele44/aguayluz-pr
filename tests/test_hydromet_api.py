@@ -341,12 +341,71 @@ def test_without_the_inventory_episodes_have_no_watershed_edges(tmp_path, monkey
     body = client().get("/hydromet/river-rise").json()
     assert body["episodes"]
     for episode in body["episodes"]:
-        assert episode["watershed"] == {"huc10": None, "intakes": [], "plants": [], "manifestation_ids": []}
+        assert episode["watershed"] == {"huc10": None, "intakes": [], "plants": [], "manifestation_ids": [],
+                                        "gauge_boundary": None}
     assert body["watershed"]["run"]["inventory"] == "absent"
     assert body["watershed"]["edges_recorded"] == 0 and body["watershed"]["inventory_files"] == []
+    assert body["watershed"]["boundary_check"] is None
 
 
 def test_before_the_first_run_the_watershed_block_is_empty(tmp_path, monkeypatch):
     monkeypatch.setattr(hydromet_api, "DATA_DIR", tmp_path)
     watershed = client().get("/hydromet/river-rise").json()["watershed"]
     assert watershed["run"] is None and watershed["edges_recorded"] == 0 and watershed["inventory_files"] == []
+
+
+#: CONSTRUCTED verdict: the committed check lists none of the fixture features (all AGREES),
+#: so this row puts the fixture plant near a boundary.
+NEAR_PLANT = {"feature_id": "PLANT:PRASA:WTP0000004CDM0701", "feature_type": "treatment_plant",
+              "state": "AGREES_NEAR_BOUNDARY", "simplified_huc10": "2101000403", "full_huc10s": ["2101000403"],
+              "distance_m": 12.5, "nearest_other_huc10": "2101000404", "accuracy_code": None,
+              "accuracy_m": None, "usgs_huc": None, "usgs_agrees": None}
+
+
+@pytest.fixture
+def rise_with_check(tmp_path, monkeypatch):
+    """<data-dir>/hydro holds the fixture inventory and a boundary check over its three files."""
+    import json
+    import shutil
+
+    hydro = tmp_path / "hydro"
+    shutil.copytree(RISE_HYDRO, hydro)
+    committed = json.loads((REPO / "data" / "hydro" / "huc10_boundary_check.json").read_text())
+    inputs = [{"path": f"data/hydro/{name}", "byte_sha256": hashlib.sha256((hydro / name).read_bytes()).hexdigest()}
+              for name in ("features_gauge.jsonl", "features_intake.jsonl", "features_treatment_plant.jsonl")]
+    header = {k: committed[k] for k in ("schema_version", "generated_at", "statement", "method", "band_m")}
+    (hydro / "huc10_boundary_check.json").write_text(json.dumps({**header, "inputs": inputs, "rows": [NEAR_PLANT]}))
+    return _run_rise(tmp_path, monkeypatch, "--hydro-dir", str(hydro))
+
+
+def test_river_rise_links_show_the_boundary_check_and_the_recorded_spatial_state(rise_with_check):
+    body = client().get("/hydromet/river-rise").json()
+    shed = next(e for e in body["episodes"] if e["site_no"] == "50111315")["watershed"]
+    assert shed["gauge_boundary"] == {"state": "AGREES", "distance_m": None, "nearest_other_huc10": None,
+                                      "accuracy_m": None, "accuracy_code": None}
+    (plant,) = shed["plants"]
+    assert plant["spatial_state"] == "UNRESOLVED"
+    assert plant["boundary"] == {"state": "AGREES_NEAR_BOUNDARY", "distance_m": 12.5,
+                                 "nearest_other_huc10": "2101000404", "accuracy_m": None, "accuracy_code": None}
+    assert {i["spatial_state"] for i in shed["intakes"]} == {"FULLY_WITHIN"}
+    assert {i["boundary"]["state"] for i in shed["intakes"]} == {"AGREES"}
+    ledger = rise_with_check / "hydro" / "huc10_boundary_check.json"
+    check = body["watershed"]["boundary_check"]
+    assert check["current"] is True and check["changed_inputs"] == [] and check["band_m"] == 41.9
+    assert check["byte_sha256"] == hashlib.sha256(ledger.read_bytes()).hexdigest()
+    files = {f["source_record_id"]: f for f in body["watershed"]["inventory_files"]}
+    assert files["huc10_boundary_check.json"]["matches_committed_file"] is True
+    assert files["huc10_boundary_check.json"]["manifestation_id"] in shed["manifestation_ids"]
+
+
+def test_after_the_inventory_changes_the_links_say_not_checked_and_keep_what_was_recorded(rise_with_check):
+    gauges = rise_with_check / "hydro" / "features_gauge.jsonl"
+    gauges.write_bytes(gauges.read_bytes() + b"\n")  # a later inventory version
+    body = client().get("/hydromet/river-rise").json()
+    check = body["watershed"]["boundary_check"]
+    assert check["current"] is False and check["changed_inputs"] == ["data/hydro/features_gauge.jsonl"]
+    shed = next(e for e in body["episodes"] if e["site_no"] == "50111315")["watershed"]
+    assert shed["gauge_boundary"]["state"] == "NOT_CHECKED"
+    assert {i["boundary"]["state"] for i in shed["intakes"]} == {"NOT_CHECKED"}
+    assert {i["spatial_state"] for i in shed["intakes"]} == {"FULLY_WITHIN"}  # the plane keeps its record
+    assert shed["plants"][0]["boundary"]["state"] == "AGREES_NEAR_BOUNDARY"  # a listed row stays listed
