@@ -399,7 +399,7 @@ const DroughtMap = forwardRef(function DroughtMap({
         context.fillText(label, x + 22, y)
         x += 112
       }
-      context.fillStyle = '#64748b'
+      context.fillStyle = '#94a3b8'
       context.font = '11px system-ui, sans-serif'
       context.fillText(
         `Water assets ${water.features.length} · gauges ${gaugeGeo.features?.length || 0} · direct outage points ${outages.features.length} · latest gauge ${latestGaugeTime(gaugeGeo) || '—'}`,

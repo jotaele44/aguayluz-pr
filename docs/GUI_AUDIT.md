@@ -328,7 +328,9 @@ root `PRII-AGUAYLUZ.{app,command,sh,bat}` launcher scripts:
   `APP_ID="AguaYLuz"`, brand colors, `AGUAYLUZ_DATA_HOME` env var name,
   `APP_IMPORT="server.backend.app:app"` (the canonical app — same one this
   audit ran against), `FRONTEND_DIR`/`DIST_DIR` under `dashboard/`,
-  `HEALTH_PATH="/health"`.
+  `HEALTH_PATH="/livez"` (liveness only: it answers before the backend has
+  parsed its data corpora, which load in the background; `/health` waits for
+  them and reports their counts).
 - **`desktop/_page.py`** — shared dark-theme HTML shell (spinner CSS, base
   styles) used by the launcher's splash/error pages while uvicorn boots or if
   the build is missing; not part of the dashboard app itself.
