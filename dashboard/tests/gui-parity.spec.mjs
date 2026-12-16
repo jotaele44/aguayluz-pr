@@ -270,6 +270,27 @@ async function renderedContrast(locator) {
   });
 }
 
+test("the contrast reader measures translucent text and backgrounds as rendered", async ({ page }) => {
+  // Known values on the dark chart card (#0f172a): slate-400 text is 6.96:1 when
+  // opaque and 2.16:1 at 40% alpha; a 40% slate-900 layer over slate-950 composites
+  // to about rgb(7, 12, 31). A reader that applies alpha twice passes the faint text.
+  await page.setContent(`
+    <div id="card" style="background:#0f172a">
+      <span id="solid" style="color:#94a3b8">solid</span>
+      <span id="faint" style="color:rgb(148 163 184 / 0.4)">faint</span>
+    </div>
+    <div style="background:#020618"><div style="background:rgb(15 23 42 / 0.4)">
+      <span id="layered" style="color:#94a3b8">layered</span>
+    </div></div>`);
+  const [solid] = await renderedContrast(page.locator("#solid"));
+  const [faint] = await renderedContrast(page.locator("#faint"));
+  const [layered] = await renderedContrast(page.locator("#layered"));
+  expect(solid.ratio).toBeCloseTo(6.96, 1);
+  expect(faint.ratio).toBeLessThan(4.5);
+  expect(faint.ratio).toBeCloseTo(2.16, 1);
+  expect(layered.ratio).toBeGreaterThan(solid.ratio);
+});
+
 test("chart axis text on /analytics meets 4.5:1 against the chart card", async ({ page }) => {
   const runtimeFailures = [];
   page.on("pageerror", (error) => { runtimeFailures.push(`page error: ${error.message}`); });
