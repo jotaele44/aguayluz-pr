@@ -229,6 +229,9 @@ test("monitoring time range is a named radio group operable from the keyboard", 
 // SVG `fill` for chart ticks) composited over every opaque-or-translucent
 // background behind it, with each ancestor's opacity applied. Colours are read
 // back through a canvas so oklch() and other CSS colour forms are measured too.
+// Limits: the measured node's own background and any background-image are not
+// composited, and an ancestor's opacity fades the text but not that ancestor's
+// own background. None of the elements measured here has either.
 async function renderedContrast(locator) {
   return locator.evaluateAll((nodes) => {
     const canvas = document.createElement("canvas");
@@ -272,23 +275,29 @@ async function renderedContrast(locator) {
 
 test("the contrast reader measures translucent text and backgrounds as rendered", async ({ page }) => {
   // Known values on the dark chart card (#0f172a): slate-400 text is 6.96:1 when
-  // opaque and 2.16:1 at 40% alpha; a 40% slate-900 layer over slate-950 composites
-  // to about rgb(7, 12, 31). A reader that applies alpha twice passes the faint text.
+  // opaque and 2.16:1 at 40% alpha or under a 40%-opacity ancestor; a 40% slate-900
+  // layer over slate-950 composites to about rgb(7, 12, 31), where the same text is
+  // 7.56:1. Each value is asserted exactly, so a reader that applies alpha twice,
+  // skips or flattens a translucent background, or drops ancestor opacity fails here.
   await page.setContent(`
     <div id="card" style="background:#0f172a">
       <span id="solid" style="color:#94a3b8">solid</span>
       <span id="faint" style="color:rgb(148 163 184 / 0.4)">faint</span>
+      <div style="opacity:0.4"><span id="faded" style="color:#94a3b8">faded</span></div>
     </div>
     <div style="background:#020618"><div style="background:rgb(15 23 42 / 0.4)">
       <span id="layered" style="color:#94a3b8">layered</span>
     </div></div>`);
   const [solid] = await renderedContrast(page.locator("#solid"));
   const [faint] = await renderedContrast(page.locator("#faint"));
+  const [faded] = await renderedContrast(page.locator("#faded"));
   const [layered] = await renderedContrast(page.locator("#layered"));
   expect(solid.ratio).toBeCloseTo(6.96, 1);
   expect(faint.ratio).toBeLessThan(4.5);
   expect(faint.ratio).toBeCloseTo(2.16, 1);
-  expect(layered.ratio).toBeGreaterThan(solid.ratio);
+  expect(faded.opacity).toBeCloseTo(0.4, 2);
+  expect(faded.ratio).toBeCloseTo(2.16, 1);
+  expect(layered.ratio).toBeCloseTo(7.56, 1);
 });
 
 test("chart axis text on /analytics meets 4.5:1 against the chart card", async ({ page }) => {
