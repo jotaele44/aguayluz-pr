@@ -141,7 +141,9 @@ const CSS_TEXT_COLOUR = new RegExp(String.raw`(?<![\w-])color\s*:\s*${HEX}(?![\w
 // A chart text prop given a variable, and that variable's object literal.
 const CHART_TEXT_VARIABLE = /\b(?:tick|label|labelStyle|itemStyle|contentStyle)=\{\s*([A-Za-z_$][\w$]*)\s*\}/g;
 const OBJECT_TEXT_COLOUR = new RegExp(String.raw`(?<![\w-])(?:fill|color)\s*:\s*['"]${HEX}['"]`, 'g');
-const escapeName = (name) => name.replace(/\$/g, '\\$');
+// Escapes every regex metacharacter, backslash included, before the name is
+// placed in a pattern.
+const escapeName = (name) => name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 
 function heldTextColours(text) {
   const names = new Set([...text.matchAll(CHART_TEXT_VARIABLE)].map((match) => match[1]));
