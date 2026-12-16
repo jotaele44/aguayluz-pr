@@ -218,7 +218,8 @@
           "dashboard/src/lib/api.test.js",
           "dashboard/src/pages/MunicipioDetailPage.test.jsx",
           "dashboard/src/components/MunicipalOverviewMap.test.jsx",
-          "dashboard/src/components/AssetMap.webgl.test.jsx"
+          "dashboard/src/components/AssetMap.webgl.test.jsx",
+          "dashboard/src/pages/OverviewPage.test.jsx"
         ],
         "e2e": [
           "dashboard/tests/gui-parity.spec.mjs",
@@ -241,7 +242,8 @@
           "scripts/check_jp_flood_consumer_v3.py:GateError",
           "scripts/check_jp_flood_consumer_v3.py:sha256"
         ]
-      }
+      },
+      "rationale": "An untracked sector card on / is set apart by a dashed, neutral frame rather than by fading, so its text keeps at least 4.5:1; dashboard/tests/gui-parity.spec.mjs measures its rendered opacity and contrast."
     },
     {
       "id": "alerts-outages-and-events",
@@ -312,7 +314,8 @@
           "tests/test_miluma_schema_evidence.py"
         ],
         "unit": [
-          "dashboard/src/pages/AlertDetailPage.test.jsx"
+          "dashboard/src/pages/AlertDetailPage.test.jsx",
+          "dashboard/src/pages/EventDetailPage.test.jsx"
         ],
         "e2e": [
           "dashboard/tests/gui-parity.spec.mjs"
@@ -341,7 +344,7 @@
           "scripts/validate_miluma_schema_evidence.py:validate"
         ]
       },
-      "rationale": " NWS source identities use complete-ID digests; complete snapshots retain retired history and fail closed on malformed or paginated responses. Time-aware alert APIs project expired evidence as closed, preserving source status; the GUI keeps it inspectable without a critical badge."
+      "rationale": " NWS source identities use complete-ID digests; complete snapshots retain retired history and fail closed on malformed or paginated responses. Time-aware alert APIs project expired evidence as closed, preserving source status; the GUI keeps it inspectable without a critical badge. The event detail breadcrumb keeps its three shades readable (EventDetailPage.test.jsx)."
     },
     {
       "id": "monitoring-analytics-and-system-state",
@@ -460,9 +463,11 @@
           "dashboard/tests/gui-parity.spec.mjs"
         ],
         "unit": [
-          "dashboard/src/lib/water-monitoring.test.js"
+          "dashboard/src/lib/water-monitoring.test.js",
+          "dashboard/src/lib/contrast-classes.test.js"
         ]
-      }
+      },
+      "rationale": "Analytics chart axis text is drawn in a hex fill that measures at least 4.5:1 on the chart card; dashboard/tests/gui-parity.spec.mjs measures the rendered tick contrast on /analytics, and contrast-classes.test.js measures hex text colours in chart, style and stylesheet code."
     },
     {
       "id": "review-queue",

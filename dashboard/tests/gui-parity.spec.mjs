@@ -225,6 +225,124 @@ test("monitoring time range is a named radio group operable from the keyboard", 
   expect(runtimeFailures, runtimeFailures.join("\n")).toEqual([]);
 });
 
+// Rendered contrast, measured in the browser: the text colour (CSS `color`, or
+// SVG `fill` for chart ticks) composited over every opaque-or-translucent
+// background behind it, with each ancestor's opacity applied. Colours are read
+// back through a canvas so oklch() and other CSS colour forms are measured too.
+async function renderedContrast(locator) {
+  return locator.evaluateAll((nodes) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const rgba = (css) => {
+      ctx.clearRect(0, 0, 1, 1);
+      // A colour the browser cannot parse reads as black, not as the last one.
+      ctx.fillStyle = CSS.supports("color", css) ? css : "#000";
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      // getImageData returns unpremultiplied channels; alpha is applied once, in over().
+      return [r, g, b, a / 255];
+    };
+    const over = (top, under) => top.slice(0, 3).map((c, i) => c * top[3] + under[i] * (1 - top[3]));
+    const lum = ([r, g, b]) => {
+      const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    return nodes.map((node) => {
+      const chain = [];
+      for (let el = node; el; el = el.parentElement) chain.push(el);
+      let bg = [255, 255, 255];
+      let opacity = 1;
+      for (const el of chain.reverse()) {
+        const style = getComputedStyle(el);
+        opacity *= Number(style.opacity);
+        if (el === node) break;
+        const layer = rgba(style.backgroundColor);
+        if (layer[3] > 0) bg = over(layer, bg);
+      }
+      const style = getComputedStyle(node);
+      const ink = rgba(node instanceof SVGElement ? style.fill : style.color);
+      // Fading an element fades its text into whatever lies behind it.
+      const text = over([...ink.slice(0, 3), ink[3] * opacity], bg);
+      const [hi, lo] = [lum(text), lum(bg)].sort((a, b) => b - a);
+      return { text: node.textContent.trim(), opacity, ratio: (hi + 0.05) / (lo + 0.05) };
+    });
+  });
+}
+
+test("the contrast reader measures translucent text and backgrounds as rendered", async ({ page }) => {
+  // Known values on the dark chart card (#0f172a): slate-400 text is 6.96:1 when
+  // opaque and 2.16:1 at 40% alpha; a 40% slate-900 layer over slate-950 composites
+  // to about rgb(7, 12, 31). A reader that applies alpha twice passes the faint text.
+  await page.setContent(`
+    <div id="card" style="background:#0f172a">
+      <span id="solid" style="color:#94a3b8">solid</span>
+      <span id="faint" style="color:rgb(148 163 184 / 0.4)">faint</span>
+    </div>
+    <div style="background:#020618"><div style="background:rgb(15 23 42 / 0.4)">
+      <span id="layered" style="color:#94a3b8">layered</span>
+    </div></div>`);
+  const [solid] = await renderedContrast(page.locator("#solid"));
+  const [faint] = await renderedContrast(page.locator("#faint"));
+  const [layered] = await renderedContrast(page.locator("#layered"));
+  expect(solid.ratio).toBeCloseTo(6.96, 1);
+  expect(faint.ratio).toBeLessThan(4.5);
+  expect(faint.ratio).toBeCloseTo(2.16, 1);
+  expect(layered.ratio).toBeGreaterThan(solid.ratio);
+});
+
+test("chart axis text on /analytics meets 4.5:1 against the chart card", async ({ page }) => {
+  const runtimeFailures = [];
+  page.on("pageerror", (error) => { runtimeFailures.push(`page error: ${error.message}`); });
+
+  // Fixed rows so every chart draws its axes whatever the seeded store holds.
+  const json = (body) => ({ json: body, headers: { "access-control-allow-origin": "*" } });
+  await page.route(/\/assets(\?|$)/, (route) => route.fulfill(json([
+    { asset_id: "A1", asset_type: "water_treatment", status: "active" },
+    { asset_id: "A2", asset_type: "substation", status: "inactive" },
+  ])));
+  await page.route(/\/events(\?|$)/, (route) => route.fulfill(json({ total: 2, offset: 0, items: [
+    { event_id: "E1", event_type: "water_outage", municipality: "Ponce" },
+    { event_id: "E2", event_type: "power_outage", municipality: "Caguas" },
+  ] })));
+
+  await page.goto("/analytics", { waitUntil: "domcontentloaded" });
+  const ticks = page.locator("text.recharts-cartesian-axis-tick-value");
+  await expect(ticks.first()).toBeVisible();
+  const measured = await renderedContrast(ticks);
+  expect(measured.length).toBeGreaterThan(0);
+  const failing = measured.filter((tick) => tick.ratio < 4.5);
+  expect(failing, JSON.stringify(failing.slice(0, 5))).toEqual([]);
+
+  expect(runtimeFailures, runtimeFailures.join("\n")).toEqual([]);
+});
+
+test("an untracked sector card on / is framed, not faded, and its text meets 4.5:1", async ({ page }) => {
+  const runtimeFailures = [];
+  page.on("pageerror", (error) => { runtimeFailures.push(`page error: ${error.message}`); });
+  // Pin one sector to zero assets so the untracked state is always on screen.
+  await page.route("**/summary/sectors*", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({ response, json: { ...body, water: { total: 0, active: 0, pct_active: 0 } } });
+  });
+
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const card = page.locator('a[href="/sector/water"]');
+  await expect(card).toContainText("No assets tracked in this sector");
+
+  const measured = await renderedContrast(card.locator("span, p"));
+  expect(measured.length).toBeGreaterThan(0);
+  for (const item of measured) {
+    expect(item.opacity, item.text).toBe(1);
+    expect(item.ratio, item.text).toBeGreaterThanOrEqual(4.5);
+  }
+  await expect(card).toHaveAttribute("data-untracked", "true");
+  await expect(card).toHaveClass(/border-dashed/);
+
+  expect(runtimeFailures, runtimeFailures.join("\n")).toEqual([]);
+});
+
 test("map spatial controls expose density failure, retry, and evidence state", async ({ page }) => {
   // This gate tests density lifecycle and controls, not external basemap access.
   // Keep network tile failures separate from the deliberately injected API 503.
