@@ -76,7 +76,7 @@ export default function AnalyticsPage() {
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={eventsByType} layout="vertical" margin={{ top: 4, right: 12, left: 90, bottom: 4 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" horizontal={false} />
-              <XAxis type="number" tick={{ fill: '#64748b', fontSize: 10 }} tickLine={false} axisLine={false} />
+              <XAxis type="number" tick={{ fill: '#94a3b8', fontSize: 10 }} tickLine={false} axisLine={false} />
               <YAxis type="category" dataKey="name" tick={{ fill: '#94a3b8', fontSize: 10 }} width={90} tickLine={false} axisLine={false} />
               <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
               <Bar dataKey="value" fill="#38bdf8" radius={[0, 3, 3, 0]} />
@@ -88,7 +88,7 @@ export default function AnalyticsPage() {
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={eventsByMunicipality} layout="vertical" margin={{ top: 4, right: 12, left: 90, bottom: 4 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" horizontal={false} />
-              <XAxis type="number" tick={{ fill: '#64748b', fontSize: 10 }} tickLine={false} axisLine={false} />
+              <XAxis type="number" tick={{ fill: '#94a3b8', fontSize: 10 }} tickLine={false} axisLine={false} />
               <YAxis type="category" dataKey="name" tick={{ fill: '#94a3b8', fontSize: 10 }} width={90} tickLine={false} axisLine={false} />
               <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
               <Bar dataKey="value" fill="#a78bfa" radius={[0, 3, 3, 0]} />
@@ -100,7 +100,7 @@ export default function AnalyticsPage() {
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={assetsByType} layout="vertical" margin={{ top: 4, right: 12, left: 110, bottom: 4 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" horizontal={false} />
-              <XAxis type="number" tick={{ fill: '#64748b', fontSize: 10 }} tickLine={false} axisLine={false} />
+              <XAxis type="number" tick={{ fill: '#94a3b8', fontSize: 10 }} tickLine={false} axisLine={false} />
               <YAxis type="category" dataKey="name" tick={{ fill: '#94a3b8', fontSize: 10 }} width={110} tickLine={false} axisLine={false} />
               <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
               <Bar dataKey="value" fill="#34d399" radius={[0, 3, 3, 0]} />

@@ -123,6 +123,28 @@ function offendersIn(text) {
   });
 }
 
+// Text colours written as hex literals in code rather than as classes:
+// Recharts draws axis ticks and labels as SVG text coloured by `fill`, inline
+// style={{ color }} and named *_STYLE objects set CSS `color`, and stylesheets
+// declare `color:`. Swatch colours (legend dots, map paint, backgrounds) are not
+// text and are left alone, so only these text-bearing spots are read. Canvas
+// text (context.fillStyle before fillText) is not covered.
+const HEX = String.raw`(?<hex>#[0-9a-fA-F]{3,8})`;
+const LITERAL_TEXT_COLOUR = new RegExp(
+  String.raw`(?:\b(?:tick|label|labelStyle|itemStyle)=\{\{[^}]*?\b(?:fill|color)|\bstyle=\{\{[^}]*?(?<![\w-])color|\b[A-Z][A-Z0-9_]*STYLE\s*=\s*\{[^}]*?(?<![\w-])color)\s*:\s*['"]${HEX}['"]`,
+  'g',
+);
+const CSS_TEXT_COLOUR = new RegExp(String.raw`(?<![\w-])color\s*:\s*${HEX}(?![\w])`, 'g');
+
+function literalOffendersIn(text, { css = false } = {}) {
+  return [...text.matchAll(css ? CSS_TEXT_COLOUR : LITERAL_TEXT_COLOUR)].flatMap((match) => {
+    const colour = hexToLinearRgb(match.groups.hex);
+    if (!colour) return [`${match.groups.hex} (unreadable hex colour)`];
+    const contrast = ratio(colour, backgroundColour);
+    return contrast < MIN_RATIO ? [`${match[0].replace(/\s+/g, ' ')} (${contrast.toFixed(2)}:1)`] : [];
+  });
+}
+
 function sources(dir) {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
@@ -134,7 +156,8 @@ function sources(dir) {
 describe('text colour contrast', () => {
   it(`keeps grey and arbitrary text colours at ${MIN_RATIO}:1 or more on ${BACKGROUND}`, () => {
     const offenders = sources(SRC).flatMap((path) => {
-      const found = offendersIn(readFileSync(path, 'utf8'));
+      const text = readFileSync(path, 'utf8');
+      const found = [...offendersIn(text), ...literalOffendersIn(text, { css: path.endsWith('.css') })];
       return found.length ? [`${relative(SRC, path)}: ${[...new Set(found)].join(', ')}`] : [];
     });
 
@@ -177,6 +200,31 @@ describe('text colour contrast', () => {
   it('leaves readable colours, sizes and other utilities alone', () => {
     const fine = 'text-slate-400 text-slate-300 text-slate-100 text-white text-gray-300 text-[#e2e8f0] text-slate-300/90 text-white/[0.9] text-white/[90%] text-[11px] text-xs text-sky-300 border-slate-600 bg-slate-500 text-left';
     expect(offendersIn(fine)).toEqual([]);
+  });
+
+  it('measures text colours given as hex literals in chart, style and stylesheet code', () => {
+    const failing = [
+      "<XAxis tick={{ fill: '#64748b', fontSize: 10 }} />", // Recharts tick in slate-500
+      '<YAxis tick={{ fontSize: 10, fill: "#475569" }} />',
+      "<Label label={{ fill: '#64748b' }} />",
+      "<Legend itemStyle={{ color: '#64748b' }} />",
+      "<span style={{ color: '#64748b' }}>x</span>",
+      "<span style={{ fontSize: 11, color: '#333' }}>x</span>",
+      "export const DIM_STYLE = { fontSize: 11, color: '#64748b' }",
+      "<XAxis tick={{ fill: '#64748b80' }} />", // eight-digit hex cannot be measured
+    ];
+    for (const sample of failing) expect(literalOffendersIn(sample), sample).toHaveLength(1);
+    expect(literalOffendersIn('.note { color: #64748b; }', { css: true })).toHaveLength(1);
+
+    const fine = [
+      "<XAxis tick={{ fill: '#94a3b8', fontSize: 10 }} />",
+      "<span style={{ backgroundColor: '#64748b' }} />", // a swatch, not text
+      "<span style={{ background: color }} />",
+      "{ label: 'No drought', color: '#64748b' }", // legend data drawn as a dot
+      "export const CHART_TOOLTIP_STYLE = { background: '#0f172a', color: '#cbd5e1' }",
+    ];
+    for (const sample of fine) expect(literalOffendersIn(sample), sample).toEqual([]);
+    expect(literalOffendersIn('.x { background-color: #64748b; border-color: #333; }', { css: true })).toEqual([]);
   });
 
   it('scans TypeScript files as well as JavaScript and CSS', () => {

@@ -212,7 +212,9 @@ export default function OverviewPage() {
             // than rendering a bare 0 that reads like a total outage.
             const untracked = sectors != null && (s.total ?? 0) === 0
             return (
-              <Link key={key} to={`/sector/${key}`} className={`block rounded-lg border ${meta.border} ${meta.bg} p-4 hover:brightness-110 transition-all focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-sky-500/50 ${untracked ? 'opacity-60' : ''}`}>
+              // An untracked sector is set apart by a dashed, neutral frame rather
+              // than by fading the whole card, which took its text below 4.5:1.
+              <Link key={key} to={`/sector/${key}`} data-untracked={untracked || undefined} className={`block rounded-lg border ${untracked ? 'border-dashed border-slate-700 bg-slate-900/40' : `${meta.border} ${meta.bg}`} p-4 hover:brightness-110 transition-all focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-sky-500/50`}>
                 <div className="flex items-center gap-2 mb-3">
                   <meta.icon className={`h-4 w-4 ${meta.color}`} />
                   <span className={`text-xs font-semibold uppercase tracking-wider ${meta.color}`}>{meta.label}</span>
@@ -244,7 +246,7 @@ export default function OverviewPage() {
               <AreaChart data={chartData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
                 <XAxis dataKey="t" hide />
-                <YAxis tick={{ fill: '#64748b', fontSize: 10 }} tickLine={false} axisLine={false} />
+                <YAxis tick={{ fill: '#94a3b8', fontSize: 10 }} tickLine={false} axisLine={false} />
                 <Tooltip contentStyle={CHART_TOOLTIP_STYLE} labelFormatter={() => ''} formatter={(v) => [`${v}%`, 'Level']} />
                 <Area type="monotone" dataKey="v" stroke="#38bdf8" fill="#38bdf8" fillOpacity={0.1} strokeWidth={1.5} dot={false} />
               </AreaChart>
