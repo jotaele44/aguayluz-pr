@@ -240,7 +240,8 @@ async function renderedContrast(locator) {
       ctx.fillStyle = CSS.supports("color", css) ? css : "#000";
       ctx.fillRect(0, 0, 1, 1);
       const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
-      return a === 0 ? [0, 0, 0, 0] : [r * 255 / a, g * 255 / a, b * 255 / a, a / 255];
+      // getImageData returns unpremultiplied channels; alpha is applied once, in over().
+      return [r, g, b, a / 255];
     };
     const over = (top, under) => top.slice(0, 3).map((c, i) => c * top[3] + under[i] * (1 - top[3]));
     const lum = ([r, g, b]) => {
