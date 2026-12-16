@@ -126,18 +126,38 @@ function offendersIn(text) {
 // Text colours written as hex literals in code rather than as classes:
 // Recharts draws axis ticks and labels as SVG text coloured by `fill`, inline
 // style={{ color }} and named *_STYLE objects set CSS `color`, and stylesheets
-// declare `color:`. Swatch colours (legend dots, map paint, backgrounds) are not
-// text and are left alone, so only these text-bearing spots are read. Canvas
-// text (context.fillStyle before fillText) is not covered.
+// declare `color:`. A chart text style can also live in a variable
+// (`const axis = { fill: ... }` passed as tick={axis}); such an object is read
+// too, wherever it is declared in the same file. Swatch colours (legend dots,
+// map paint, backgrounds) are not text and are left alone, so only these
+// text-bearing spots are read. Canvas text (context.fillStyle before fillText)
+// is not covered.
 const HEX = String.raw`(?<hex>#[0-9a-fA-F]{3,8})`;
 const LITERAL_TEXT_COLOUR = new RegExp(
-  String.raw`(?:\b(?:tick|label|labelStyle|itemStyle)=\{\{[^}]*?\b(?:fill|color)|\bstyle=\{\{[^}]*?(?<![\w-])color|\b[A-Z][A-Z0-9_]*STYLE\s*=\s*\{[^}]*?(?<![\w-])color)\s*:\s*['"]${HEX}['"]`,
+  String.raw`(?:\b(?:tick|label|labelStyle|itemStyle|contentStyle)=\{\{[^}]*?\b(?:fill|color)|\bstyle=\{\{[^}]*?(?<![\w-])color|\b[A-Z][A-Z0-9_]*STYLE\s*=\s*\{[^}]*?(?<![\w-])color)\s*:\s*['"]${HEX}['"]`,
   'g',
 );
 const CSS_TEXT_COLOUR = new RegExp(String.raw`(?<![\w-])color\s*:\s*${HEX}(?![\w])`, 'g');
+// A chart text prop given a variable, and that variable's object literal.
+const CHART_TEXT_VARIABLE = /\b(?:tick|label|labelStyle|itemStyle|contentStyle)=\{\s*([A-Za-z_$][\w$]*)\s*\}/g;
+const OBJECT_TEXT_COLOUR = new RegExp(String.raw`(?<![\w-])(?:fill|color)\s*:\s*['"]${HEX}['"]`, 'g');
+const escapeName = (name) => name.replace(/\$/g, '\\$');
+
+function heldTextColours(text) {
+  const names = new Set([...text.matchAll(CHART_TEXT_VARIABLE)].map((match) => match[1]));
+  return [...names].flatMap((name) => {
+    const declaration = new RegExp(String.raw`\b(?:const|let|var)\s+${escapeName(name)}\s*=\s*\{([^}]*)\}`, 'g');
+    return [...text.matchAll(declaration)].flatMap((object) =>
+      [...object[1].matchAll(OBJECT_TEXT_COLOUR)].map((match) =>
+        Object.assign(match, { 0: `${name} = { ${match[0]} }` })));
+  });
+}
 
 function literalOffendersIn(text, { css = false } = {}) {
-  return [...text.matchAll(css ? CSS_TEXT_COLOUR : LITERAL_TEXT_COLOUR)].flatMap((match) => {
+  const matches = css
+    ? [...text.matchAll(CSS_TEXT_COLOUR)]
+    : [...text.matchAll(LITERAL_TEXT_COLOUR), ...heldTextColours(text)];
+  return matches.flatMap((match) => {
     const colour = hexToLinearRgb(match.groups.hex);
     if (!colour) return [`${match.groups.hex} (unreadable hex colour)`];
     const contrast = ratio(colour, backgroundColour);
@@ -212,6 +232,11 @@ describe('text colour contrast', () => {
       "<span style={{ fontSize: 11, color: '#333' }}>x</span>",
       "export const DIM_STYLE = { fontSize: 11, color: '#64748b' }",
       "<XAxis tick={{ fill: '#64748b80' }} />", // eight-digit hex cannot be measured
+      "<Tooltip contentStyle={{ background: '#0f172a', color: '#64748b' }} />",
+      // A tick style held in a variable, declared before or after its use.
+      "const axis = { fill: '#64748b', fontSize: 11 }\n<XAxis tick={axis} />",
+      "<YAxis tick={ dim } />\nlet dim = {\n  fontSize: 10,\n  fill: \"#475569\",\n}",
+      "const $tip = { color: '#64748b' }\n<Tooltip itemStyle={$tip} />",
     ];
     for (const sample of failing) expect(literalOffendersIn(sample), sample).toHaveLength(1);
     expect(literalOffendersIn('.note { color: #64748b; }', { css: true })).toHaveLength(1);
@@ -222,6 +247,9 @@ describe('text colour contrast', () => {
       "<span style={{ background: color }} />",
       "{ label: 'No drought', color: '#64748b' }", // legend data drawn as a dot
       "export const CHART_TOOLTIP_STYLE = { background: '#0f172a', color: '#cbd5e1' }",
+      "const axis = { fill: '#94a3b8', fontSize: 11 }\n<XAxis tick={axis} />",
+      "const swatch = { fill: '#64748b' }\n<Bar {...swatch} />", // not passed as chart text
+      "const axis = { stroke: '#64748b' }\n<XAxis tick={axis} />", // a line colour, not text
     ];
     for (const sample of fine) expect(literalOffendersIn(sample), sample).toEqual([]);
     expect(literalOffendersIn('.x { background-color: #64748b; border-color: #333; }', { css: true })).toEqual([]);

@@ -236,8 +236,8 @@ async function renderedContrast(locator) {
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     const rgba = (css) => {
       ctx.clearRect(0, 0, 1, 1);
-      ctx.fillStyle = "#000";
-      ctx.fillStyle = css;
+      // A colour the browser cannot parse reads as black, not as the last one.
+      ctx.fillStyle = CSS.supports("color", css) ? css : "#000";
       ctx.fillRect(0, 0, 1, 1);
       const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
       return a === 0 ? [0, 0, 0, 0] : [r * 255 / a, g * 255 / a, b * 255 / a, a / 255];
