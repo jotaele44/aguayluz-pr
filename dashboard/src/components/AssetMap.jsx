@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import { Activity, Layers, MapPinned, Satellite } from 'lucide-react'
+import { Activity, ChevronDown, Layers, MapPinned, Satellite } from 'lucide-react'
 import { useSpatialTools, SpatialToolsPanel } from './SpatialToolsPanel'
 import { GisViewerControls, useGisViewer } from './GisViewerControls'
+import { PinInfoPanel, bindPinHover, featuresAt, featuresToItems, pinPanelSide, usePinPanel } from './pin-info'
+import { NO_INSETS, insetOffset } from '@/lib/mapInsets'
 import { createGisClient } from '../lib/gis/gisApi'
 import { createNetworkClient } from '../lib/gis/networkApi'
 import { API_BASE } from '../lib/api'
@@ -194,13 +196,46 @@ const RAINFALL_LEGEND = [
   { label: '< 0.1 in', color: '#334155' },
 ]
 
-// MapLibre's setHTML parses its argument as HTML, and popup content comes from
-// ingested records — an alert's source_title originates in a third-party feed
-// (Centinelas/news/regulatory), so an `<img onerror=...>` in a headline would
-// execute in the dashboard's origin. Escape every interpolated value.
-const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => (
-  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
-))
+// Pin information panel. Hovering a pin previews every field of its record at
+// once, on the side of the map with fewer pins (clusters included); clicking
+// opens the full view. Pin records come from ingested feeds (an alert's
+// source_title originates in a third-party feed), so the panel renders them
+// through React as text and links only absolute http(s) URLs: nothing in a
+// record is ever parsed as HTML.
+const PIN_LAYERS = ['assets-dot', 'events-dot', 'alerts-dot', 'gauges-dot']
+const SIDE_LAYERS = [...PIN_LAYERS, 'clusters']
+const PIN_LAYER_LABELS = {
+  'assets-dot': 'Asset',
+  'events-dot': 'Service event',
+  'alerts-dot': 'Alert',
+  'gauges-dot': 'River gauge',
+}
+const PIN_RECORD_OPTIONS = {
+  'assets-dot': { titleKey: 'asset_name', subtitleKey: 'municipality' },
+  'events-dot': { titleKey: 'event_id', subtitleKey: 'event_type' },
+  'alerts-dot': { titleKey: 'source_title', subtitleKey: 'module_id' },
+  'gauges-dot': { titleKey: 'name', subtitleKey: 'flood_category' },
+}
+const pinRecordOptions = (item) => PIN_RECORD_OPTIONS[item?.layerId]
+
+function sameItems(a, b) {
+  return a.length === b.length && a.every((item, i) => item.id === b[i].id)
+}
+
+// The page's whole record for a pin, plus whatever the map feature adds that the
+// record lacks (an event's derived coordinate_source, for one).
+function withFeatureExtras(record, properties) {
+  if (!record) return properties
+  const extras = Object.fromEntries(Object.entries(properties ?? {}).filter(([key]) => !(key in record)))
+  return { ...record, ...extras }
+}
+
+// A gauge opens its asset's detail only when the NWPS site is linked to one.
+// MapLibre hands a null property back as null or, from some sources, 'null'.
+function linkedAssetId(properties) {
+  const id = properties?.asset_id
+  return id && id !== 'null' ? id : null
+}
 
 function featureId(feature) {
   return feature?.properties?.asset_id ?? feature?.properties?.id
@@ -298,7 +333,11 @@ const TOGGLE_BY_CATALOG_LAYER = Object.fromEntries(Object.entries(CATALOG_LAYER_
 const SOURCE_BY_CATALOG_LAYER = { municipios: 'municipios', barrios: 'barrios', alerts: 'alert-events', river_gauges: 'river-gauges' }
 const PR_HOME_VIEW = { center: [-66.45, 18.22], zoom: 8.2 }
 
-export default function AssetMap({ assets, assetRows = [], municipios, barrios, events = [], alerts, gauges, droughtByGeoid, rainByGeoid, rainfallDate, rainfallError, eventDensityByGeoid, eventDensityState, selectedAssetId, selectedMunicipio, onSelect, onMunicipioSelect, onAlertSelect, flyTo }) {
+// `insets`: how much of each map edge the page's floating chrome covers (see
+// MapPage.jsx). The map always fills its box; the overlays below, MapLibre's
+// controls, the pin panel and camera moves keep to the uncovered part.
+// `children` are drawn in that uncovered frame too.
+export default function AssetMap({ assets, assetRows = [], municipios, barrios, events = [], alerts, gauges, droughtByGeoid, rainByGeoid, rainfallDate, rainfallError, eventDensityByGeoid, eventDensityState, selectedAssetId, selectedMunicipio, onSelect, onMunicipioSelect, onAlertSelect, flyTo, insets = NO_INSETS, children = null }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
   const readyRef = useRef(false)
@@ -309,6 +348,13 @@ export default function AssetMap({ assets, assetRows = [], municipios, barrios, 
   const onSelectRef = useRef(onSelect); onSelectRef.current = onSelect
   const onMunicipioSelectRef = useRef(onMunicipioSelect); onMunicipioSelectRef.current = onMunicipioSelect
   const onAlertSelectRef = useRef(onAlertSelect); onAlertSelectRef.current = onAlertSelect
+  const insetsRef = useRef(insets); insetsRef.current = insets
+  const pinPanel = usePinPanel()
+  const pinPanelRef = useRef(pinPanel); pinPanelRef.current = pinPanel
+  // A phone (narrower than Tailwind's md breakpoint) starts with the layer list
+  // folded so the map is not hidden behind it; after that it is the user's call.
+  const [layersOpen, setLayersOpen] = useState(() => window.innerWidth >= 768)
+  const layersBodyId = useId()
   // Alerts start off: they are the densest layer (the SDWIS-derived contamination
   // history dominates), so they are opt-in rather than burying the asset dots.
   // muniFillMode replaces a boolean droughtTint: fill-color/fill-opacity are one paint
@@ -368,6 +414,45 @@ export default function AssetMap({ assets, assetRows = [], municipios, barrios, 
         : features,
     }
   }, [alerts, layers.criticalAlertsOnly])
+
+  // A map feature carries only part of its record; the pin panel shows all of it.
+  const rowsById = useMemo(() => new Map(assetRows.map((a) => [a.asset_id, a])), [assetRows])
+  const eventsById = useMemo(() => new Map((events || []).map((e) => [e.event_id, e])), [events])
+  const pinItemsRef = useRef(null)
+  pinItemsRef.current = (features) => {
+    const pins = (features ?? []).filter((feature) => !feature?.properties?.cluster)
+    return featuresToItems(pins, { layerLabels: PIN_LAYER_LABELS }).map((item, i) => {
+      const layerId = pins[i]?.layer?.id ?? null
+      const props = item.properties
+      const record = layerId === 'assets-dot' ? rowsById.get(props.asset_id)
+        : layerId === 'events-dot' ? eventsById.get(props.event_id)
+          : null
+      return { ...item, layerId, properties: withFeatureExtras(record, props) }
+    })
+  }
+
+  // The full view of a pin. An asset (or a gauge linked to one) opens the asset
+  // detail drawer and an alert its own page, as before; a service event or an
+  // unlinked gauge has no page, so the shared panel opens in full.
+  const openPinRef = useRef(null)
+  openPinRef.current = (items, index, side) => {
+    const panel = pinPanelRef.current
+    const item = items[index] ?? items[0]
+    if (!item) return
+    const assetId = item.layerId === 'gauges-dot' ? linkedAssetId(item.properties) : null
+    if (item.layerId === 'assets-dot') {
+      panel.close()
+      onSelectRef.current?.(item.properties)
+    } else if (assetId) {
+      panel.close()
+      onSelectRef.current?.({ asset_id: assetId })
+    } else if (item.layerId === 'alerts-dot') {
+      panel.close()
+      onAlertSelectRef.current?.(item.properties)
+    } else {
+      panel.open({ items, index, side })
+    }
+  }
 
   const counts = useMemo(() => {
     const base = { power: 0, water: 0, wastewater: 0, other: 0 }
@@ -527,63 +612,53 @@ export default function AssetMap({ assets, assetRows = [], municipios, barrios, 
 
       readyRef.current = true
       setMapReady(true)
-      const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 8 })
-      map.on('mouseenter', 'assets-dot', (e) => {
-        map.getCanvas().style.cursor = 'pointer'
-        const p = e.features[0]?.properties || {}
-        popup.setLngLat(e.features[0].geometry.coordinates)
-          .setHTML(`<div style="font:12px/1.5 system-ui,sans-serif;color:#e2e8f0;background:#0f172a;padding:6px 8px;border-radius:6px;max-width:200px"><strong>${esc(p.asset_name || 'Asset')}</strong><br/><span style="color:#94a3b8;font-size:11px">${esc((p.asset_type || 'unknown').replace(/_/g,' '))} · ${esc(p.municipality || '')}</span></div>`)
-          .addTo(map)
+      for (const layer of SIDE_LAYERS) {
+        map.on('mouseenter', layer, () => { map.getCanvas().style.cursor = 'pointer' })
+        map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = '' })
+      }
+      // Hover previews at once; nothing previews while a spatial tool holds the map.
+      bindPinHover(map, {
+        layers: PIN_LAYERS,
+        isLocked: () => spatialToolActiveRef.current,
+        onHover: ({ features, point }) => {
+          const items = pinItemsRef.current(features)
+          if (!items.length) return
+          pinPanelRef.current.preview({
+            items,
+            side: pinPanelSide(map, SIDE_LAYERS, { insets: insetsRef.current, pointerX: point.x }),
+          })
+        },
+        onLeave: () => pinPanelRef.current.release(),
+        onMove: (event) => pinPanelRef.current.track(event.point.x),
       })
-      map.on('mouseleave', 'assets-dot', () => {
-        map.getCanvas().style.cursor = ''
-        popup.remove()
-      })
-      map.on('mouseenter', 'alerts-dot', (e) => {
-        map.getCanvas().style.cursor = 'pointer'
-        const p = e.features[0]?.properties || {}
-        popup.setLngLat(e.features[0].geometry.coordinates)
-          .setHTML(`<div style="font:12px/1.5 system-ui,sans-serif;color:#e2e8f0;background:#0f172a;padding:6px 8px;border-radius:6px;max-width:220px"><strong>${esc(p.source_title || p.alert_id || 'Alert')}</strong><br/><span style="color:#94a3b8;font-size:11px">${esc(p.module_id || 'alert')} · severity ${esc(p.severity ?? '—')} · ${esc(p.status || '')}</span></div>`)
-          .addTo(map)
-      })
-      map.on('mouseleave', 'alerts-dot', () => {
-        map.getCanvas().style.cursor = ''
-        popup.remove()
-      })
-      map.on('mouseenter', 'gauges-dot', (e) => {
-        map.getCanvas().style.cursor = 'pointer'
-        const p = e.features[0]?.properties || {}
-        const stage = p.stage == null || p.stage === 'null' ? '—' : `${p.stage} ${p.stage_unit || ''}`
-        popup.setLngLat(e.features[0].geometry.coordinates)
-          .setHTML(`<div style="font:12px/1.5 system-ui,sans-serif;color:#e2e8f0;background:#0f172a;padding:6px 8px;border-radius:6px;max-width:230px"><strong>${esc(p.name || p.lid || 'Gauge')}</strong><br/><span style="color:#94a3b8;font-size:11px">NWPS ${esc(p.lid || '')} · ${esc(String(p.flood_category || 'unknown').replace(/_/g, ' '))}<br/>stage ${esc(stage)} · ${esc(p.valid_time || 'no observation')}${p.observation_stale === true || p.observation_stale === 'true' ? ' (stale)' : ''}</span></div>`)
-          .addTo(map)
-      })
-      map.on('mouseleave', 'gauges-dot', () => {
-        map.getCanvas().style.cursor = ''
-        popup.remove()
-      })
-      map.on('click', 'gauges-dot', (e) => {
-        const p = e.features[0]?.properties || {}
-        if (!spatialToolActiveRef.current && p.asset_id && p.asset_id !== 'null') onSelectRef.current?.({ asset_id: p.asset_id })
-      })
-      map.on('click', 'alerts-dot', (e) => {
-        if (!spatialToolActiveRef.current) onAlertSelectRef.current?.(e.features[0].properties)
-      })
-      map.on('click', 'assets-dot', (e) => {
-        if (!spatialToolActiveRef.current) onSelectRef.current?.(e.features[0].properties)
-      })
-      map.on('click', 'clusters', async (e) => {
+      // One click handler, so a click resolves to one target: a pin, else a
+      // cluster, else the municipio under it. MapLibre runs every layer's own
+      // click listener for the same click, so with one listener per layer a
+      // click on an asset dot also opened the municipio page beneath it.
+      map.on('click', async (e) => {
         if (spatialToolActiveRef.current) return
-        const features = map.queryRenderedFeatures(e.point, { layers: ['clusters'] })
-        const clusterId = features[0]?.properties?.cluster_id
-        if (clusterId == null) return
-        const zoom = await map.getSource('assets').getClusterExpansionZoom(clusterId)
-        map.easeTo({ center: features[0].geometry.coordinates, zoom })
-      })
-      map.on('click', 'muni-fill', (e) => {
-        if (spatialToolActiveRef.current) return
-        const props = e.features?.[0]?.properties || {}
-        onMunicipioSelectRef.current?.({ name: props.name || props.NAME || props.municipio || props.MUNICIPIO, properties: props })
+        const pins = featuresAt(map, e.point, PIN_LAYERS)
+        if (pins.length) {
+          // Where pins overlap, open the one the preview has been stepped to.
+          const panel = pinPanelRef.current
+          const items = pinItemsRef.current(pins)
+          const index = panel.mode && sameItems(panel.items, items) ? panel.index : 0
+          const side = pinPanelSide(map, SIDE_LAYERS, { insets: insetsRef.current, pointerX: e.point.x, mode: 'full' })
+          openPinRef.current(items, index, side)
+          return
+        }
+        const cluster = featuresAt(map, e.point, ['clusters'])[0]
+        const clusterId = cluster?.properties?.cluster_id
+        if (clusterId != null) {
+          const zoom = await map.getSource('assets').getClusterExpansionZoom(clusterId)
+          map.easeTo({ center: cluster.geometry.coordinates, zoom })
+          return
+        }
+        const municipio = featuresAt(map, e.point, ['muni-fill'])[0]
+        if (municipio) {
+          const props = municipio.properties || {}
+          onMunicipioSelectRef.current?.({ name: props.name || props.NAME || props.municipio || props.MUNICIPIO, properties: props })
+        }
       })
     })
     return () => {
@@ -600,10 +675,13 @@ export default function AssetMap({ assets, assetRows = [], municipios, barrios, 
     mapRef.current.getSource('assets')?.setData(visibleAssets || EMPTY)
   }, [visibleAssets])
 
+  // Camera targets land in the centre of the uncovered part of the map. The
+  // fly-to also waits for the map: arriving from "Show on map" mounts the page
+  // with the target already set, before the style has loaded.
   useEffect(() => {
-    if (!readyRef.current || !mapRef.current || !flyTo) return
-    mapRef.current.flyTo({ center: [flyTo.lon, flyTo.lat], zoom: 14, duration: 1200 })
-  }, [flyTo?.id])
+    if (!mapReady || !mapRef.current || !flyTo) return
+    mapRef.current.flyTo({ center: [flyTo.lon, flyTo.lat], zoom: 14, duration: 1200, offset: insetOffset(insetsRef.current) })
+  }, [flyTo?.id, mapReady])
 
   useEffect(() => {
     if (!readyRef.current || !mapRef.current) return
@@ -688,7 +766,7 @@ export default function AssetMap({ assets, assetRows = [], municipios, barrios, 
     if (!readyRef.current || !mapRef.current) return
     mapRef.current.getSource('selected-asset')?.setData(selectedAsset)
     const coords = selectedAsset.features?.[0]?.geometry?.coordinates
-    if (coords) mapRef.current.easeTo({ center: coords, duration: 450 })
+    if (coords) mapRef.current.easeTo({ center: coords, duration: 450, offset: insetOffset(insetsRef.current) })
   }, [selectedAsset])
 
   useEffect(() => {
@@ -814,23 +892,50 @@ export default function AssetMap({ assets, assetRows = [], municipios, barrios, 
   }), [activeCatalogLayers, gisCatalog, gisClient, networkClient])
   const spatialTools = useSpatialTools({ mapRef, mapReady, targets: spatialToolTargets, interactionLockRef: spatialToolActiveRef, gis: spatialToolsGis })
 
+  // The uncovered frame, as CSS variables for the overlays and MapLibre's own
+  // controls (index.css, "Full-window map").
+  const insetVars = {
+    '--map-inset-top': `${insets.top}px`,
+    '--map-inset-right': `${insets.right}px`,
+    '--map-inset-bottom': `${insets.bottom}px`,
+    '--map-inset-left': `${insets.left}px`,
+  }
+
   if (mapFailed) {
     return (
-      <div role="status" className="flex h-full w-full items-center justify-center p-6 text-center text-sm text-slate-400">
-        Map unavailable: {mapFailed}
+      <div className="ayl-map relative h-full w-full" style={insetVars}>
+        <div className="ayl-map-frame">
+          <div role="status" className="pointer-events-auto absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-slate-400">
+            Map unavailable: {mapFailed}
+          </div>
+          {children}
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="relative h-full w-full">
+    <div className="ayl-map relative h-full w-full" style={insetVars}>
       <div ref={containerRef} className="h-full w-full" data-map-ready={mapReady ? 'true' : 'false'} />
 
-      <div className="absolute left-3 top-3 w-[250px] rounded-xl border border-slate-700/70 bg-slate-950/85 p-3 shadow-xl backdrop-blur">
-        <div className="mb-2 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-100"><Layers className="h-3.5 w-3.5 text-sky-300" /> Layers</div>
+      {/* Everything drawn over the map sits in this frame: the part of the window
+          no header, sidebar or panel covers. */}
+      <div className="ayl-map-frame">
+      <div className="pointer-events-auto absolute left-3 top-3 flex max-h-[calc(100%-1.5rem)] w-[250px] max-w-[calc(100%-1.5rem)] flex-col rounded-xl border border-slate-700/70 bg-slate-950/85 p-3 shadow-xl backdrop-blur">
+        <div className="flex items-center justify-between">
+          <button
+            type="button"
+            aria-expanded={layersOpen}
+            aria-controls={layersBodyId}
+            onClick={() => setLayersOpen((open) => !open)}
+            className="flex items-center gap-2 text-xs font-semibold text-slate-100"
+          >
+            <Layers className="h-3.5 w-3.5 text-sky-300" /> Layers
+            <ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition-transform ${layersOpen ? '' : '-rotate-90'}`} aria-hidden="true" />
+          </button>
           <div className="text-[10px] text-slate-400">{visibleAssets.features.length}/{assetFeatures.length}</div>
         </div>
+        <div id={layersBodyId} hidden={!layersOpen} className="mt-2 min-h-0 overflow-y-auto">
         <div className="grid grid-cols-2 gap-1.5">
           <ControlButton active={layers.power} tone="border-amber-500/40 text-amber-300" onClick={() => setLayers((s) => ({ ...s, power: !s.power }))}>Power {counts.power}</ControlButton>
           <ControlButton active={layers.water} tone="border-sky-500/40 text-sky-300" onClick={() => setLayers((s) => ({ ...s, water: !s.water }))}>Water {counts.water}</ControlButton>
@@ -916,10 +1021,11 @@ export default function AssetMap({ assets, assetRows = [], municipios, barrios, 
             <Satellite className="h-3 w-3" /> Satellite
           </button>
         </div>
+        </div>
       </div>
 
-      {/* bottom-9 clears MapPage's "N of M assets mapped" footer, which sits on top of the map. */}
-      <div className="absolute bottom-9 left-3 rounded-lg border border-slate-700/70 bg-slate-950/85 px-2.5 py-2 shadow-xl backdrop-blur">
+      {/* bottom-9 clears MapPage's "N of M assets mapped" footer, passed in as children. */}
+      <div className="pointer-events-auto absolute bottom-9 left-3 rounded-lg border border-slate-700/70 bg-slate-950/85 px-2.5 py-2 shadow-xl backdrop-blur">
         <div className="text-[10px] uppercase tracking-wide text-slate-400 mb-1.5">Asset type</div>
         {[
           { type: 'power', label: 'Power', color: '#f59e0b' },
@@ -1009,13 +1115,13 @@ export default function AssetMap({ assets, assetRows = [], municipios, barrios, 
         )}
       </div>
 
-      <div className="absolute right-3 bottom-3 max-w-[280px] rounded-xl border border-slate-700/70 bg-slate-950/85 p-3 shadow-xl backdrop-blur">
+      <div className="ayl-map-intel pointer-events-auto absolute right-3 bottom-3 max-w-[280px] rounded-xl border border-slate-700/70 bg-slate-950/85 p-3 shadow-xl backdrop-blur">
         <div className="flex items-center gap-2 text-xs font-semibold text-slate-100"><MapPinned className="h-3.5 w-3.5 text-sky-300" /> Map intelligence</div>
         <div className="mt-2 text-[11px] leading-relaxed text-slate-400">
           {selectedMunicipio?.name ? (
             <span><span className="text-slate-200">{selectedMunicipio.name}</span> selected. Asset/event overlays remain source-derived; event markers are municipio/asset-position approximations when exact event geometry is unavailable.</span>
           ) : (
-            <span>Select a marker or municipio to pivot the asset table and detail drawer.</span>
+            <span>Hover a marker to preview its record; click it for the full record. Click a municipio for its page.</span>
           )}
         </div>
         {eventGeo.features.length > 0 && (
@@ -1024,13 +1130,29 @@ export default function AssetMap({ assets, assetRows = [], municipios, barrios, 
       </div>
 
       {showTools && (
-        <div className="absolute right-3 top-16 max-h-[80vh] w-[300px] space-y-2 overflow-y-auto">
+        <div className="pointer-events-auto absolute right-3 top-16 max-h-[calc(100%-5rem)] w-[300px] max-w-[calc(100%-1.5rem)] space-y-2 overflow-y-auto">
           <div className="rounded-xl border border-slate-700/70 bg-slate-950/85 p-3 text-[11px] text-slate-300">
             <GisViewerControls {...gisViewer} />
           </div>
           <SpatialToolsPanel {...spatialTools} />
         </div>
       )}
+      {children}
+      </div>
+
+      <PinInfoPanel
+        mode={pinPanel.mode}
+        items={pinPanel.items}
+        index={pinPanel.index}
+        side={pinPanel.side}
+        insets={insets}
+        recordOptions={pinRecordOptions}
+        onIndexChange={pinPanel.setIndex}
+        onClose={pinPanel.close}
+        onExpand={() => openPinRef.current(pinPanel.items, pinPanel.index, pinPanel.side)}
+        onPointerEnter={pinPanel.hold}
+        onPointerLeave={pinPanel.release}
+      />
     </div>
   )
 }
