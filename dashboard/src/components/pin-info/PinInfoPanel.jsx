@@ -51,7 +51,7 @@ export function PinInfoBody({ properties, options, labels }) {
   const [hideEmpty, setHideEmpty] = useState(false)
   const [showRaw, setShowRaw] = useState(false)
   const [typeFilter, setTypeFilter] = useState('all')
-  const sections = useRef({})
+  const sections = useRef(/** @type {Record<string, HTMLElement | null>} */ ({}))
   const activeFilter = record.types.includes(typeFilter) ? typeFilter : 'all'
   const fields = record.fields.filter((field) => (
     (!hideEmpty || field.type !== 'empty') && (activeFilter === 'all' || field.type === activeFilter)
