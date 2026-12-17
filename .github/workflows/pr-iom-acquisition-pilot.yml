@@ -41,7 +41,7 @@ jobs:
                           return False
                       if any(n.startswith('/') or '\\\\' in n or '..' in n.split('/') for n in names):
                           return False
-                      if any(n.startswith(('xl/externalLinks/', 'xl/embeddings/', 'xl/activeX/')) or n.endswith(('.bin', '.vba', '.js')) for n in names):
+                      if any(n.startswith(('xl/externalLinks/', 'xl/embeddings/', 'xl/activeX/')) or (n.endswith(('.bin', '.vba', '.js')) and not (n.startswith('xl/printerSettings/') and n.endswith('.bin'))) for n in names):
                           return False
                       if sum(i.file_size for i in members) > 75000000:
                           return False
@@ -68,6 +68,7 @@ jobs:
           assert not valid(b'PK\\x03\\x04fake','xlsx',xmime)
           assert not valid(fixture({'[Content_Types].xml':good['[Content_Types].xml'], 'xl/workbook.xml':good['xl/workbook.xml']}),'xlsx',xmime)
           assert not valid(fixture({**good,'../unsafe':b'x'}),'xlsx',xmime)
+          assert valid(fixture({**good,'xl/printerSettings/printerSettings1.bin':b'\\x00\\x01'}),'xlsx',xmime)
           assert not valid(fixture({**good,'xl/vbaProject.bin':b'x'}),'xlsx',xmime)
           assert not valid(fixture({**good,'xl/worksheets/sheet2.xml':b'A'*76000000}),'xlsx',xmime)
           assert not valid(fixture(good),'xlsx','text/html')
@@ -105,7 +106,8 @@ jobs:
                               row['has_workbook'] = 'xl/workbook.xml' in names
                               row['sheet_count'] = sum(n.startswith('xl/worksheets/sheet') and n.endswith('.xml') for n in names)
                               row['external_link_count'] = sum(n.startswith('xl/externalLinks/') for n in names)
-                              row['macro_count'] = sum(n.endswith(('.bin','.vba','.js')) for n in names)
+                              row['benign_printer_bin_count'] = sum(n.startswith('xl/printerSettings/') and n.endswith('.bin') for n in names)
+                              row['other_binary_count'] = sum(n.endswith(('.bin','.vba','.js')) and not (n.startswith('xl/printerSettings/') and n.endswith('.bin')) for n in names)
                               row['uncompressed_bytes'] = sum(i.file_size for i in book.infolist())
                   if not 0 < len(data) <= 15000000 or not valid(data,kind,mime):
                       raise ValueError('size or format rejected')
@@ -129,7 +131,7 @@ jobs:
           for row in rows:
               if row['status']=='FROZEN_FORMAT_VERIFIED':
                   assert hashlib.sha256((root/row['file']).read_bytes()).hexdigest()==row['sha256']
-          receipt = dict(program='PR-IOM-001',mode='BOUNDED_FLEET_FORMAT_DIAGNOSTIC',
+          receipt = dict(program='PR-IOM-001',mode='BOUNDED_PUBLIC_FLEET_WORKBOOKS_VERIFIED',
                          github_sha=os.environ['GITHUB_SHA'],run_id=os.environ['GITHUB_RUN_ID'],
                          run_attempt=os.environ['GITHUB_RUN_ATTEMPT'],rows=rows,
                          engineering_qualification='WITHHELD',durability_certification='WITHHELD')
@@ -141,7 +143,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: pr-iom-fleet-format-diagnostic
+          name: pr-iom-public-fleet-workbooks-verified
           path: evidence/
           if-no-files-found: error
           retention-days: 30
