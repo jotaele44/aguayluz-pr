@@ -16,23 +16,64 @@ jobs:
       - name: Bounded source freeze and replay
         shell: python
         run: |
-          import hashlib, json, pathlib, subprocess, os
+          import hashlib, json, pathlib, subprocess, os, io, zipfile
           from datetime import datetime, timezone
           root = pathlib.Path('evidence')
           root.mkdir(exist_ok=True)
           sources = [
-              ("IOM-R010", "https://energia.pr.gov/wp-content/uploads/sites/7/2026/12/20261210-MI20210014-Resolution-and-Order.pdf", "pdf"),
-              ("IOM-R011", "https://energia.pr.gov/wp-content/uploads/sites/7/2026/12/20261210-MI20210014-Resolution-and-Order-Grants-Conf.pdf", "pdf"),
-              ("IOM-R017", "https://energia.pr.gov/wp-content/uploads/sites/7/2026/12/20261217-MI20210014-Resolution-and-Order.pdf", "pdf"),
+              ("IOM-W026", "https://energia.pr.gov/wp-content/uploads/sites/7/2026/11/Exhibit-1-FY2026-Fleet-Performance-Indicators-and-Available-Capacity-Management-of-the-Generation-Units.xlsx", "xlsx"),
+              ("IOM-W027", "https://energia.pr.gov/wp-content/uploads/sites/7/2026/11/20261116-MI20210014-Exhibit-3-Q1-FY2027-Fleet-Performance-Indicators-and-Available-Capacity.xlsx", "xlsx"),
           ]
           def valid(data, kind, mime):
               if kind == 'pdf':
                   return mime == 'application/pdf' and data.startswith(b'%PDF-') and b'%%EOF' in data[-4096:]
-              return mime == 'text/html' and b'<html' in data[:8192].lower()
-          assert valid(b'%PDF-1.7\n%%EOF', 'pdf', 'application/pdf')
-          assert not valid(b'<html>error</html>', 'pdf', 'application/pdf')
-          assert not valid(b'%PDF-1.7', 'pdf', 'application/pdf')
+              if kind == 'html':
+                  return mime == 'text/html' and b'<html' in data[:8192].lower()
+              if kind != 'xlsx' or mime not in ('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/octet-stream'):
+                  return False
+              try:
+                  with zipfile.ZipFile(io.BytesIO(data)) as book:
+                      members = book.infolist()
+                      if not 3 <= len(members) <= 3000 or book.testzip() is not None:
+                          return False
+                      names = [i.filename for i in members]
+                      if len(names) != len(set(names)) or any(i.flag_bits & 1 for i in members):
+                          return False
+                      if any(n.startswith('/') or '\\\\' in n or '..' in n.split('/') for n in names):
+                          return False
+                      if any(n.startswith(('xl/externalLinks/', 'xl/embeddings/', 'xl/activeX/')) or n.endswith(('.bin', '.vba', '.js')) for n in names):
+                          return False
+                      if sum(i.file_size for i in members) > 75000000:
+                          return False
+                      required = {'[Content_Types].xml', 'xl/workbook.xml'}
+                      if not required.issubset(names) or not any(n.startswith('xl/worksheets/sheet') and n.endswith('.xml') for n in names):
+                          return False
+                      ct = book.read('[Content_Types].xml')
+                      wb = book.read('xl/workbook.xml')
+                      if b'spreadsheetml.sheet.main+xml' not in ct or b'<workbook' not in wb[:4000]:
+                          return False
+                      if any(b'TargetMode="External"' in book.read(n) for n in names if n.endswith('.rels')):
+                          return False
+                  return True
+              except (ValueError, OSError, zipfile.BadZipFile, RuntimeError, KeyError, OverflowError):
+                  return False
+          def fixture(entries):
+              b = io.BytesIO()
+              with zipfile.ZipFile(b,'w',zipfile.ZIP_DEFLATED) as z:
+                  for n,v in entries.items(): z.writestr(n,v)
+              return b.getvalue()
+          good = {'[Content_Types].xml':b'<Types>spreadsheetml.sheet.main+xml</Types>', 'xl/workbook.xml':b'<workbook/>', 'xl/worksheets/sheet1.xml':b'<sheetData/>'}
+          xmime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+          assert valid(fixture(good),'xlsx',xmime)
+          assert not valid(b'PK\\x03\\x04fake','xlsx',xmime)
+          assert not valid(fixture({'[Content_Types].xml':good['[Content_Types].xml'], 'xl/workbook.xml':good['xl/workbook.xml']}),'xlsx',xmime)
+          assert not valid(fixture({**good,'../unsafe':b'x'}),'xlsx',xmime)
+          assert not valid(fixture({**good,'xl/vbaProject.bin':b'x'}),'xlsx',xmime)
+          assert not valid(fixture({**good,'xl/worksheets/sheet2.xml':b'A'*76000000}),'xlsx',xmime)
+          assert not valid(fixture(good),'xlsx','text/html')
+          assert not valid(fixture({**good,'xl/_rels/workbook.xml.rels':b'<Relationship TargetMode="External"/>'}),'xlsx',xmime)
           assert valid(b'<html>test</html>', 'html', 'text/html')
+          assert not valid(b'<html>error</html>', 'pdf', 'application/pdf')
           rows = []
           for ident, url, kind in sources:
               row = dict(id=ident, url=url, expected_kind=kind, status='FAILED',
@@ -74,7 +115,7 @@ jobs:
           for row in rows:
               if row['status']=='FROZEN_FORMAT_VERIFIED':
                   assert hashlib.sha256((root/row['file']).read_bytes()).hexdigest()==row['sha256']
-          receipt = dict(program='PR-IOM-001',mode='BOUNDED_PUBLIC_PREB_DECEMBER_ORDERS',
+          receipt = dict(program='PR-IOM-001',mode='BOUNDED_PUBLIC_FLEET_WORKBOOKS',
                          github_sha=os.environ['GITHUB_SHA'],run_id=os.environ['GITHUB_RUN_ID'],
                          run_attempt=os.environ['GITHUB_RUN_ATTEMPT'],rows=rows,
                          engineering_qualification='WITHHELD',durability_certification='WITHHELD')
@@ -86,7 +127,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: pr-iom-public-preb-december-orders
+          name: pr-iom-public-fleet-workbooks
           path: evidence/
           if-no-files-found: error
           retention-days: 30
