@@ -93,6 +93,20 @@ jobs:
                   if proc.returncode or row['http_status'] != '200':
                       raise ValueError('HTTP or transport failure')
                   data = path.read_bytes()
+                  if kind == 'xlsx':
+                      row['download_bytes'] = len(data)
+                      row['signature'] = 'ZIP' if data.startswith(b'PK') else 'NON_ZIP'
+                      row['zip_file'] = zipfile.is_zipfile(io.BytesIO(data))
+                      if row['zip_file']:
+                          with zipfile.ZipFile(io.BytesIO(data)) as book:
+                              names = book.namelist()
+                              row['member_count'] = len(names)
+                              row['has_content_types'] = '[Content_Types].xml' in names
+                              row['has_workbook'] = 'xl/workbook.xml' in names
+                              row['sheet_count'] = sum(n.startswith('xl/worksheets/sheet') and n.endswith('.xml') for n in names)
+                              row['external_link_count'] = sum(n.startswith('xl/externalLinks/') for n in names)
+                              row['macro_count'] = sum(n.endswith(('.bin','.vba','.js')) for n in names)
+                              row['uncompressed_bytes'] = sum(i.file_size for i in book.infolist())
                   if not 0 < len(data) <= 15000000 or not valid(data,kind,mime):
                       raise ValueError('size or format rejected')
                   sha = hashlib.sha256(data).hexdigest()
@@ -115,7 +129,7 @@ jobs:
           for row in rows:
               if row['status']=='FROZEN_FORMAT_VERIFIED':
                   assert hashlib.sha256((root/row['file']).read_bytes()).hexdigest()==row['sha256']
-          receipt = dict(program='PR-IOM-001',mode='BOUNDED_PUBLIC_FLEET_WORKBOOKS',
+          receipt = dict(program='PR-IOM-001',mode='BOUNDED_FLEET_FORMAT_DIAGNOSTIC',
                          github_sha=os.environ['GITHUB_SHA'],run_id=os.environ['GITHUB_RUN_ID'],
                          run_attempt=os.environ['GITHUB_RUN_ATTEMPT'],rows=rows,
                          engineering_qualification='WITHHELD',durability_certification='WITHHELD')
@@ -127,7 +141,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: pr-iom-public-fleet-workbooks
+          name: pr-iom-fleet-format-diagnostic
           path: evidence/
           if-no-files-found: error
           retention-days: 30
