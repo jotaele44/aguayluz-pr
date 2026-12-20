@@ -12,6 +12,12 @@ import { useToast } from '@/components/ui/use-toast'
 import { cn } from '@/lib/utils'
 import { ChevronDown, ChevronRight, Database, ExternalLink, Flag, Map, MapPin, Zap } from 'lucide-react'
 import { scrollRegion } from '@/lib/scrollRegion';
+import { PinInfoBody } from '@/components/pin-info'
+
+// Clicking an asset pin on the map opens this drawer, so it carries the whole
+// record the pin's preview showed: every field with its data type, the sources
+// and the content previews (the map's shared pin panel body).
+const RECORD_OPTIONS = { titleKey: 'asset_name', subtitleKey: 'municipality' }
 
 function RelatedEvents({ assetId }) {
   const { data: events = [], isLoading } = useAssetEvents(assetId)
@@ -37,6 +43,7 @@ function RelatedEvents({ assetId }) {
 
 export default function AssetDetail({ asset: a, onClose }) {
   const [rawOpen, setRawOpen] = useState(false)
+  const [showAllFields, setShowAllFields] = useState(true)
   const { mutate: flagAsset, isPending: flagging } = useFlagAsset()
   const { toast } = useToast()
   const navigate = useNavigate()
@@ -137,6 +144,26 @@ export default function AssetDetail({ asset: a, onClose }) {
               <Section title="Related events">
                 <RelatedEvents assetId={a.asset_id} />
               </Section>
+
+              <section aria-labelledby="asset-all-fields" className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 id="asset-all-fields" className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                    All record fields
+                  </h3>
+                  <button
+                    type="button"
+                    aria-expanded={showAllFields}
+                    aria-controls="asset-all-fields-body"
+                    onClick={() => setShowAllFields((open) => !open)}
+                    className="text-[11px] text-sky-300 underline decoration-sky-500/50 underline-offset-2 hover:text-sky-200"
+                  >
+                    {showAllFields ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+                <div id="asset-all-fields-body" hidden={!showAllFields} className="mt-2">
+                  {showAllFields && <PinInfoBody properties={a} options={RECORD_OPTIONS} />}
+                </div>
+              </section>
 
               <div className="rounded-lg border border-slate-800 bg-slate-900/60">
                 <Button
