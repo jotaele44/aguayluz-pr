@@ -214,10 +214,10 @@ booleans are `true` and `blocking_conditions` is empty.
 Commands as declared in `federation.json#hub_callable_commands`:
 
 ```bash
-python -m pip install uv && uv pip install -e .[dev]   # setup — pulls the shared prii-* packages via the pinned git+https reference in [tool.uv.sources]; no thehub-pr sibling checkout needed
+python -m pip install uv && uv pip install --system -e .[dev]   # setup — pulls the shared prii-* packages via the pinned git+https reference in [tool.uv.sources]; no thehub-pr sibling checkout needed
 python -m pytest -q                          # test_suite
 python scripts/validate_repo.py              # validation gates G01-G08
-python3 scripts/federation_export.py --mode test   # export_canonical
+python3 scripts/federation_export.py --mode test --out exports/federation --no-outputs   # export_canonical
 ```
 
 CI installs through `scripts/ci_locked_install.sh` instead of the setup line
