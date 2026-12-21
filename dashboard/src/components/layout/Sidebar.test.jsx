@@ -11,14 +11,11 @@ import { MemoryRouter } from 'react-router-dom'
 // Two jsdom details shape the helper below:
 // - jsdom has no window.matchMedia, which useIsMobile() calls in an effect, so
 //   it is stubbed along with the width the hook reads on first render.
-// - The /ionosphere link depends on VITE_IONOSPHERE_PREVIEW, which NAV_GROUPS
-//   reads once, when the module loads. Each render therefore resets the module
-//   registry and imports Sidebar and SidebarContext afresh, together, so both
-//   see the same context object. React and the router are not reset.
+// - Each render resets the module registry and imports Sidebar and
+//   SidebarContext afresh, together, so both see the same context object.
+//   React and the router are not reset.
 
-const PREVIEW_LABEL = 'Space weather / Clima espacial'
-
-// Every page the navigation is expected to reach with the preview flag off.
+// Every page the navigation is expected to reach.
 const CORE_ROUTES = [
   '/', '/grid-status', '/map', '/alerts', '/outages', '/monitoring', '/assets',
   '/water-disruption', '/hydromet', '/drought', '/aquifer-bands', '/water-use', '/hydro-inventory',
@@ -29,13 +26,11 @@ const CORE_ROUTES = [
 
 afterEach(() => {
   window.localStorage.clear()
-  vi.unstubAllEnvs()
   vi.unstubAllGlobals()
 })
 
-async function renderSidebar({ path = '/', flag = false, width = 1280, open = false } = {}) {
+async function renderSidebar({ path = '/', width = 1280, open = false } = {}) {
   vi.resetModules()
-  if (flag) vi.stubEnv('VITE_IONOSPHERE_PREVIEW', '1')
   vi.stubGlobal('innerWidth', width)
   vi.stubGlobal('matchMedia', () => ({
     matches: width < 768,
@@ -88,23 +83,6 @@ describe('Sidebar on desktop', () => {
 
     expect(screen.getByRole('link', { name: 'NWS Hydromet' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current')
-  })
-
-  it('leaves the ionosphere preview out while its flag is off', async () => {
-    await renderSidebar()
-
-    expect(screen.queryByRole('link', { name: PREVIEW_LABEL })).not.toBeInTheDocument()
-    expect(linkHrefs(screen.getByRole('navigation', { name: 'Main' }))).not.toContain('/ionosphere')
-  })
-
-  it('lists the ionosphere preview after NWS Hydromet while its flag is on', async () => {
-    await renderSidebar({ flag: true })
-
-    const preview = screen.getByRole('link', { name: PREVIEW_LABEL })
-    const hydromet = screen.getByRole('link', { name: 'NWS Hydromet' })
-    expect(preview).toHaveAttribute('href', '/ionosphere')
-    expect(preview.closest('ul')).toBe(hydromet.closest('ul'))
-    expect(hydromet.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
 

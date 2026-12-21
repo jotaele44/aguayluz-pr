@@ -1,5 +1,7 @@
 # Ionosphere RC2 — real frozen TEC context integration
 
+> **RETIRED 2026-12-21 (issue #492).** The `ionosphere-preview` capability (API, panel, route, preview flags and their tests) was removed instead of being promoted or extended: ION-05 was UNRESOLVED, ION-08 to ION-10 were not closed, and no dated next milestone was named. This document is kept as audit history; code and paths it describes no longer exist. Frozen evidence in `data-sources/ionosphere/` and the CI evidence tooling (`scripts/capture_ionosphere_evidence.py`, `scripts/audit_ionosphere_reference_coverage.py`) remain.
+
 State: PROVISIONAL, feature flags OFF. No release or skill promotion.
 Baseline RC0 and RC1 commits remain preserved. Do not redownload the mutable NOAA
 source to reproduce this tranche; use the committed capture archive.
