@@ -12,10 +12,16 @@ from the real sources, like ``test_hydro_inventory.py``. The two extra gauges ca
 real ``utility_assets`` name, coordinates and municipio: 50049620 (Quebrada Margarita,
 Guaynabo; its HUC10 holds one PRASA plant and no intake) and 50011111 (Laguna Chiquita,
 Salinas; its HUC10 holds neither).
+
+The boundary-check cases read the committed full-resolution check
+(``data/hydro/huc10_boundary_check.json``), which the scheduled refresh never rewrites, and
+CONSTRUCT checks for the states it does not hold at these gauges (a placement near another
+HUC10, a gauge that is not clear, a stale check).
 """
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -24,6 +30,7 @@ from aguayluz import hydro_inventory as hi
 from aguayluz.alert_promotion import GENERATED_MARKERS, build_all_alerts
 from aguayluz.alert_promotion.hydromet import HydrometInputs
 from aguayluz.alert_promotion.river_rise import (
+    BOUNDARY_CLEAR,
     CLOSED_RETENTION,
     RIVER_RISE_MARKER,
     flash_flood_windows,
@@ -32,7 +39,16 @@ from aguayluz.alert_promotion.river_rise import (
 from aguayluz.alert_validation import validate_alerts
 from aguayluz.hazard_adapters import nwps_gauges
 from aguayluz.hazard_adapters import river_rise as rr
-from aguayluz.hydro_watershed import WatershedIndex, build_watershed_index
+from aguayluz.hydro_watershed import (
+    BOUNDARY_CHECK_FILE,
+    BOUNDARY_STATES,
+    BoundaryCheck,
+    InventoryFile,
+    WatershedIndex,
+    build_watershed_index,
+    load_boundary_check,
+    usgs_gauge_feature_id,
+)
 from aguayluz.impact import build_asset_index
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -132,11 +148,37 @@ def ffw(area: str, start_h: float, end_h: float) -> dict:
     }
 
 
-def inputs(records, *, state=None, promotion=True, now=None, gauge_state=None, watershed=None):
+def inputs(records, *, state=None, promotion=True, now=None, gauge_state=None, watershed=None,
+           boundary=None):
     return HydrometInputs(records=records, gauge_state=gauge_state or [],
                           now=now or T0 + timedelta(hours=2),
                           river_rise_state=[state if state is not None else row()],
-                          river_rise_promotion=promotion, watershed=watershed)
+                          river_rise_promotion=promotion, watershed=watershed,
+                          watershed_boundary=boundary)
+
+
+#: The committed full-resolution HUC10 boundary check.
+CHECK = load_boundary_check(HYDRO)
+
+
+def constructed_check(rows: list[dict], *, current: bool = True) -> BoundaryCheck:
+    """A CONSTRUCTED check listing ``rows``; its one input matches unless ``current`` is False."""
+    payload = json.dumps({"rows": rows}).encode()
+    file = InventoryFile("huc10_boundary_check", HYDRO / BOUNDARY_CHECK_FILE,
+                         hashlib.sha256(payload).hexdigest(), len(rows), payload)
+    stated = {"path": "data/hydro/features_gauge.jsonl", "byte_sha256": "0" * 64,
+              "matches_committed_file": current}
+    return BoundaryCheck(file, {"band_m": 41.9}, {r["feature_id"]: r for r in rows}, (stated,))
+
+
+def check_head(check: BoundaryCheck) -> str:
+    return (f"Full-resolution WBD check (data/hydro/{BOUNDARY_CHECK_FILE}, sha256 "
+            f"{check.file.byte_sha256[:12]}, band 41.9 m): ")
+
+
+def same_but_notes(alert, plain) -> bool:
+    """Every field but ``validation_notes`` is the same: the check flags, it never filters."""
+    return alert.model_dump(exclude={"validation_notes"}) == plain.model_dump(exclude={"validation_notes"})
 
 
 def test_nothing_is_raised_until_calibration_enables_promotion():
@@ -319,3 +361,107 @@ def test_rise_with_an_unresolved_huc10_links_nothing_by_watershed():
     (unloaded,) = river_rise_alerts(inputs(chain))
     assert "Same watershed" not in unloaded.validation_notes
     assert unloaded.covert_flags == ["watershed_effect"] and by_watershed(unloaded) == []
+
+
+def test_committed_check_clears_the_gauge_and_every_la_plata_placement():
+    huc10 = "2101000507"
+    placed = in_huc10(huc10, "intake") + in_huc10(huc10, "treatment_plant")
+    assert BOUNDARY_STATES[0] == BOUNDARY_CLEAR
+    assert CHECK is not None and CHECK.current
+    assert CHECK.file.byte_sha256 == hashlib.sha256((HYDRO / BOUNDARY_CHECK_FILE).read_bytes()).hexdigest()
+    assert CHECK.boundary(usgs_gauge_feature_id(SITE))["state"] == BOUNDARY_CLEAR
+    assert {CHECK.boundary(f)["state"] for f in placed} == {BOUNDARY_CLEAR}
+    chain = episode([("RAPID_RISE", 1, False)])
+    (plain,) = river_rise_alerts(inputs(chain, watershed=WATERSHED))
+    (checked,) = river_rise_alerts(inputs(chain, watershed=WATERSHED, boundary=CHECK))
+    assert checked.validation_notes == plain.validation_notes + " " + check_head(CHECK) + (
+        f"the gauge and all {len(placed)} linked placements are clear of every other HUC10.")
+    assert same_but_notes(checked, plain) and no_flow_claim(checked.validation_notes)
+    assert validate_alerts([checked.model_dump()])[0].valid
+
+    # One linked plant: the count reads in the singular.
+    chain = episode([("RAPID_RISE", 1, False)], ctx=MARGARITA)
+    (one,) = river_rise_alerts(inputs(chain, state=row(MARGARITA), watershed=WATERSHED, boundary=CHECK))
+    assert one.validation_notes.endswith(
+        check_head(CHECK) + "the gauge and its 1 linked placement are clear of every other HUC10.")
+
+
+def test_no_sentence_without_a_linked_placement_or_without_a_check():
+    # Laguna Chiquita's gauge is near another HUC10 in the committed check, but nothing is
+    # linked by watershed there, so the check has nothing to qualify.
+    assert CHECK.boundary(usgs_gauge_feature_id(CHIQUITA.site))["state"] == "AGREES_NEAR_BOUNDARY"
+    chain = episode([("RAPID_RISE", 1, False)], ctx=CHIQUITA)
+    (plain,) = river_rise_alerts(inputs(chain, state=row(CHIQUITA), watershed=WATERSHED))
+    (checked,) = river_rise_alerts(inputs(chain, state=row(CHIQUITA), watershed=WATERSHED, boundary=CHECK))
+    assert checked == plain and "Full-resolution WBD check" not in checked.validation_notes
+    # A check without the watershed index links nothing and says nothing.
+    chain = episode([("RAPID_RISE", 1, False)])
+    (bare,) = river_rise_alerts(inputs(chain, boundary=CHECK))
+    assert bare == river_rise_alerts(inputs(chain))[0]
+
+
+def test_placements_that_are_not_clear_are_named_nearest_first_and_stay_linked():
+    _, facilities = WATERSHED.resolve(SITE)
+    names = {f.feature_id: f.name for f in facilities}
+    plant, intake = "PLANT:PRASA:WTP0000091CDM0701", "INTAKE:PRASA:WI0001386MCS0124"
+    third = next(f.feature_id for f in facilities if f.feature_id not in (plant, intake))
+    # CONSTRUCTED verdicts: the committed check finds every La Plata placement clear.
+    rows = [
+        {"feature_id": plant, "state": "AGREES_NEAR_BOUNDARY", "distance_m": 22.4,
+         "nearest_other_huc10": "2101000506", "accuracy_m": None},
+        {"feature_id": intake, "state": "DIFFERS_UNRESOLVED", "distance_m": 8.1,
+         "nearest_other_huc10": "2101000506", "accuracy_m": 30.9},
+        {"feature_id": third, "state": "SIMPLIFIED_ONLY", "distance_m": None},
+    ]
+    check = constructed_check(rows)
+    chain = episode([("RAPID_RISE", 1, False), ("FLASH_RISE", 1.5, False)])
+    events = [ffw("Aibonito, PR", 0, 2)]
+    (plain,) = river_rise_alerts(inputs(chain, watershed=WATERSHED), events)
+    (checked,) = river_rise_alerts(inputs(chain, watershed=WATERSHED, boundary=check), events)
+    kind = {"intake": "intake", "treatment_plant": "treatment plant"}
+    third_kind = kind[next(f.feature_type for f in facilities if f.feature_id == third)]
+    assert checked.validation_notes == plain.validation_notes + " " + check_head(check) + (
+        f"the gauge is clear of every other HUC10; 3 of {len(facilities)} linked placements are not: "
+        f"{names[intake]} (intake) DIFFERS_UNRESOLVED, 8.1 m from HUC10 2101000506, coordinates ±30.9 m; "
+        f"{names[plant]} (treatment plant) AGREES_NEAR_BOUNDARY, 22.4 m from HUC10 2101000506; "
+        f"{names[third]} ({third_kind}) SIMPLIFIED_ONLY. "
+        "Links are unchanged; where it is not clear, the check cannot confirm a shared HUC10.")
+    # A flag, not a filter: links, flags, severity, confidence and review are unchanged.
+    assert same_but_notes(checked, plain)
+    assert {plant, intake, third} <= set(checked.linked_asset_ids)
+    assert checked.covert_flags == ["watershed_effect", "intake_dependency"]
+    assert (checked.severity, checked.review_status, checked.confidence) == (4, "accepted", 75)
+    assert no_flow_claim(checked.validation_notes)
+    assert validate_alerts([checked.model_dump()])[0].valid
+
+    (one,) = river_rise_alerts(inputs(chain, watershed=WATERSHED, boundary=constructed_check(rows[:1])))
+    assert f"; 1 of {len(facilities)} linked placements is not: {names[plant]} (treatment plant)" \
+        in one.validation_notes
+
+
+def test_a_gauge_that_is_not_clear_is_reported_with_its_distance_and_accuracy():
+    gauge = {"feature_id": usgs_gauge_feature_id(SITE), "state": "AGREES_NEAR_BOUNDARY",
+             "distance_m": 9.7, "nearest_other_huc10": "2101000506", "accuracy_m": 30.9}  # CONSTRUCTED
+    check = constructed_check([gauge])
+    _, facilities = WATERSHED.resolve(SITE)
+    chain = episode([("RAPID_RISE", 1, False)])
+    (plain,) = river_rise_alerts(inputs(chain, watershed=WATERSHED))
+    (checked,) = river_rise_alerts(inputs(chain, watershed=WATERSHED, boundary=check))
+    assert checked.validation_notes == plain.validation_notes + " " + check_head(check) + (
+        "the gauge is AGREES_NEAR_BOUNDARY, 9.7 m from HUC10 2101000506, coordinates ±30.9 m; "
+        f"all {len(facilities)} linked placements are clear. "
+        "Links are unchanged; where it is not clear, the check cannot confirm a shared HUC10.")
+    assert same_but_notes(checked, plain)
+
+
+def test_a_stale_check_says_so_and_checks_nothing():
+    near = {"feature_id": "PLANT:PRASA:WTP0000091CDM0701", "state": "AGREES_NEAR_BOUNDARY",
+            "distance_m": 22.4, "nearest_other_huc10": "2101000506"}  # CONSTRUCTED
+    check = constructed_check([near], current=False)
+    chain = episode([("RAPID_RISE", 1, False)])
+    (plain,) = river_rise_alerts(inputs(chain, watershed=WATERSHED))
+    (stale,) = river_rise_alerts(inputs(chain, watershed=WATERSHED, boundary=check))
+    assert stale.validation_notes == plain.validation_notes + " " + check_head(check) + (
+        "stale (an input changed since it ran); the gauge and these placements are not checked.")
+    assert "AGREES_NEAR_BOUNDARY" not in stale.validation_notes
+    assert same_but_notes(stale, plain)

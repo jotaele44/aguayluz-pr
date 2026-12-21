@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import {
-  getAquiferSeries, getStreamTiles, getAquiferWells, getHydroCandidates, getHydroConflicts, getHydroFeature, getHydroFeatures, getHydroSummary,
+  getAquiferSeries, getStreamTiles, getAquiferWells, getHuc10Check, getHydroCandidates, getHydroConflicts, getHydroFeature, getHydroFeatures,
+  getHydroSummary,
 } from '@/lib/hydro-inventory-api'
 
 // The inventory changes only when a maintainer re-runs the ingests: no polling.
@@ -32,3 +33,10 @@ export const useAquiferSeries = (aquifer, includePolygon) => useQuery({
   ...STATIC,
 })
 export const useStreamTiles = () => useQuery({ queryKey: ['hydro', 'stream-tiles'], queryFn: getStreamTiles, ...STATIC })
+// The full-resolution HUC10 check on the given feature ids; idle when there are none.
+export const useHuc10Check = (ids) => useQuery({
+  queryKey: ['hydro', 'huc10-check', ids.join(',')],
+  queryFn: () => getHuc10Check(ids),
+  enabled: ids.length > 0,
+  ...STATIC,
+})

@@ -155,6 +155,45 @@ its USGS site number.
 - A gauge with no HUC10 in the inventory gets an "unresolved" note and no watershed links.
 - Severity, corroboration, confidence and review status do not change.
 
+### The full-resolution check on the alert
+
+Those placements use the simplified HUC10 polygons. `build_alerts.py` also reads the
+full-resolution check, `data/hydro/huc10_boundary_check.json`
+([`HYDRO_FEATURE_INVENTORY.md`](HYDRO_FEATURE_INVENTORY.md#huc10-boundary-check)). When at least
+one intake or plant is linked, the note adds one sentence that cites the check by its path,
+the first 12 characters of its byte SHA-256, and its band:
+
+| Check | Sentence after "Full-resolution WBD check (data/hydro/huc10_boundary_check.json, sha256 …, band 41.9 m):" |
+|---|---|
+| current, all clear | "the gauge and all 10 linked placements are clear of every other HUC10." |
+| current, some not clear | "the gauge is clear of every other HUC10; 2 of 34 linked placements are not: Santa Isabel (treatment plant) AGREES_NEAR_BOUNDARY, 16.0 m from HUC10 2101000205; Esperanza (treatment plant) AGREES_NEAR_BOUNDARY, 30.3 m from HUC10 2101000205. Links are unchanged; where it is not clear, the check cannot confirm a shared HUC10." |
+| current, gauge not clear | "the gauge is AGREES_NEAR_BOUNDARY, 9.7 m from HUC10 …, coordinates ±30.9 m; …" |
+| stale (an input changed) | "stale (an input changed since it ran); the gauge and these placements are not checked." |
+| absent | no sentence: the note is what it was without the check |
+
+- Only `AGREES` is clear. Every placement that is not clear is named with its state, distance
+  and nearest other HUC10, nearest first. The wording is `boundary_phrase` in
+  `src/aguayluz/hydro_watershed.py`, the same one the plane edges use.
+- It is a flag, not a filter. Links, `covert_flags`, severity, confidence and review status are
+  the same with or without the check, and no `AlertEvent` field is added, so the federation
+  alerts stream changes only in the note's text.
+- An alert with no linked intake or plant gets no sentence, even when its gauge is near a
+  boundary.
+- The sentence is written when `build_alerts.py` runs. The scheduled refresh rebuilds every
+  generated alert, so a new check reaches the notes on the next refresh.
+- On 2026-12-20 the three alerts at gauge 50027600 (HUC10 `2101000204`) named the two plants
+  above; the other six river-rise alerts read all clear.
+- **On the alert detail page.** `dashboard/src/pages/AlertDetailPage.jsx` asks
+  `GET /hydro/huc10-check?ids=…` about the linked intakes and plants, and marks each one
+  the current check does not find clear the same way as on NWS Hydromet, for example "near a
+  HUC10 boundary · 16 m from HUC10 2101000205 · position accuracy not published". The marks
+  are worded in `dashboard/src/lib/huc10-boundary.js`, which both pages share.
+  - A line above the links gives the band, the date of the check and how many are not clear.
+  - It also says when the check is stale, when the server has none, or when the check
+    could not be loaded. It never shows an unmarked list as clear in those cases.
+  - The page reads the check live, so its marks can be newer than the note, which was
+    written at the last refresh.
+
 ### The same relationship on the hydromet plane
 
 `scripts/ingest_usgs_river_rise.py` also writes the relationship to
@@ -330,6 +369,6 @@ dashboard show every class either way.
   - two linked plants within the band.
 
   PRASA publishes no position accuracy, so a facility near a boundary can be checked but
-  never settled.
+  never settled. The alert note and the alert detail page name both plants; the links stay.
 - **Burst arrival.** A rise that starts in the last reading of a burst may wait for the next
   burst to be confirmed.
