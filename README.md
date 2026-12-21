@@ -302,6 +302,13 @@ plus a `manifest.json` validated against the vendored hub schema
 `schemas/federation_export_manifest.schema.json`
 (`tests/test_federation_contract_compat.py`).
 
+`--mode production` is checked, not just stamped: the export exits 1 and writes
+nothing when any row is flagged `synthetic` or when there is no input at all
+(`tests/test_federation_export.py`). The seven seeded dormant alerts
+(`seed://dormant/...` in `data/alert_events.jsonl`) are flagged `synthetic`, so a
+production export of the default data is refused today; the declared
+`export_canonical` command uses `--mode test`.
+
 `source_monitors.jsonl` (thehub-pr ADR 0013) has one row per source in
 `config/hydromet_sources.v1.json`, `config/hazard_advisory_sources.v1.json` and
 `config/environmental_exposure_sources.v1.json`, with when it last succeeded and
