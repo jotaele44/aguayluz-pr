@@ -356,7 +356,7 @@
           "scripts/validate_miluma_schema_evidence.py:validate"
         ]
       },
-      "rationale": " NWS source identities use complete-ID digests; complete snapshots retain retired history and fail closed on malformed or paginated responses. Time-aware alert APIs project expired evidence as closed, preserving source status; the GUI keeps it inspectable without a critical badge. The event detail breadcrumb keeps its three shades readable (EventDetailPage.test.jsx). A river-rise alert's linked PRASA intakes and plants carry the hydro inventory's full-resolution HUC10 boundary check: each one that is not clear of every other HUC10 is marked, and a line above the links cites the check or says it is stale, absent or failed to load; nothing is removed (AlertDetailPage.test.jsx, hydro-inventory.spec.mjs)."
+      "rationale": " NWS source identities use complete-ID digests; complete snapshots retain retired history and fail closed on malformed or paginated responses. Time-aware alert APIs project expired evidence as closed, preserving source status; the GUI keeps it inspectable without a critical badge. The event detail breadcrumb keeps its three shades readable (EventDetailPage.test.jsx). A river-rise alert's linked PRASA intakes and plants carry the hydro inventory's full-resolution HUC10 boundary check: each one that is not clear of every other HUC10 is marked, and a line above the links cites the check or says it is stale, absent or failed to load, and a failed load offers a Retry HUC10 check button that refetches it in place; nothing is removed (AlertDetailPage.test.jsx, hydro-inventory.spec.mjs)."
     },
     {
       "id": "monitoring-analytics-and-system-state",

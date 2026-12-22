@@ -191,6 +191,10 @@ the first 12 characters of its byte SHA-256, and its band:
   - A line above the links gives the band, the date of the check and how many are not clear.
   - It also says when the check is stale, when the server has none, or when the check
     could not be loaded. It never shows an unmarked list as clear in those cases.
+  - When the check could not be loaded, a **Retry HUC10 check** button asks the server
+    again without leaving the alert. The request does not poll or refetch on window focus,
+    so this button is how to recover once the server is back. It is disabled while a
+    request is in flight.
   - The page reads the check live, so its marks can be newer than the note, which was
     written at the last refresh.
 

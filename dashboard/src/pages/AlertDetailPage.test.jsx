@@ -187,7 +187,7 @@ describe('AlertDetailPage HUC10 boundary check', () => {
   })
 
   it('says when the check cannot be loaded, or a linked id has no verdict', () => {
-    page.huc10 = { data: undefined, isLoading: false, isError: true }
+    page.huc10 = { data: undefined, isLoading: false, isError: true, refetch: vi.fn() }
     const { unmount } = renderPage()
     expect(screen.getByTestId('alert-huc10-check')).toHaveTextContent('could not be loaded, so these intakes and plants are not marked.')
     unmount()
@@ -195,6 +195,25 @@ describe('AlertDetailPage HUC10 boundary check', () => {
     renderPage()
     expect(screen.getByTestId('huc10-mark-PLANT:PRASA:WTP0000003CDM0701'))
       .toHaveTextContent('no HUC10 check verdict: not placed in the hydro inventory on this server')
+  })
+
+  it('retries a check that could not be loaded, without leaving the alert', () => {
+    const refetch = vi.fn()
+    page.huc10 = { data: undefined, isLoading: false, isError: true, isFetching: false, refetch }
+    const { unmount } = renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry HUC10 check' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+    unmount()
+    // While the retry is in flight the button cannot send a second request.
+    page.huc10 = { data: undefined, isLoading: false, isError: true, isFetching: true, refetch }
+    renderPage()
+    expect(screen.getByRole('button', { name: 'Retrying HUC10 check…' })).toBeDisabled()
+  })
+
+  it('offers no retry once the check has loaded', () => {
+    page.huc10 = answered(CHECK, { [CLEAR.feature_id]: CLEAR, [NEAR.feature_id]: NEAR })
+    renderPage()
+    expect(screen.queryByRole('button', { name: /HUC10 check/ })).toBeNull()
   })
 
   it('shows no check note on an alert without a linked intake or plant', () => {

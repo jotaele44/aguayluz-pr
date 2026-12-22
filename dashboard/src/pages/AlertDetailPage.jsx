@@ -4,6 +4,7 @@ import { useHuc10Check } from '@/lib/hydro-inventory-hooks'
 import { boundaryMark } from '@/lib/huc10-boundary'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   alertModuleMeta, alertSeverityMeta, gapBadge, tierBadge, fmtDate, isAlertCritical,
 } from '@/lib/format'
@@ -62,14 +63,31 @@ function huc10Mark(check, id) {
 }
 
 // One line above the links on the check the marks come from. The links themselves never
-// change: a placement that is not clear stays linked and is marked.
+// change: a placement that is not clear stays linked and is marked. When the check cannot
+// be loaded, a retry asks the server again without leaving the alert (the query does not
+// poll or refetch on window focus).
 function Huc10CheckNote({ query, ids }) {
-  const { data, isLoading, isError } = query
+  const { data, isLoading, isError, isFetching } = query
   let text
   if (isLoading) {
     text = 'Loading the full-resolution HUC10 boundary check for these intakes and plants…'
   } else if (isError || !data) {
-    text = 'The full-resolution HUC10 boundary check could not be loaded, so these intakes and plants are not marked.'
+    return (
+      <div className="mb-3 space-y-1">
+        <p role="note" data-testid="alert-huc10-check" className="text-xs text-slate-400">
+          The full-resolution HUC10 boundary check could not be loaded, so these intakes and plants are not marked.
+        </p>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => query.refetch()}
+          disabled={isFetching}
+          className="h-7 border-slate-700 bg-slate-950 text-xs text-slate-300"
+        >
+          {isFetching ? 'Retrying HUC10 check…' : 'Retry HUC10 check'}
+        </Button>
+      </div>
+    )
   } else if (!data.check) {
     text = 'No full-resolution HUC10 boundary check on this server: these intakes and plants are placed by the simplified HUC10 polygons only.'
   } else {
