@@ -41,6 +41,16 @@ Both placements are point-in-polygon against the WBD HUC10 polygon, so the note 
 says nothing about whether the rise reaches a facility. Severity, corroboration and review
 status do not change.
 
+**Boundary check.** Those placements use simplified HUC10 polygons. When
+``HydrometInputs.watershed_boundary`` carries the full-resolution check
+(:class:`~aguayluz.hydro_watershed.BoundaryCheck`, ``data/hydro/huc10_boundary_check.json``)
+and at least one placement is linked, the note adds one sentence citing the check by its
+byte SHA-256 and band. While the check is current it says whether the gauge and every linked
+placement are ``AGREES`` (clear of every other HUC10) and names each one that is not, with its
+state and distance, nearest first. Once an input changed since the check ran, it says the
+check is stale and checks nothing. It is a flag, not a filter: links, flags, severity,
+confidence and review status stay as they are. With no check the note is unchanged.
+
 Pure functions: no I/O.
 """
 from __future__ import annotations
@@ -48,12 +58,20 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, Literal
 
 from ..alerts import AlertEvent
 from ..hazard_adapters import nwps_gauges, river_rise
 from ..hazard_plane import EvidenceClass, HazardRecord, RecordStatus, RelationshipType
-from ..hydro_watershed import WATERSHED_FACILITY_SECTORS, WatershedFacility, WatershedIndex
+from ..hydro_watershed import (
+    WATERSHED_FACILITY_SECTORS,
+    BoundaryCheck,
+    WatershedFacility,
+    WatershedIndex,
+    boundary_phrase,
+    usgs_gauge_feature_id,
+)
 from ..hydromet.store import revision_chains
 from ..impact import DEFAULT_MAX_ASSETS, AssetIndex, in_alert_bounds, link_impact, merge_asset_ids
 from ..water_alerts import _geo_key
@@ -103,6 +121,61 @@ def _watershed_note(site: str, huc10: str | None, intakes: list[WatershedFacilit
     listed = f"{intake_text} and {plant_text}" if plants else intake_text
     verb = "is" if len(intakes) + len(plants) == 1 else "are"
     return head + f"{listed} {verb} placed in the gauge's HUC10 and linked " + evidence + "." + limit
+
+
+#: The only boundary-check state that is clear of every other HUC10.
+BOUNDARY_CLEAR = "AGREES"
+_FACILITY_KIND = {"intake": "intake", "treatment_plant": "treatment plant"}
+
+
+def _ledger_path(path: Path) -> str:
+    """The ledger's path from its ``data/`` directory, as the ledger names its own inputs."""
+    parts = path.parts
+    if "data" not in parts:
+        return path.name
+    return "/".join(parts[len(parts) - 1 - parts[::-1].index("data"):])
+
+
+def _verdict_text(verdict: dict[str, Any], band_m: float) -> str:
+    """A placement that is not clear: its state, and its distance when the check measured one."""
+    if verdict.get("distance_m") is None:
+        return str(verdict["state"])
+    return boundary_phrase(verdict, band_m)
+
+
+def _boundary_note(check: BoundaryCheck, site: str, facilities: tuple[WatershedFacility, ...]) -> str:
+    """The full-resolution check's verdict on the gauge and every linked placement.
+
+    Reports, never filters: a placement that is not clear stays linked.
+    """
+    band = check.band_m
+    head = (f"Full-resolution WBD check ({_ledger_path(check.file.path)}, sha256 "
+            f"{check.file.byte_sha256[:12]}, band {band} m): ")
+    if not check.current:
+        return head + ("stale (an input changed since it ran); the gauge and these placements "
+                       "are not checked.")
+    n = len(facilities)
+    gauge = check.boundary(usgs_gauge_feature_id(site))
+    verdicts = [(f, check.boundary(f.feature_id)) for f in facilities]
+    flagged = sorted(((f, v) for f, v in verdicts if v["state"] != BOUNDARY_CLEAR),
+                     key=lambda fv: (fv[1].get("distance_m") is None, fv[1].get("distance_m") or 0.0,
+                                     fv[0].name.casefold()))
+    gauge_clear = gauge["state"] == BOUNDARY_CLEAR
+    every = f"all {n} linked placements" if n != 1 else "its 1 linked placement"
+    if gauge_clear and not flagged:
+        return head + f"the gauge and {every} are clear of every other HUC10."
+    gauge_text = ("the gauge is clear of every other HUC10" if gauge_clear
+                  else f"the gauge is {_verdict_text(gauge, band)}")
+    if flagged:
+        listed = "; ".join(f"{f.name} ({_FACILITY_KIND.get(f.feature_type, f.feature_type)}) "
+                           f"{_verdict_text(v, band)}" for f, v in flagged)
+        verb = "is" if len(flagged) == 1 else "are"
+        placements_text = (f"{len(flagged)} of {n} linked placement{'s' if n != 1 else ''} "
+                           f"{verb} not: {listed}")
+    else:
+        placements_text = f"{every} {'is' if n == 1 else 'are'} clear"
+    return (head + f"{gauge_text}; {placements_text}. Links are unchanged; where it is not clear, "
+            "the check cannot confirm a shared HUC10.")
 
 
 @dataclass(frozen=True)
@@ -206,11 +279,13 @@ def river_rise_alert(
     index: AssetIndex,
     now: datetime | None,
     watershed: WatershedIndex | None = None,
+    boundary: BoundaryCheck | None = None,
 ) -> AlertEvent:
     """One alert for one rise episode (its revision chain, oldest first).
 
     ``watershed`` adds the located intakes and plants in the gauge's HUC10; ``None`` (not
-    loaded) leaves the alert without any same-watershed link or note.
+    loaded) leaves the alert without any same-watershed link or note. ``boundary`` adds the
+    full-resolution check's verdict on those links to the note; it changes nothing else.
     """
     head = chain[-1]
     values = head.normalized_values
@@ -277,6 +352,8 @@ def river_rise_alert(
         if intakes:
             flags.append("intake_dependency")
         notes.append(_watershed_note(site, huc10, intakes, plants))
+        if boundary is not None and facilities:
+            notes.append(_boundary_note(boundary, site, facilities))
 
     return AlertEvent(
         alert_id=f"AYL_ALR_{onset:%Y%m%d}{RIVER_RISE_MARKER}{site}_{onset:%H%M}",
@@ -355,11 +432,13 @@ def river_rise_alerts(
         municipio = row.get("municipio")
         corroborations = corroborate((onset, span_end), municipio, chain, windows, nwps)
         out.append(river_rise_alert(chain, row, corroborations, index, inputs.now,
-                                    watershed=inputs.watershed))
+                                    watershed=inputs.watershed,
+                                    boundary=inputs.watershed_boundary))
     return sorted(out, key=lambda a: a.alert_id)
 
 
 __all__ = [
+    "BOUNDARY_CLEAR",
     "CLOSED_RETENTION",
     "CORROBORATED_MAX_SEVERITY",
     "CORROBORATION_LEAD",

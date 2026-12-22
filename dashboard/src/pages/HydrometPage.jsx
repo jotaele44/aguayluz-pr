@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/use-toast'
 import { getApiKey } from '@/lib/api'
 import { fmtDate } from '@/lib/format'
+import { boundaryMark } from '@/lib/huc10-boundary'
 import { useHealth, useSystemStatus } from '@/lib/hooks'
 import {
   useHydrometRefresh,
@@ -306,30 +307,6 @@ function RiverRiseTable({ rows }) {
 const WATERSHED_KIND_LABEL = { intakes: ['intake', 'intakes'], plants: ['treatment plant', 'treatment plants'] }
 
 const countOf = (n, [one, many]) => `${n} ${n === 1 ? one : many}`
-
-// States of the hydro inventory's full-resolution HUC10 check (src/aguayluz/hydro_watershed.py).
-const BOUNDARY_MARK = {
-  AGREES_NEAR_BOUNDARY: 'near a HUC10 boundary',
-  DIFFERS_SETTLED: 'the full-resolution WBD places it in another HUC10',
-  DIFFERS_UNRESOLVED: 'HUC10 placement unresolved',
-  ON_SHARED_EDGE: 'on a HUC10 boundary',
-  FULL_ONLY: 'placed only by the full-resolution WBD',
-  SIMPLIFIED_ONLY: 'placed only by the simplified polygons',
-  OUTSIDE_BOTH: 'outside every HUC10',
-  NOT_CHECKED: 'not checked against the current inventory',
-}
-
-// One line on a placement that is not clear of every other HUC10; null when it is.
-function boundaryMark(boundary) {
-  if (!boundary || boundary.state === 'AGREES') return null
-  const parts = [BOUNDARY_MARK[boundary.state] ?? pretty(boundary.state).toLowerCase()]
-  if (boundary.distance_m != null) parts.push(`${boundary.distance_m} m from HUC10 ${boundary.nearest_other_huc10}`)
-  if (boundary.state !== 'NOT_CHECKED') {
-    parts.push(boundary.accuracy_m != null ? `position ±${boundary.accuracy_m} m`
-      : boundary.accuracy_code ? `USGS accuracy code ${boundary.accuracy_code}` : 'position accuracy not published')
-  }
-  return parts.join(' · ')
-}
 
 // SAME_WATERSHED edges the river-rise ingest recorded on the hydromet plane, with the hydro
 // inventory files they cite (server/backend/hydromet_api.py `_river_rise_watershed`).

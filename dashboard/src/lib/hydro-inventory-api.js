@@ -43,6 +43,9 @@ export const getAquiferSeries = async (aquifer, includePolygon) => (OFFLINE
   ? { aquifer, readings_present: false, points: [], provisional_points: [], members: [], contributing_wells: [] }
   : get('/hydro/aquifer-series', { aquifer, include_polygon: includePolygon ? 'true' : undefined }))
 export const getStreamTiles = async () => (OFFLINE ? { tiles: [] } : get('/hydro/stream-tiles'))
+// The full-resolution HUC10 check's verdict on several features (an alert's linked intakes and
+// plants). Offline there is no check, and the page says so rather than marking them clear.
+export const getHuc10Check = async (ids) => (OFFLINE ? { check: null, verdicts: {} } : get('/hydro/huc10-check', { ids: ids.join(',') }))
 // Map geometry URLs, handed straight to MapLibre as GeoJSON sources.
 export const hydroGeoUrl = (name) => `${API_BASE}/hydro/geo/${name}.geojson`
 export const hydroPointsUrl = (type) => `${API_BASE}/hydro/points.geojson?type=${type}`

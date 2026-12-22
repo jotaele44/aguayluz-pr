@@ -7,7 +7,8 @@ shown. Each well's monitoring state is computed per request from whatever readin
 the server holds; a server without them says so instead of reporting "no data". The summary
 and each placed feature also carry the full-resolution HUC10 boundary check that
 ``scripts/check_hydro_huc10_boundaries.py`` commits, re-hashing its inputs so a check older
-than the inventory says so.
+than the inventory says so. ``/hydro/huc10-check`` returns that verdict for several features
+at once, for the intakes and plants a river-rise alert links.
 
 Stdlib + FastAPI only (the GUI-parity CI job boots this backend without the geospatial
 stack). No write path: the ingests are run by a maintainer, never from the page.
@@ -48,6 +49,8 @@ ROW_FIELDS = ("feature_id", "feature_type", "display_name", "sources", "lat", "l
               "huc", "gnis_class", "prasa_tipo", "status", "capacity", "water_kind", "nid_id", "owner", "purpose",
               "river", "year_completed", "height_ft", "storage_acre_ft", "hazard", "npdes_id", "permit_status",
               "major_minor", "city", "pwsid", "status_2017", "location_meaning", "wetland_type", "nwi_code", "acres")
+#: Most feature ids one ``/hydro/huc10-check`` request may name (an alert links at most 50 assets).
+HUC10_CHECK_MAX_IDS = 100
 
 
 def _now() -> datetime:
@@ -235,6 +238,29 @@ def hydro_feature(feature_id: str) -> JSONResponse:
         "member_springs": len(springs),
         "conflicts": [c for c in data["conflicts"] if feature_id in c.get("feature_ids", [])],
         "huc10_check": _feature_huc10_check(feature),
+    })
+
+
+@router.get("/hydro/huc10-check")
+def hydro_huc10_check(ids: str = Query(..., description="comma-separated feature ids")) -> JSONResponse:
+    """The full-resolution HUC10 check's verdict on each named feature, with the check's provenance.
+
+    For the alert detail page, which marks each linked intake and plant the way the river-rise
+    links on NWS Hydromet are marked. A verdict is ``null`` for an id the inventory does not
+    hold or does not place; ``check`` is ``null`` when no check is committed.
+    """
+    wanted = list(dict.fromkeys(part.strip() for part in ids.split(",") if part.strip()))
+    if not wanted or len(wanted) > HUC10_CHECK_MAX_IDS:
+        raise HTTPException(status_code=422, detail=f"ids must name 1 to {HUC10_CHECK_MAX_IDS} feature ids")
+    check = _STORE.huc10_check(DATA_DIR)
+    if check is None:
+        return JSONResponse({"check": None, "verdicts": {i: None for i in wanted}})
+    by_id = _data()["by_id"]
+    return JSONResponse({
+        "check": {"path": f"data/{hi.HYDRO_DIR}/{hw.BOUNDARY_CHECK_FILE}", "byte_sha256": check.file.byte_sha256,
+                  "generated_at": check.header.get("generated_at"), "band_m": check.band_m,
+                  "current": check.current},
+        "verdicts": {i: (_feature_huc10_check(by_id[i]) if i in by_id else None) for i in wanted},
     })
 
 
