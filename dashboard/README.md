@@ -37,9 +37,16 @@ the backend, so they track the data rather than this file.
   rate, active alerts), sector cards, reservoir trend, recent events.
 - **Map** — geolocated assets colored by type over the 78 municipio boundaries,
   plus an opt-in **alert layer** colored by severity (life-safety criticals can be
-  isolated). The footer states mapped **of total**: a large share of the corpus
-  (canal segments, historic aqueduct alignments) has no geometry and is reachable
-  only from the assets table.
+  isolated). The map fills the whole window behind the header, KPI strip,
+  navigation panel and a floating, hideable assets list; its own panels and
+  controls keep to the part those leave uncovered. Hovering an asset, service
+  event, alert or river gauge previews its whole record at once, on the side of
+  the map with fewer pins (overlapping pins are stepped through with arrows or a
+  list); clicking opens the full record: the asset drawer for an asset or a
+  gauge linked to one, the alert page for an alert, and the full panel for a
+  service event or any other gauge. The footer states mapped **of total**: a
+  large share of the corpus (canal segments, historic aqueduct alignments) has
+  no geometry and is reachable only from the assets table.
 - **Assets** — the full corpus with type, **subtype**, status, needs-review and
   **unmapped-only** filters; all filters are URL-synced, so a filtered view is
   shareable. Rows flag assets that never appear on the map.
