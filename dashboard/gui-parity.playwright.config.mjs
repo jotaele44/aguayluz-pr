@@ -64,7 +64,7 @@ export default defineConfig({
   // Removes the seeded review-queue fixture, and only ever a fixture — the
   // teardown refuses to delete anything that seed_demo.py did not create.
   globalTeardown: path.join(repositoryRoot, "server", "ingestion", "playwright.teardown.mjs"),
-  testMatch: ["gui-parity.spec.mjs", "mobile-navigation.spec.mjs", "hazard-advisory.spec.mjs", "solid-waste-registry.spec.mjs", "solid-waste-closure.spec.mjs", "nws-hydromet.spec.mjs", "electricity.spec.mjs", "drought-operations.spec.mjs", "aquifer-bands.spec.mjs", "water-use.spec.mjs", "hydro-inventory.spec.mjs", "pr-iom.spec.mjs", "hydro-intelligence.spec.mjs", "ionosphere.spec.mjs", "map-webgl-fallback.spec.mjs"],
+  testMatch: ["gui-parity.spec.mjs", "mobile-navigation.spec.mjs", "hazard-advisory.spec.mjs", "solid-waste-registry.spec.mjs", "solid-waste-closure.spec.mjs", "nws-hydromet.spec.mjs", "electricity.spec.mjs", "drought-operations.spec.mjs", "aquifer-bands.spec.mjs", "water-use.spec.mjs", "hydro-inventory.spec.mjs", "pr-iom.spec.mjs", "hydro-intelligence.spec.mjs", "ionosphere.spec.mjs", "map-webgl-fallback.spec.mjs", "map-pin-panel.spec.mjs"],
   fullyParallel: false,
   retries: process.env.CI ? 1 : 0,
   workers: 1,
