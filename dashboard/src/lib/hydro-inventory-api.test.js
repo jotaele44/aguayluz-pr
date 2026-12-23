@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { EMPTY_HYDRO_SUMMARY, getAquiferWells, getHydroFeature, getHydroFeatures, getHydroSummary } from './hydro-inventory-api'
+import { EMPTY_HYDRO_SUMMARY, getAquiferWells, getHuc10Check, getHydroFeature, getHydroFeatures, getHydroSummary } from './hydro-inventory-api'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -32,9 +32,19 @@ describe('hydro inventory API client', () => {
     expect(fetchMock.mock.calls[2][0]).toMatch(/include_polygon=true$/)
   })
 
+  it('asks the HUC10 check about several feature ids in one comma-separated request', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(respond(200, { check: null, verdicts: {} }))
+    vi.stubGlobal('fetch', fetchMock)
+    await getHuc10Check(['INTAKE:PRASA:WI0000016AAA0701', 'PLANT:PRASA:WTP0000131CDM0701'])
+    expect(fetchMock.mock.calls[0][0]).toMatch(
+      /\/hydro\/huc10-check\?ids=INTAKE%3APRASA%3AWI0000016AAA0701%2CPLANT%3APRASA%3AWTP0000131CDM0701$/)
+    expect(fetchMock.mock.calls[0][1]?.method ?? 'GET').toBe('GET')
+  })
+
   it('reports a live failure instead of returning an empty inventory', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respond(503, {})))
     await expect(getHydroSummary()).rejects.toThrow(/HTTP 503 from \/hydro\/inventory\/summary/)
+    await expect(getHuc10Check(['PLANT:PRASA:WTP0000131CDM0701'])).rejects.toThrow(/HTTP 503 from \/hydro\/huc10-check/)
   })
 
   it('claims no inventory in the static offline export, and makes no request', async () => {
@@ -44,6 +54,8 @@ describe('hydro inventory API client', () => {
     vi.stubGlobal('fetch', fetchMock)
     const offline = await import('./hydro-inventory-api')
     await expect(offline.getHydroSummary()).resolves.toEqual(offline.EMPTY_HYDRO_SUMMARY)
+    // No check offline: the alert page says so instead of reading the links as clear.
+    await expect(offline.getHuc10Check(['PLANT:PRASA:WTP0000131CDM0701'])).resolves.toEqual({ check: null, verdicts: {} })
     expect(fetchMock).not.toHaveBeenCalled()
     expect(EMPTY_HYDRO_SUMMARY.coverage).toBeNull()
   })

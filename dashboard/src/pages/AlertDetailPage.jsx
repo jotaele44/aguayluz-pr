@@ -1,7 +1,10 @@
 import { Link, useParams } from 'react-router-dom'
 import { useAlert, useAlertDependencies, useAssets } from '@/lib/hooks'
+import { useHuc10Check } from '@/lib/hydro-inventory-hooks'
+import { boundaryMark } from '@/lib/huc10-boundary'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   alertModuleMeta, alertSeverityMeta, gapBadge, tierBadge, fmtDate, isAlertCritical,
 } from '@/lib/format'
@@ -51,11 +54,67 @@ function linkedSubtitle(asset, id) {
   return kind ? `Hydro inventory · ${kind}` : 'not in the loaded asset page'
 }
 
+// What the full-resolution HUC10 check (GET /hydro/huc10-check) says about one linked intake
+// or plant: null when it is clear of every other HUC10 or when there is no check to ask.
+function huc10Mark(check, id) {
+  if (!check?.check || !hydroFeatureKind(id)) return null
+  const verdict = check.verdicts?.[id]
+  return verdict ? boundaryMark(verdict) : 'no HUC10 check verdict: not placed in the hydro inventory on this server'
+}
+
+// One line above the links on the check the marks come from. The links themselves never
+// change: a placement that is not clear stays linked and is marked. When the check cannot
+// be loaded, a retry asks the server again without leaving the alert (the query does not
+// poll or refetch on window focus).
+function Huc10CheckNote({ query, ids }) {
+  const { data, isLoading, isError, isFetching } = query
+  let text
+  if (isLoading) {
+    text = 'Loading the full-resolution HUC10 boundary check for these intakes and plants…'
+  } else if (isError || !data) {
+    return (
+      <div className="mb-3 space-y-1">
+        <p role="note" data-testid="alert-huc10-check" className="text-xs text-slate-400">
+          The full-resolution HUC10 boundary check could not be loaded, so these intakes and plants are not marked.
+        </p>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => query.refetch()}
+          disabled={isFetching}
+          className="h-7 border-slate-700 bg-slate-950 text-xs text-slate-300"
+        >
+          {isFetching ? 'Retrying HUC10 check…' : 'Retry HUC10 check'}
+        </Button>
+      </div>
+    )
+  } else if (!data.check) {
+    text = 'No full-resolution HUC10 boundary check on this server: these intakes and plants are placed by the simplified HUC10 polygons only.'
+  } else {
+    const { check } = data
+    const flagged = ids.filter((id) => huc10Mark(data, id)).length
+    const run = `band ${check.band_m} m, checked ${fmtDate(check.generated_at)}`
+    if (!check.current) {
+      text = `The full-resolution HUC10 boundary check (${run}) is stale: an input changed since it ran. `
+        + 'Marks show what it found then; a placement it did not list is not checked.'
+    } else {
+      text = `Intakes and plants checked against the full-resolution USGS WBD (${run}): `
+        + (flagged
+          ? `${flagged} of ${ids.length} not clear of every other HUC10, marked below. They stay linked.`
+          : `all ${ids.length} clear of every other HUC10.`)
+    }
+  }
+  return <p role="note" data-testid="alert-huc10-check" className="mb-3 text-xs text-slate-400">{text}</p>
+}
+
 export default function AlertDetailPage() {
   const { id } = useParams()
   const { data: alert, isLoading, isError } = useAlert(id)
   const { data: assets = [] } = useAssets()
   const { data: edges = [] } = useAlertDependencies({ alert_id: id })
+  const linkedIds = alert?.linked_asset_ids ?? []
+  const hydroIds = linkedIds.filter((aid) => hydroFeatureKind(aid))
+  const huc10 = useHuc10Check(hydroIds)
 
   if (isLoading) {
     return (
@@ -81,7 +140,6 @@ export default function AlertDetailPage() {
   const mod = alertModuleMeta(alert.module_id)
   const sev = alertSeverityMeta(alert.severity)
   const critical = alert.is_critical ?? isAlertCritical(alert)
-  const linkedIds = alert.linked_asset_ids ?? []
   const covertFlags = alert.covert_flags ?? []
 
   return (
@@ -198,9 +256,11 @@ export default function AlertDetailPage() {
           <h2 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-slate-400">
             <MapPin className="h-3.5 w-3.5" /> Linked assets ({linkedIds.length})
           </h2>
+          {hydroIds.length > 0 && <Huc10CheckNote query={huc10} ids={hydroIds} />}
           <div className="space-y-2">
             {linkedIds.map((aid) => {
               const asset = assets.find((a) => a.asset_id === aid)
+              const mark = asset ? null : huc10Mark(huc10.data, aid)
               return (
                 <Link
                   key={aid}
@@ -212,6 +272,9 @@ export default function AlertDetailPage() {
                     <p className="truncate text-xs text-slate-400">
                       {linkedSubtitle(asset, aid)}
                     </p>
+                    {mark && (
+                      <p className="text-xs text-amber-300" data-testid={`huc10-mark-${aid}`}>{mark}</p>
+                    )}
                   </div>
                   {asset?.status && (
                     <Badge variant="outline" className="text-xs capitalize">{asset.status}</Badge>

@@ -86,6 +86,66 @@ test('a plant near a HUC10 boundary shows the full-resolution check, and Sources
   expect(failures, failures.join('\n')).toEqual([])
 })
 
+// Ids copied from data/hydro/ (HUC10 2101000204, gauge USGS 50027600). The alert itself is
+// served by page.route so the tests do not depend on which rises are within retention;
+// /hydro/huc10-check stays live on the committed boundary check unless a test says otherwise.
+const near = 'PLANT:PRASA:WTP0000131CDM0701' // Santa Isabel
+const intake = 'INTAKE:PRASA:WI0000016AAA0701' // Esperanza
+const alertId = 'AYL_ALR_20261205_riverrise_50027600_2315'
+
+async function routeRiverRiseAlert(page) {
+  // The page and the API share the /alerts/<id> path: answer only the API fetch.
+  await page.route(`**/alerts/${alertId}`, (route) => (route.request().resourceType() === 'document' ? route.continue() : route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify({
+      alert_id: alertId, module_id: 'WEATHER_HAZARD', event_type: 'hazard', status: 'closed', severity: 2,
+      review_status: 'needs_review', gap_status: 'minor', evidence_tier: 'T2', confidence: 60,
+      source_title: 'Rio Coamo At Coamo, Pr — rapid rise (river stage)', operator: 'USGS',
+      covert_flags: ['watershed_effect', 'intake_dependency'], municipalities: ['Coamo'], sectors_impacted: ['water'],
+      linked_asset_ids: [intake, near],
+    }),
+  })))
+}
+
+test('a river-rise alert marks its linked plant near a HUC10 boundary from the live check', async ({ page, request }) => {
+  const failures = trackRuntimeFailures(page)
+  const live = await (await request.get(`${backendUrl}/hydro/huc10-check?ids=${encodeURIComponent(`${intake},${near}`)}`)).json()
+  expect(live.check.current).toBe(true)
+  expect(live.verdicts[near].state).toBe('AGREES_NEAR_BOUNDARY')
+  expect(live.verdicts[intake].state).toBe('AGREES')
+  await routeRiverRiseAlert(page)
+  await page.goto(`/alerts/${alertId}`, { waitUntil: 'domcontentloaded' })
+  const note = page.getByTestId('alert-huc10-check')
+  await expect(note).toContainText(`Intakes and plants checked against the full-resolution USGS WBD (band ${live.check.band_m} m`)
+  await expect(note).toContainText('1 of 2 not clear of every other HUC10, marked below. They stay linked.')
+  const mark = page.getByTestId(`huc10-mark-${near}`)
+  await expect(mark).toContainText(`near a HUC10 boundary · ${live.verdicts[near].distance_m} m from HUC10 ${live.verdicts[near].nearest_other_huc10}`)
+  await expect(page.getByTestId(`huc10-mark-${intake}`)).toHaveCount(0)
+  // Marked, not filtered: the plant still opens its Hydro Inventory detail.
+  await page.getByRole('link', { name: new RegExp(near) }).click()
+  await expect(page).toHaveURL(new RegExp(`/hydro-inventory\\?feature=${encodeURIComponent(near)}`))
+  await expect(page.getByTestId('feature-huc10-check')).toContainText('Near a HUC10 boundary')
+  expect(failures, failures.join('\n')).toEqual([])
+})
+
+test('a river-rise alert whose boundary check failed to load retries it in place', async ({ page }) => {
+  const failures = trackRuntimeFailures(page)
+  await routeRiverRiseAlert(page)
+  // The check is unreachable (the automatic retry fails too) until the user retries.
+  let reachable = false
+  await page.route(/\/hydro\/huc10-check\?/, (route) => (reachable ? route.continue() : route.abort('failed')))
+  await page.goto(`/alerts/${alertId}`, { waitUntil: 'domcontentloaded' })
+  const note = page.getByTestId('alert-huc10-check')
+  await expect(note).toContainText('could not be loaded, so these intakes and plants are not marked.')
+  await expect(page.getByTestId(`huc10-mark-${near}`)).toHaveCount(0)
+  reachable = true
+  await page.getByRole('button', { name: 'Retry HUC10 check' }).click()
+  await expect(note).toContainText('1 of 2 not clear of every other HUC10, marked below. They stay linked.')
+  await expect(page.getByTestId(`huc10-mark-${near}`)).toContainText('near a HUC10 boundary')
+  await expect(page.getByRole('button', { name: /HUC10 check/ })).toHaveCount(0)
+  expect(failures, failures.join('\n')).toEqual([])
+})
+
 test('groundwater series on Monitoring can be filtered by aquifer', async ({ page, request }) => {
   const failures = trackRuntimeFailures(page)
   const wells = await (await request.get(`${backendUrl}/hydro/aquifer-wells?aquifer=AQ:USGS_AQFR:110SCPL`)).json()

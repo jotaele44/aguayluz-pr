@@ -23,7 +23,9 @@ events into operational alerts —
                                   each is linked to the located PRASA intakes and filtration
                                   plants in the gauge's HUC10 (data/hydro/features_gauge,
                                   features_intake, features_treatment_plant: same watershed,
-                                  not a flow path)
+                                  not a flow path); the note also states the full-resolution
+                                  HUC10 boundary check's verdict on those links
+                                  (data/hydro/huc10_boundary_check.json, when committed)
 
 Idempotent merge: hand-authored seed alerts and any non-generated rows are kept;
 previously-generated rows (alert_id containing any GENERATED_MARKERS substring —
@@ -108,7 +110,8 @@ def main() -> int:
     ap.add_argument("--hydro-dir", default="data/hydro",
                     help="hydro feature inventory (features_gauge/intake/treatment_plant.jsonl): "
                          "links river-rise alerts to the intakes and plants in the gauge's "
-                         "HUC10; optional")
+                         "HUC10, and huc10_boundary_check.json states the full-resolution "
+                         "check's verdict on those links; optional")
     ap.add_argument("--out", default="data/alert_events.jsonl")
     ap.add_argument("--percentile", type=float, default=10.0,
                     help="tail percentile for the level proxies (reservoir/aquifer/coastal)")
@@ -137,6 +140,8 @@ def main() -> int:
     # rather than report every site's HUC10 as unresolved.
     watershed_inputs = load_watershed_index(REPO_ROOT / args.hydro_dir)
     watershed = watershed_inputs.index if watershed_inputs else None
+    # The boundary check re-hashes every input it read, so a stale check says so in the note.
+    boundary = watershed_inputs.boundary if watershed_inputs else None
     hydromet = HydrometInputs(
         records=hydromet_store.load_records(hydromet_dir),
         gauge_state=hydromet_store.load_gauge_state(hydromet_dir),
@@ -144,6 +149,7 @@ def main() -> int:
         river_rise_state=hydromet_store.load_river_rise_state(hydromet_dir),
         river_rise_promotion=bool((rise_config.get("promotion") or {}).get("enabled")),
         watershed=watershed,
+        watershed_boundary=boundary,
     )
 
     alerts = build_all_alerts(

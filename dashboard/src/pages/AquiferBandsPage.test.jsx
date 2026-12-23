@@ -179,7 +179,10 @@ describe('AquiferBandsPage', () => {
     const bar = screen.getByRole('img', { name: /PIEZOMETER AGUIRRE HW 5B/ })
     expect(bar).toHaveAccessibleName(/Critical 23.43 to 35/)
     expect(bar).toHaveAccessibleName(/Latest depth 29.76 feet/)
-    expect(bar.querySelector('div.absolute').style.left).toBe(`${(29.76 / 35) * 100}%`)
+    // jsdom 31 serializes percentages to 4 decimals; compare the value, not its string form.
+    const markerLeft = bar.querySelector('div.absolute').style.left
+    expect(markerLeft).toMatch(/%$/)
+    expect(parseFloat(markerLeft)).toBeCloseTo((29.76 / 35) * 100, 3)
     expect(screen.getByRole('img', { name: /RASA D/ })).toHaveAccessibleName(/No current reading/)
     expect(screen.getByRole('img', { name: /RASA D/ }).querySelector('div.absolute')).toBeNull()
   })
