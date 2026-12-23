@@ -9,8 +9,8 @@ import { MemoryRouter } from 'react-router-dom'
 // fails `npm run test` too.
 //
 // Two jsdom details shape the helper below:
-// - jsdom has no window.matchMedia, which useIsMobile() calls in an effect, so
-//   it is stubbed along with the width the hook reads on first render.
+// - jsdom has no window.matchMedia, which useIsMobile() reads on first render and
+//   listens to afterwards, so it is stubbed with the answer for the width.
 // - The /ionosphere link depends on VITE_IONOSPHERE_PREVIEW, which NAV_GROUPS
 //   reads once, when the module loads. Each render therefore resets the module
 //   registry and imports Sidebar and SidebarContext afresh, together, so both
@@ -36,7 +36,6 @@ afterEach(() => {
 async function renderSidebar({ path = '/', flag = false, width = 1280, open = false } = {}) {
   vi.resetModules()
   if (flag) vi.stubEnv('VITE_IONOSPHERE_PREVIEW', '1')
-  vi.stubGlobal('innerWidth', width)
   vi.stubGlobal('matchMedia', () => ({
     matches: width < 768,
     addEventListener() {},
@@ -195,5 +194,26 @@ describe('Sidebar settings', () => {
 
     expect(aside).toHaveAttribute('data-open', 'false')
     expect(JSON.parse(window.localStorage.getItem('fd-sidebar:aguayluz-pr')).desktopOpen).toBe(false)
+  })
+
+  it('counts a held Ctrl+Backslash once', async () => {
+    const { container } = await renderSidebar()
+
+    fireEvent.keyDown(window, { key: '\\', ctrlKey: true })
+    for (let i = 0; i < 5; i += 1) fireEvent.keyDown(window, { key: '\\', ctrlKey: true, repeat: true })
+
+    expect(container.querySelector('aside')).toHaveAttribute('data-open', 'false')
+  })
+
+  it('closes the settings with the panel, so they are not open at the next opening', async () => {
+    await renderSidebar()
+    fireEvent.click(screen.getByRole('button', { name: 'Sidebar settings' }))
+    expect(screen.getByRole('slider', { name: 'Sidebar opacity' })).toBeInTheDocument()
+
+    fireEvent.keyDown(window, { key: '\\', ctrlKey: true })
+    fireEvent.keyDown(window, { key: '\\', ctrlKey: true })
+
+    expect(screen.getByRole('complementary', { name: 'Navigation' })).toBeInTheDocument()
+    expect(screen.queryByRole('slider', { name: 'Sidebar opacity' })).not.toBeInTheDocument()
   })
 })

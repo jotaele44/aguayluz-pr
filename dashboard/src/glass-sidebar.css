@@ -1,20 +1,14 @@
 /* Glass sidebar: translucent, blurred, hideable (thehub-pr FEDERATION_GUI_STANDARD.md section 4.1).
-   Same values as the federation tokens; this app pins an older package, so they live here. */
-:root {
-  --fd-glass-blur: 24px;
-  --fd-glass-saturate: 1.6;
-  --fd-sidebar-opacity: 0.72;
-  --fd-motion-sidebar: 320ms;
-  --fd-motion-sidebar-easing: cubic-bezier(0.32, 0.72, 0, 1);
-  --fd-layout-sidebar-panel: 18rem;
-}
+   Every --fd-* value comes from the design system's own style sheet (main.jsx), except
+   --fd-sidebar-opacity, which Sidebar.jsx sets from the person's choice. Do not define one here as well: whichever sheet loads last wins. --fd-motion-sidebar holds a time and an easing,
+   so it stands alone; a second easing after it voids the whole transition without an error. */
 
 .glass-sidebar {
   position: fixed;
   top: 0.75rem;
   bottom: 0.75rem;
   left: 0.75rem;
-  z-index: 40;
+  z-index: var(--fd-layer-overlay);
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -29,28 +23,42 @@
   opacity: 1;
   transform: none;
   visibility: visible;
+  /* Opening makes the panel visible at once: its close button takes focus on a phone,
+     and an element that is still hidden cannot. */
   transition:
-    transform var(--fd-motion-sidebar) var(--fd-motion-sidebar-easing),
-    opacity var(--fd-motion-sidebar) var(--fd-motion-sidebar-easing),
-    visibility 0s;
+    transform var(--fd-motion-sidebar),
+    opacity var(--fd-motion-sidebar);
 }
 
-/* Hidden means gone: after the slide-out the panel is visibility:hidden as well. */
+/* Hidden means gone: the panel is visibility:hidden as well, from the end of the
+   slide-out (a transition of visibility holds "visible" until its last moment). */
 .glass-sidebar[data-open="false"] {
   opacity: 0;
   transform: translateX(calc(-100% - 1rem));
   visibility: hidden;
   pointer-events: none;
   transition:
-    transform var(--fd-motion-sidebar) var(--fd-motion-sidebar-easing),
-    opacity var(--fd-motion-sidebar) var(--fd-motion-sidebar-easing),
-    visibility 0s linear var(--fd-motion-sidebar);
+    transform var(--fd-motion-sidebar),
+    opacity var(--fd-motion-sidebar),
+    visibility var(--fd-motion-sidebar);
+}
+
+/* The page column makes room for the open panel from 768px (DashboardLayout.jsx). */
+.ayl-page {
+  transition: padding-left var(--fd-motion-sidebar);
+}
+
+/* Crossing 768px swaps the layout at once; only a person's own toggle slides. */
+.glass-sidebar[data-instant="true"],
+.ayl-page[data-instant="true"] {
+  transition: none;
 }
 
 /* Below 768px the panel is a full-screen overlay. */
 @media (max-width: 767.98px) {
   .glass-sidebar {
     inset: 0;
+    z-index: var(--fd-layer-drawer);
     width: auto;
     border: 0;
     border-radius: 0;
@@ -112,8 +120,8 @@
 /* Rows rise into place one after another when the panel opens. Movement only,
    so a contrast scan never reads half-transparent text. */
 @media (prefers-reduced-motion: no-preference) {
-  .glass-sidebar[data-open="true"] .glass-row {
-    animation: glass-row var(--fd-motion-sidebar) var(--fd-motion-sidebar-easing) both;
+  .glass-sidebar[data-open="true"]:not([data-instant="true"]) .glass-row {
+    animation: glass-row var(--fd-motion-sidebar) both;
     animation-delay: calc(min(var(--row-index, 0), 7) * 20ms);
   }
 }
@@ -122,9 +130,13 @@
   from { transform: translateY(6px); }
 }
 
+/* The rows and buttons too: the design system gives every element a very short transition here,
+   and one of the inherited visibility keeps the close button from taking focus. */
 @media (prefers-reduced-motion: reduce) {
   .glass-sidebar,
-  .glass-sidebar[data-open="false"] {
+  .glass-sidebar *,
+  .glass-sidebar[data-open="false"],
+  .ayl-page {
     transition: none;
   }
 }

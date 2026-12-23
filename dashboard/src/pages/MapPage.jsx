@@ -8,7 +8,7 @@ import AssetsTable from '@/components/AssetsTable'
 import AssetDetail from '@/components/AssetDetail'
 import ErrorBoundary from '@/components/ErrorBoundary'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { NO_INSETS, sameInsets } from '@/lib/mapInsets'
+import { NO_INSETS, sameInsets } from '@/components/gis-workspace/frame/overlayParts'
 
 const PANEL_GAP = 12
 

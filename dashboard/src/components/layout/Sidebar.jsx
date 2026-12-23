@@ -125,8 +125,10 @@ function Row({ item, index, onNavigate }) {
 
 // The settings pill: a small popover with the sidebar opacity slider.
 function SettingsPill() {
-  const { opacity, setOpacity, resetOpacity } = useSidebar()
+  const { open: panelOpen, opacity, setOpacity, resetOpacity } = useSidebar()
   const [open, setOpen] = useState(false)
+  // Closing the panel closes this with it, or it would be back at the next opening.
+  useEffect(() => { if (!panelOpen) setOpen(false) }, [panelOpen])
   const panelId = useId()
   const rootRef = useRef(null)
   const buttonRef = useRef(null)
@@ -199,8 +201,9 @@ function SettingsPill() {
 }
 
 export default function Sidebar() {
-  const { open, mobile, setOpen, opacity } = useSidebar()
+  const { open, mobile, instant, setOpen, opacity } = useSidebar()
   const closeRef = useRef(null)
+  const panelRef = useRef(null)
   const wasOpen = useRef(false)
   const touchStart = useRef(null)
   const close = () => setOpen(false)
@@ -215,17 +218,22 @@ export default function Sidebar() {
     return () => window.removeEventListener('keydown', onKey)
   }, [open, mobile, setOpen])
 
+  // A window that narrows past the breakpoint leaves the field a person is typing in alone.
   useEffect(() => {
     if (mobile && open) closeRef.current?.focus()
-    if (mobile && !open && wasOpen.current) document.querySelector('[data-sidebar-toggle]')?.focus()
+    const focused = document.activeElement
+    const lost = !focused || focused === document.body || panelRef.current?.contains(focused)
+    if (mobile && !open && wasOpen.current && (!instant || lost)) document.querySelector('[data-sidebar-toggle]')?.focus()
     wasOpen.current = open
-  }, [open, mobile])
+  }, [open, mobile, instant])
 
   let index = 0
   return (
     <aside
+      ref={panelRef}
       className="glass-sidebar"
       data-open={open ? 'true' : 'false'}
+      data-instant={instant ? 'true' : undefined}
       aria-label="Navigation"
       aria-hidden={open ? undefined : true}
       inert={!open}

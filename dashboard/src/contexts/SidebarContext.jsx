@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useIsMobile } from '@/hooks/use-mobile'
 
 // Glass sidebar state (federation GUI standard section 4.1, thehub-pr).
@@ -24,8 +24,10 @@ function readStored() {
 }
 
 const noop = () => {}
+// `covered`: the panel covers the whole screen (a phone), so nothing else may take focus.
+// `instant`: the layout was just swapped by crossing the breakpoint, not by a person.
 const SidebarCtx = createContext({
-  open: false, mobile: false, setOpen: noop, toggle: noop,
+  open: false, mobile: false, covered: false, instant: false, setOpen: noop, toggle: noop,
   opacity: SIDEBAR_OPACITY.default, setOpacity: noop, resetOpacity: noop,
 })
 
@@ -38,12 +40,15 @@ export function SidebarProvider({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [opacity, setOpacityState] = useState(() => clampOpacity(stored.opacity ?? SIDEBAR_OPACITY.default))
 
-  // Crossing the breakpoint never carries an open overlay along.
-  const firstRender = useRef(true)
-  useEffect(() => {
-    if (firstRender.current) { firstRender.current = false; return }
+  // Crossing the breakpoint swaps the layout at once and never carries an open
+  // overlay along. `instant` holds from then until a person uses the panel again.
+  const [lastMobile, setLastMobile] = useState(mobile)
+  const [instant, setInstant] = useState(false)
+  if (lastMobile !== mobile) {
+    setLastMobile(mobile)
+    setInstant(true)
     setMobileOpen(false)
-  }, [mobile])
+  }
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ desktopOpen, opacity }))
@@ -55,6 +60,7 @@ export function SidebarProvider({ children }) {
   const open = mobile ? mobileOpen : desktopOpen
   const setOpen = useCallback((next) => {
     const apply = (value) => (typeof next === 'function' ? next(value) : Boolean(next))
+    setInstant(false)
     if (mobile) setMobileOpen(apply)
     else setDesktopOpen(apply)
   }, [mobile])
@@ -67,7 +73,7 @@ export function SidebarProvider({ children }) {
     const onKey = (e) => {
       if (e.key === '\\' && (e.ctrlKey || e.metaKey) && !e.altKey) {
         e.preventDefault()
-        toggle()
+        if (!e.repeat) toggle()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -75,8 +81,8 @@ export function SidebarProvider({ children }) {
   }, [toggle])
 
   const value = useMemo(
-    () => ({ open, mobile, setOpen, toggle, opacity, setOpacity, resetOpacity }),
-    [open, mobile, setOpen, toggle, opacity, setOpacity, resetOpacity],
+    () => ({ open, mobile, covered: mobile && open, instant, setOpen, toggle, opacity, setOpacity, resetOpacity }),
+    [open, mobile, instant, setOpen, toggle, opacity, setOpacity, resetOpacity],
   )
   return <SidebarCtx.Provider value={value}>{children}</SidebarCtx.Provider>
 }

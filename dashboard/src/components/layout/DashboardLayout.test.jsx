@@ -22,7 +22,6 @@ function renderAt(path) {
 }
 
 beforeEach(() => {
-  vi.stubGlobal('innerWidth', 1280)
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 })
 afterEach(() => vi.unstubAllGlobals())

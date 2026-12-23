@@ -5,7 +5,7 @@ import { Activity, ChevronDown, Layers, MapPinned, Satellite } from 'lucide-reac
 import { useSpatialTools, SpatialToolsPanel } from './SpatialToolsPanel'
 import { GisViewerControls, useGisViewer } from './GisViewerControls'
 import { PinInfoPanel, bindPinHover, featuresAt, featuresToItems, pinPanelSide, usePinPanel } from './pin-info'
-import { NO_INSETS, insetOffset } from '@/lib/mapInsets'
+import { NO_INSETS, insetOffset } from '@/components/gis-workspace/frame/overlayParts'
 import { createGisClient } from '../lib/gis/gisApi'
 import { createNetworkClient } from '../lib/gis/networkApi'
 import { API_BASE } from '../lib/api'

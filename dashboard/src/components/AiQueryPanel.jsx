@@ -3,7 +3,8 @@ import { postAiQuery } from '@/lib/api'
 import { Bot, Loader2, MessageCircle, Send, X } from 'lucide-react'
 import { scrollRegion } from '@/lib/scrollRegion';
 
-export default function AiQueryPanel() {
+// `covered`: the full-screen navigation is open over the page (a phone).
+export default function AiQueryPanel({ covered = false }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [messages, setMessages] = useState([])
@@ -31,10 +32,11 @@ export default function AiQueryPanel() {
   }
 
   return (
-    <>
+    <div inert={covered} className={covered ? 'invisible' : undefined}>
       <button
+        type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full border border-sky-700/60 bg-sky-950/90 px-4 py-2.5 text-sm text-sky-200 shadow-lg backdrop-blur hover:bg-sky-900/80 transition"
+        className="fixed bottom-5 right-5 [z-index:var(--fd-layer-overlay)] flex items-center gap-2 rounded-full border border-sky-700/60 bg-sky-950/90 px-4 py-2.5 text-sm text-sky-200 shadow-lg backdrop-blur hover:bg-sky-900/80 transition"
         title="Ask a question about the dashboard data"
       >
         <MessageCircle className="h-4 w-4" />
@@ -42,13 +44,13 @@ export default function AiQueryPanel() {
       </button>
 
       {open && (
-        <div className="fixed bottom-20 right-5 z-50 flex flex-col w-[360px] max-h-[520px] rounded-xl border border-slate-700/70 bg-slate-950/95 shadow-2xl backdrop-blur">
+        <div className="fixed bottom-20 right-5 [z-index:var(--fd-layer-overlay)] flex flex-col w-[min(360px,calc(100vw-2.5rem))] max-h-[520px] rounded-xl border border-slate-700/70 bg-slate-950/95 shadow-2xl backdrop-blur">
           <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
               <Bot className="h-4 w-4 text-sky-400" />
               Ask about this data
             </div>
-            <button onClick={() => setOpen(false)} className="text-slate-400 hover:text-slate-300 transition">
+            <button type="button" onClick={() => setOpen(false)} aria-label="Close assistant" className="text-slate-400 hover:text-slate-300 transition">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -104,6 +106,7 @@ export default function AiQueryPanel() {
             />
             <button
               type="submit"
+              aria-label="Send question"
               disabled={!query.trim() || loading}
               className="rounded-lg bg-sky-700 p-2 text-white hover:bg-sky-600 disabled:opacity-40 transition"
             >
@@ -112,6 +115,6 @@ export default function AiQueryPanel() {
           </form>
         </div>
       )}
-    </>
+    </div>
   )
 }

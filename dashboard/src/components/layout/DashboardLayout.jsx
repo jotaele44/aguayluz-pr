@@ -2,15 +2,16 @@ import { Outlet, useMatch } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import StatsBar from '@/components/StatsBar'
 import AiQueryPanel from '@/components/AiQueryPanel'
+import { Toaster } from '@/components/ui/toaster'
 import { SidebarProvider, useSidebar } from '@/contexts/SidebarContext'
 import { PanelLeft } from 'lucide-react'
 import brandMark from "@/assets/icon-64.png?inline";
 import { scrollRegion } from '@/lib/scrollRegion';
 
 function Inner() {
-  const { open, mobile, toggle } = useSidebar()
-  // Behind the full-screen mobile overlay nothing may take focus.
-  const covered = mobile && open
+  // `covered`: the full-screen mobile overlay is open. Nothing behind it may take focus;
+  // what floats above the page (assistant, messages) would lie on it, so it is hidden too.
+  const { open, mobile, covered, instant, toggle } = useSidebar()
 
   // The floating panel pushes the page over while it is open on a wide screen.
   const paddingLeft = open && !mobile ? 'calc(var(--fd-layout-sidebar-panel) + 0.75rem)' : 0
@@ -27,7 +28,8 @@ function Inner() {
 
       <div
         inert={covered}
-        className="flex flex-col flex-1 min-w-0 transition-[padding] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
+        className="ayl-page flex flex-col flex-1 min-w-0"
+        data-instant={instant ? 'true' : undefined}
         style={{ paddingLeft }}
       >
         <div className="ayl-chrome flex items-center gap-3 px-3 py-2 border-b border-slate-800 bg-slate-900/80 shrink-0 z-20">
@@ -53,7 +55,8 @@ function Inner() {
           <Outlet />
         </main>
       </div>
-      <AiQueryPanel />
+      <AiQueryPanel covered={covered} />
+      <div inert={covered} className={covered ? 'invisible' : undefined}><Toaster /></div>
     </div>
   )
 }
