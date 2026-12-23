@@ -292,6 +292,10 @@ views, print, dependency tracing and outage scenarios) are served by `/gis/*`. S
 [`docs/GIS_VIEWER_API.md`](docs/GIS_VIEWER_API.md). Dependency results that use
 proximity-inferred links are labelled as proxies, and scenarios are always `HYPOTHESIS`.
 
+[`docs/fuga-gis/`](docs/fuga-gis/README.md) holds a proposal for one map workspace across the
+federation, with an audit of what each repository's maps do today. The federation has not
+accepted it; the Map page of this repository is its pilot.
+
 ## Federation contract
 
 `federation.json` is this producer's manifest, conformant to
