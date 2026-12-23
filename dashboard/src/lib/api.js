@@ -16,7 +16,7 @@ const OFFLINE = import.meta.env.VITE_OFFLINE === '1'
 // build:export` inlines the whole app into one distributable HTML file, so a
 // build-time secret would travel with every exported report. sessionStorage also
 // clears when the tab closes, which is the right lifetime for a shared key typed
-// into a diagnostic tool.
+// into an application on the same computer.
 const API_KEY_STORAGE_KEY = 'aguayluz_api_key'
 
 export const getApiKey = () => {

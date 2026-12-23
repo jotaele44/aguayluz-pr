@@ -1,10 +1,10 @@
 # AguaYLuz-PR Dashboard
 
-> **Diagnostic-only surface (ADR 0001, Phase 2).** This repo's dashboard is a
-> development and diagnostic tool for this producer only. The supported product
-> surface for the PRII federation is the hub app
-> (`thehub-pr/server/frontend`), which renders this producer's data alongside
-> the other engines. See `thehub-pr/docs/adr/0001-federated-engines-single-hub.md`.
+> **Complete application for its own domain (ADR 0014).** This repo's dashboard is
+> the supported application for water, wastewater, power and outage monitoring, and
+> it works without the hub. Views that combine several producers live in the hub app
+> (`thehub-pr/server/frontend`). See
+> `thehub-pr/docs/adr/0014-spoke-guis-are-complete-domain-apps.md`.
 
 Local-only React dashboard for the AguaYLuz water & power continuity module.
 Same federation process — Vite + React (JSX) + Tailwind + shadcn/ui + react-query,
@@ -57,9 +57,10 @@ the backend, so they track the data rather than this file.
   assets, and dependency edges.
 - **Outages** — service events (outages, interruptions) with affected area,
   municipio/zone, and customer counts.
-- **Monitoring** — recharts time series over the three ingested reading kinds:
-  reservoir levels and groundwater levels (USGS NWIS) and coastal water levels
-  (NOAA CO-OPS). Collection gaps are shaded rather than interpolated, and >2σ
+- **Monitoring** — recharts time series over the series listed in
+  `src/lib/monitoring.js`: reservoirs, streamflow and gage height, groundwater
+  (daily and discrete), coastal water level, drought, precipitation and annual
+  peaks. Collection gaps are shaded rather than interpolated, and >2σ
   readings are flagged.
 - **Review** — records pending human adjudication, with severity/tier.
 - **System & Tools** — which backend channels are configured (auth, Slack, ntfy,
