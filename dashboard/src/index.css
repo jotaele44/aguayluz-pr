@@ -67,3 +67,55 @@
 ::-webkit-scrollbar-thumb:hover {
   background: hsl(var(--primary) / 0.6);
 }
+
+/* Full-window map (/map). The map is the page's backdrop: fixed to the whole
+   window, behind everything else, and never resized when a panel opens or
+   closes. What floats over it (header, KPI strip, navigation panel, assets list)
+   is measured by MapPage and handed to AssetMap as insets; these variables carry
+   them to the map's own overlays and to MapLibre's controls. */
+.ayl-map-host {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+
+/* The uncovered part of the map. Overlays are positioned inside it; the frame
+   itself lets the pointer through to the map. */
+.ayl-map-frame {
+  position: absolute;
+  top: var(--map-inset-top, 0px);
+  right: var(--map-inset-right, 0px);
+  bottom: var(--map-inset-bottom, 0px);
+  left: var(--map-inset-left, 0px);
+  z-index: 10;
+  pointer-events: none;
+  container-type: inline-size;
+}
+
+/* A narrow frame (a phone, or a laptop with both panels open) keeps the map
+   for the map; the summary is in the KPI strip and the layer panel. */
+@container (max-width: 520px) {
+  .ayl-map-intel { display: none; }
+}
+
+/* With the assets list hidden the frame reaches the window's bottom-right
+   corner, where the "Ask AI" launcher floats; keep the summary above it. */
+.ayl-shell[data-map-backdrop="true"] .ayl-map-intel { bottom: 4.25rem; }
+
+.ayl-map .maplibregl-ctrl-top-left,
+.ayl-map .maplibregl-ctrl-bottom-left { left: var(--map-inset-left, 0px); }
+.ayl-map .maplibregl-ctrl-top-right,
+.ayl-map .maplibregl-ctrl-bottom-right { right: var(--map-inset-right, 0px); }
+.ayl-map .maplibregl-ctrl-top-left,
+.ayl-map .maplibregl-ctrl-top-right { top: var(--map-inset-top, 0px); }
+.ayl-map .maplibregl-ctrl-bottom-left,
+.ayl-map .maplibregl-ctrl-bottom-right { bottom: var(--map-inset-bottom, 0px); }
+
+/* Over the map the header and KPI strip must paint above it: as plain flex
+   items they would paint below the fixed backdrop. They stay translucent. */
+.ayl-shell[data-map-backdrop="true"] .ayl-chrome {
+  position: relative;
+  z-index: 20;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
