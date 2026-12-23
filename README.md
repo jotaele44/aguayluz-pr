@@ -214,10 +214,10 @@ booleans are `true` and `blocking_conditions` is empty.
 Commands as declared in `federation.json#hub_callable_commands`:
 
 ```bash
-python -m pip install uv && uv pip install -e .[dev]   # setup — pulls the shared prii-* packages via the pinned git+https reference in [tool.uv.sources]; no thehub-pr sibling checkout needed
+python -m pip install uv && uv pip install --system -e .[dev]   # setup — pulls the shared prii-* packages via the pinned git+https reference in [tool.uv.sources]; no thehub-pr sibling checkout needed
 python -m pytest -q                          # test_suite
 python scripts/validate_repo.py              # validation gates G01-G08
-python3 scripts/federation_export.py --mode test   # export_canonical
+python3 scripts/federation_export.py --mode test --out exports/federation --no-outputs   # export_canonical
 ```
 
 CI installs through `scripts/ci_locked_install.sh` instead of the setup line
@@ -301,6 +301,13 @@ proximity-inferred links are labelled as proxies, and scenarios are always `HYPO
 plus a `manifest.json` validated against the vendored hub schema
 `schemas/federation_export_manifest.schema.json`
 (`tests/test_federation_contract_compat.py`).
+
+`--mode production` is checked, not just stamped: the export exits 1 and writes
+nothing when any row is flagged `synthetic` or when there is no input at all
+(`tests/test_federation_export.py`). The seven seeded dormant alerts
+(`seed://dormant/...` in `data/alert_events.jsonl`) are flagged `synthetic`, so a
+production export of the default data is refused today; the declared
+`export_canonical` command uses `--mode test`.
 
 `source_monitors.jsonl` (thehub-pr ADR 0013) has one row per source in
 `config/hydromet_sources.v1.json`, `config/hazard_advisory_sources.v1.json` and
