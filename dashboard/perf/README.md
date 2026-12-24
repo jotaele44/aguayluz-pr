@@ -26,7 +26,18 @@ takes about six minutes on a machine with four cores, so ten take an hour.
 | `--runs` | Rounds, with one run of each build in every round. Default: 10 |
 | `--only` | Some measures, for example `--only selection,pan_zoom` |
 | `--out` | Where the results go. Default: a new folder in `perf-results` |
-| `--work` | Where builds and temporary files go. Default: `aguayluz-perf` in your account's cache folder (`~/.cache` on Linux). Delete it whenever you like. Do not use a folder that other accounts can write to: finished builds are used again |
+| `--work` | Where builds and temporary files go. Default: `aguayluz-perf` in your account's cache folder. Use a canonical private path owned by this POSIX account, not a symlink/shared folder. A missing cache is created privately; an existing unsafe path is refused, never chmodded. Windows symlinks/junctions are refused but native ACL qualification remains separate. Do not remove the cache during another run. |
+| `--profile` | Default `legacy`; `workspace` explicitly compares two registry-based map trees using only common readiness, initial map and camera-clock measures. Unsupported controls/measures are refused. |
+
+For the unfinished registry-based Claude pilot versus its continuation, use
+`--profile workspace --base <exact-claude-sha> --candidate <exact-candidate-sha>`.
+Choose `--only cold_start,offline_cold_start,map_init,sources_at_start,layers_at_start`
+for a bounded comparison; the unused minute-long idle window is skipped without
+changing initial measurement events. Do not substitute a legacy driver or claim
+candidate-only mode/time/resize measurements. The locked Chromium is the default;
+if the qualification environment requires explicit
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`, the observed browser version and override
+are in the receipt and native equivalence must not be inferred.
 
 It writes `results.json`, with every raw sample and everything about the machine, the
 browser, the builds and the data, and `results.md`, with one table. Both are written again

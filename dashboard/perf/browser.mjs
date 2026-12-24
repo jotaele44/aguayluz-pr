@@ -42,7 +42,10 @@ const canChangeTheServer = (request) => !['GET', 'HEAD'].includes(request.method
 // those refused, and those refused only because the measure plays an offline machine.
 export async function openBrowser({ hosts, timeout = TIMEOUT_MS }) {
   // A run that is asked to stop closes the browser itself, after it has marked its results.
-  const browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false })
+  // Locked Playwright binary remains the default. Explicit local alternate
+  // binary is recorded as a qualification deviation, never hidden.
+  const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined
+  const browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false, ...(executablePath && { executablePath }) })
   const system = await browser.newBrowserCDPSession()
 
   async function open({ ready, offline = false }) {
@@ -159,7 +162,7 @@ export async function openBrowser({ hosts, timeout = TIMEOUT_MS }) {
       return names ? { renderer: gl.getParameter(names.UNMASKED_RENDERER_WEBGL), vendor: gl.getParameter(names.UNMASKED_VENDOR_WEBGL) } : null
     })
     await context.close()
-    return { version: browser.version(), viewport: VIEWPORT, webgl }
+    return { version: browser.version(), viewport: VIEWPORT, webgl, executable_override: Boolean(executablePath) }
   }
 
   return { open, cpuSeconds, rendererMegabytes, describe, close: () => browser.close() }

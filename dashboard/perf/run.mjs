@@ -14,6 +14,7 @@ import { DEFAULT_WORK, REPO, buildTree } from './build.mjs'
 import { privateWorkRoot } from './work-root.mjs'
 import baseDriver from './drivers/base.mjs'
 import candidateDriver from './drivers/candidate.mjs'
+import workspaceDriver, { WORKSPACE_MEASURES } from './drivers/workspace.mjs'
 import { MEASURES, selectMeasures } from './measures.mjs'
 import { probeHash } from './probe-plugin.mjs'
 import { judge, listed, toMarkdown } from './report.mjs'
@@ -33,15 +34,24 @@ const USAGE = `usage: node perf/run.mjs [options]
   --runs <n>                   rounds, one run of each build in every round; default 10
   --only <id,id>               take only these measures
   --out <folder>               default dashboard/perf-results/<time>
-  --work <folder>              builds and temporary files; default ${DEFAULT_WORK}`
+  --work <folder>              builds and temporary files; default ${DEFAULT_WORK}
+  --profile <legacy|workspace>  explicit shared registry-workspace driver`
 
 export function parseOptions(argv) {
   const { values } = parseArgs({
     args: argv,
-    options: Object.fromEntries(['base', 'candidate', 'data', 'python', 'runs', 'only', 'out', 'work'].map((name) => [name, { type: 'string' }])),
+    options: Object.fromEntries(['base', 'candidate', 'data', 'python', 'runs', 'only', 'out', 'work', 'profile'].map((name) => [name, { type: 'string' }])),
   })
   const rounds = Number(values.runs ?? 10)
   if (!Number.isInteger(rounds) || rounds < 1) throw new Error(`--runs needs a whole number above 0, not "${values.runs}"`)
+  const profile = values.profile ?? 'legacy'
+  if (!['legacy', 'workspace'].includes(profile)) throw new Error('unknown performance profile: ' + profile)
+  const measures = selectMeasures(values.only?.split(',').map((id) => id.trim()).filter(Boolean) ??
+    (profile === 'workspace' ? WORKSPACE_MEASURES : undefined))
+  if (profile === 'workspace') {
+    const unsupported = measures.filter(({ id }) => !WORKSPACE_MEASURES.includes(id))
+    if (unsupported.length) throw new Error('workspace profile has no shared driver for: ' + unsupported.map(({ id }) => id).join(', '))
+  }
   const folder = (value) => value && path.resolve(value)
   return {
     base: values.base ?? 'origin/main',
@@ -50,7 +60,8 @@ export function parseOptions(argv) {
     data: folder(values.data),
     python: values.python ?? 'python3',
     rounds,
-    measures: selectMeasures(values.only?.split(',').map((id) => id.trim()).filter(Boolean)),
+    profile,
+    measures,
     out: folder(values.out),
     work: folder(values.work) ?? DEFAULT_WORK,
   }
@@ -101,7 +112,7 @@ export async function takeTurn({ stage, driver, scenarios, wanted, keep, stop })
         if (!Number.isFinite(value)) throw new Error(`${measure} gave ${value} instead of a number`)
         owed.delete(measure)
         keep({ measure, value, ...(detail && { detail }) })
-      })
+      }, new Set(ids))
       if (owed.size) throw new Error('its scenario ended without a value for it')
     } catch (error) {
       const message = stripVTControlCharacters(String(error?.message ?? error))
@@ -152,8 +163,9 @@ const WORLD = { requireDesktopRuntime, buildTree, openBrowser, prepareHome, crea
 
 // Returns the exit status.
 export async function main(argv, world = {}) {
-  const { drivers, scenarios, ...outside } = { ...WORLD, ...world }
+  const { drivers: defaults, scenarios, ...outside } = { ...WORLD, ...world }
   const options = parseOptions(argv)
+  const drivers = world.drivers ?? (options.profile === 'workspace' ? { base: workspaceDriver, candidate: workspaceDriver } : defaults)
   // One line is enough to read along. results.json has the whole message of a failed run.
   const log = (text) => console.error(`${new Date().toISOString().slice(11, 19)} ${text.split('\n')[0]}`)
   await outside.requireDesktopRuntime(options.python)
@@ -178,6 +190,7 @@ export async function main(argv, world = {}) {
     finished_at: null,
     interrupted: null,
     rounds: options.rounds,
+    profile: options.profile,
     rounds_done: 0,
     machine: machine(),
     load: { before: os.loadavg() },

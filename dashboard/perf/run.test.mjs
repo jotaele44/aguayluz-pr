@@ -30,6 +30,13 @@ describe('parseOptions', () => {
     expect(ids('heap, layer_activation.alerts')).toEqual(['layer_activation.alerts', 'heap'])
   })
 
+  it('admits only common registry-workspace measures under explicit profile', () => {
+    const options = parseOptions(['--profile', 'workspace', '--only', 'cold_start,pan_zoom'])
+    expect(options.profile).toBe('workspace')
+    expect(options.measures.map(({ id }) => id)).toEqual(['cold_start', 'pan_zoom.median', 'pan_zoom.p95'])
+    expect(() => parseOptions(['--profile', 'workspace', '--only', 'mode_switch'])).toThrow('no shared driver')
+  })
+
   it('refuses what it does not know', () => {
     expect(() => parseOptions(['--only', 'heap,speed'])).toThrow('unknown measure: speed.')
     expect(() => parseOptions(['--runs', '0'])).toThrow('--runs needs a whole number above 0, not "0"')

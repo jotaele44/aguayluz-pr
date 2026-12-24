@@ -207,12 +207,14 @@ export const SCENARIOS = [
   },
   {
     ids: ['map_init', 'sources_at_start', 'layers_at_start', 'cpu_idle'],
-    take: ({ visit, browser }, record) => visit('map', async (tab) => {
+    take: ({ visit, browser }, record, wanted) => visit('map', async (tab) => {
       const { constructed, loaded } = await tab.call('times')
       record('map_init', loaded - constructed)
       const { sources, layers } = await tab.call('size')
       record('sources_at_start', sources)
       record('layers_at_start', layers)
+      // Unrequested idle has no sample; the prior clocks are unchanged.
+      if (wanted && !wanted.has('cpu_idle')) return
       // Some time after a page has loaded Chromium tidies its memory. That work would
       // fall into some of the measured windows and not into others.
       await collectGarbage(tab)
