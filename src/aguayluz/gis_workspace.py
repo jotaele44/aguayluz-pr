@@ -186,8 +186,8 @@ def point_extent(point: Point | None) -> Extent | None:
 def event_points(events: Iterable[Mapping[str, Any]], assets: Iterable[Mapping[str, Any]]) -> Iterator[Point | None]:
     """Where the map draws each event, or None: its own point, a linked asset, the municipality's average.
 
-    The three rules of ``eventFeatureCollection`` in dashboard/src/components/AssetMap.jsx, in the
-    same order, so that the manifest counts what the map can show.
+    The three rules of ``placeEvents`` in dashboard/src/components/gis-workspace/data/eventFeatures.js, in
+    the same order, so that the manifest counts what the map can show.
     """
     by_asset: dict[Any, Point] = {}
     members: dict[Any, list[Point]] = {}

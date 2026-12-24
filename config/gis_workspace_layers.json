@@ -303,7 +303,7 @@
           "note": "Derived values are COMPUTED."
         },
         {
-          "path": "dashboard/src/components/AssetMap.jsx",
+          "path": "dashboard/src/components/gis-workspace/registry/layers.js",
           "fields": ["resolution"],
           "note": "The fill gives each municipio one colour."
         }
@@ -1380,7 +1380,7 @@
           "note": "GET /events returns the newest 500 by default."
         },
         {
-          "path": "dashboard/src/components/AssetMap.jsx",
+          "path": "dashboard/src/components/gis-workspace/data/eventFeatures.js",
           "fields": ["coordinate_method"],
           "note": "An event without coordinates is drawn at a linked asset, else at the average of the municipality's assets."
         },
@@ -1543,14 +1543,9 @@
       "terms_url": "https://www.openstreetmap.org/copyright",
       "evidence": [
         {
-          "path": "dashboard/src/components/AssetMap.jsx",
-          "fields": ["host", "attribution"],
-          "note": "The raster basemap the map uses."
-        },
-        {
-          "path": "dashboard/src/lib/gis/gis.test.js",
-          "fields": ["terms_url"],
-          "note": "The attribution link of the source."
+          "path": "dashboard/src/components/gis-workspace/registry/basemaps.js",
+          "fields": ["host", "attribution", "terms_url"],
+          "note": "The raster basemap the map uses, with the address of its terms."
         }
       ]
     },
@@ -1565,7 +1560,7 @@
       "terms_url": null,
       "evidence": [
         {
-          "path": "dashboard/src/components/AssetMap.jsx",
+          "path": "dashboard/src/components/gis-workspace/registry/basemaps.js",
           "fields": ["host", "attribution"],
           "note": "The imagery basemap the map uses; no terms address is recorded."
         }
@@ -1616,7 +1611,7 @@
       "terms_url": null,
       "evidence": [
         {
-          "path": "dashboard/src/components/AssetMap.jsx",
+          "path": "dashboard/src/components/gis-workspace/registry/layers.js",
           "fields": ["host", "attribution"],
           "note": "The public elevation tiles the map uses; no terms address is recorded."
         }
