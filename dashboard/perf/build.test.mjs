@@ -159,6 +159,30 @@ window.start = () => new Map({ api: 'api ' + import.meta.env.VITE_API_BASE, conf
     expect((await buildTree('main', { repo, work })).reused).toBe(false)
   }, 120_000)
 
+  it.skipIf(process.platform === 'win32')('refuses a symlink marker without modifying its target', async () => {
+    const { dir } = await buildTree('main', { repo, work })
+    const marker = path.join(dir, '.perf-build.json')
+    const outside = path.join(root, 'outside-marker')
+    await writeFile(outside, 'keep me')
+    await rm(marker)
+    await symlink(outside, marker, 'file')
+    await expect(buildTree('main', { repo, work })).rejects.toThrow('marker is not a regular file')
+    expect(readFileSync(outside, 'utf8')).toBe('keep me')
+    await rm(marker)
+  }, 120_000)
+
+  it('does not remove a competing build lock or another build tree', async () => {
+    const options = { repo, work: path.join(root, 'locked-work') }
+    const first = await buildTree('main', options)
+    const lock = path.join(options.work, 'trees', first.treeId + '.build-lock')
+    await mkdir(lock, { mode: 0o700 })
+    await expect(buildTree('main', options)).rejects.toThrow('another build holds')
+    expect(existsSync(lock)).toBe(true)
+    expect(existsSync(path.join(first.dir, '.perf-build.json'))).toBe(true)
+    await rm(lock, { recursive: true })
+    expect((await buildTree('main', options)).reused).toBe(true)
+  }, 120_000)
+
   it('is built again after a build that failed', async () => {
     const options = { repo, work: path.join(root, 'failing-work') }
     vi.stubEnv('STOP_THE_BUILD', '1')

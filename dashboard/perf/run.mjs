@@ -4,13 +4,14 @@
 
 import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs, promisify, stripVTControlCharacters } from 'node:util'
 import { openBrowser } from './browser.mjs'
 import { DEFAULT_WORK, REPO, buildTree } from './build.mjs'
+import { privateWorkRoot } from './work-root.mjs'
 import baseDriver from './drivers/base.mjs'
 import candidateDriver from './drivers/candidate.mjs'
 import { MEASURES, selectMeasures } from './measures.mjs'
@@ -168,7 +169,7 @@ export async function main(argv, world = {}) {
 
   const started = new Date()
   const out = options.out ?? path.join(RESULTS, started.toISOString().slice(0, 19).replaceAll(':', ''))
-  const temporary = path.join(options.work, `run-${process.pid}`)
+  const temporary = await mkdtemp(path.join(await privateWorkRoot(options.work), 'run-'))
   const hosts = { stubbed: {}, refused: {}, offline: {} }
   const samples = []
   const results = {
