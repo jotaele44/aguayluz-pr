@@ -4,6 +4,7 @@ import { useId, useMemo, useState } from 'react'
 import { Activity, ChevronDown, ChevronRight, Layers, MapPinned, Satellite } from 'lucide-react'
 import NwsOverlayToggles from './NwsOverlayToggles'
 import { useLayer, useSelectedRecord } from './gis-workspace/data/WorkspaceData.jsx'
+import RegisteredLegend from './gis-workspace/frame/RegisteredLegend.jsx'
 import { reasonText, useWorkspaceMessages } from './gis-workspace/messages.js'
 import { classesFor } from './gis-workspace/registry/index.js'
 import { listClasses } from './gis-workspace/registry/classes.js'
@@ -400,6 +401,7 @@ function LegendCard() {
  * layers, and neither covers the other.
  */
 export function LeftCards({ insets, toolsOpen, toolsButtonRef, onToggleTools }) {
+  const mode = useWorkspace((state) => state.mode)
   // Where the list of layers would hide more than half of the free map (a phone, a small laptop with both panels open)
   // it starts folded; after that it is the user's call.
   const [startsOpen] = useState(() => window.innerWidth - insets.left - insets.right >= 2 * CARD_WIDTH)
@@ -408,7 +410,7 @@ export function LeftCards({ insets, toolsOpen, toolsButtonRef, onToggleTools }) 
     // still narrower one the assistant's button above the note takes that corner, and both cards stay above the island.
     <div className="pointer-events-none absolute bottom-16 left-3 top-3 flex max-w-[calc(100%-1.5rem)] flex-col items-start justify-between gap-2 @max-[520px]:bottom-20 @max-[380px]:bottom-36 @max-[380px]:justify-start @max-[380px]:gap-4">
       <LayerCard startsOpen={startsOpen} toolsOpen={toolsOpen} toolsButtonRef={toolsButtonRef} onToggleTools={onToggleTools} />
-      <LegendCard />
+      {mode === 'overview' ? <LegendCard /> : <RegisteredLegend />}
     </div>
   )
 }

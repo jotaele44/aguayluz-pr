@@ -3305,7 +3305,7 @@
       "classification": "analysis",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "The map workspace: one registry of layers, modes and tools, one state, and one map that stays mounted behind the other pages from the first visit to /map. Every layer says whether its data was read, is empty or is not available and why; an unread file is never shown as a zero. GET /gis-workspace/manifest names each layer's files, counts, dates and gaps. The workspace header exposes registered mode and basemap choices, mode presets, saved views, layer presets and share links. The cards of the older map (MapCards.jsx) still switch individual layers.",
+      "rationale": "The map workspace: one registry of layers, modes and tools, one state, and one map that stays mounted behind the other pages from the first visit to /map. Every layer says whether its data was read, is empty or is not available and why; an unread file is never shown as a zero. GET /gis-workspace/manifest names each layer's files, counts, dates and gaps. The workspace header exposes registered mode and basemap choices, mode presets, saved views, layer presets and share links. The registry layer manager exposes each registered layer, search, favourites, group actions, style, scale, source status and class/text/field filters. Non-overview modes have a registry legend with filtered feature counts; the overview retains the prior compact legend for compatibility.",
       "backend": {
         "files": [
           "server/backend/gis_workspace_api.py",
@@ -3349,6 +3349,8 @@
           "dashboard/src/components/gis-workspace/data/recordTarget.js",
           "dashboard/src/components/gis-workspace/data/useLayerData.js",
           "dashboard/src/components/gis-workspace/frame/WorkspaceControls.jsx",
+          "dashboard/src/components/gis-workspace/frame/LayerManager.jsx",
+          "dashboard/src/components/gis-workspace/frame/RegisteredLegend.jsx",
           "dashboard/src/components/gis-workspace/frame/overlayParts.js",
           "dashboard/src/components/gis-workspace/frame/room.js",
           "dashboard/src/components/gis-workspace/host/WorkspaceHost.jsx",

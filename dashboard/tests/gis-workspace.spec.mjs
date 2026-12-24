@@ -356,3 +356,54 @@ test("workspace header selects a registered mode without moving the map and rest
   await go(page, "Assets", "/assets");
   await expect(trigger).toHaveCount(0);
 });
+
+test("registered layer manager changes only the selected layer and keeps filtered data, groups and legend synchronized", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openMap(page);
+  const visibility = () => page.evaluate(() => {
+    const { store } = window.__gisWorkspace;
+    return Object.fromEntries(store.select.layers(store.getState()).map(({ id, visible }) => [id, visible]));
+  });
+  const original = await visibility();
+  await button(page, "Workspace modes and views").click();
+  const dialog = page.getByRole("dialog", { name: "Workspace modes and views" });
+  await dialog.getByRole("button", { name: "Layer manager" }).click();
+  const search = dialog.getByLabel("Search layer names");
+  await search.fill("River gauges");
+  const layer = dialog.getByRole("button", { name: /^[○●] River gauges$/ });
+  await expect(layer).toHaveAttribute("aria-pressed", "false");
+  await layer.click();
+  await expect(layer).toHaveAttribute("aria-pressed", "true");
+  expect(await visibility()).toEqual({ ...original, river_gauges: true });
+
+  await dialog.getByRole("button", { name: "Favourite River gauges" }).click();
+  await expect.poll(() => page.evaluate(() => window.__gisWorkspace.store.getState().favourites)).toContain("river_gauges");
+  await dialog.getByLabel("Favourite layers only").check();
+  await expect(dialog.getByText("Layers listed: 1")).toBeVisible();
+  await dialog.getByLabel("Group name").fill("Gauge review");
+  await dialog.getByRole("button", { name: "Save listed layers as group" }).click();
+  await expect.poll(() => page.evaluate(() => window.__gisWorkspace.store.getState().customGroups[0]?.layers)).toEqual(["river_gauges"]);
+
+  await dialog.getByRole("button", { name: "Settings: River gauges" }).click();
+  const opacity = dialog.getByRole("slider", { name: /Opacity/ });
+  await opacity.focus();
+  await opacity.press("Home");
+  await expect.poll(() => page.evaluate(() => {
+    const { store } = window.__gisWorkspace;
+    return store.select.layer(store.getState(), "river_gauges").opacity;
+  })).toBe(0);
+  await opacity.press("End");
+  await dialog.getByLabel("Filter record text").fill("Río");
+  await expect.poll(() => page.evaluate(() => {
+    const { store } = window.__gisWorkspace;
+    return store.select.layer(store.getState(), "river_gauges").filter?.text;
+  })).toBe("Río");
+
+  await dialog.getByRole("button", { name: "Modes & views" }).click();
+  await dialog.getByLabel("Map mode").selectOption("hydrology");
+  await page.keyboard.press("Escape");
+  const legend = page.getByRole("group", { name: "Visible layers and mapped features" });
+  await expect(legend).toBeVisible();
+  await expect(legend.locator("summary").filter({ hasText: "Watersheds (HUC10)" })).toBeVisible();
+  await expect(legend.locator("summary").filter({ hasText: "Streams and canals" })).toBeVisible();
+});

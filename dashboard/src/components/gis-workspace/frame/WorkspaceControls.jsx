@@ -9,6 +9,7 @@ import { useWorkspaceMessages } from '../messages'
 import { useShell } from '../shell'
 import { useSavingStatus, useWorkspace, useWorkspaceActions } from '../state/WorkspaceProvider'
 import { shareLink } from '../state/urlState'
+import LayerManager from './LayerManager'
 
 const MODE = (state) => state.mode
 const BASEMAP = (state, select) => select.basemap(state)
@@ -136,6 +137,7 @@ function WorkspaceDialog() {
   const { t } = useWorkspaceMessages()
   const modeId = useWorkspace(MODE)
   const mode = REGISTRY.modeById[modeId]
+  const [page, setPage] = useState('modes')
   return (
     <Dialog.Root>
       <Dialog.Trigger asChild>
@@ -163,9 +165,12 @@ function WorkspaceDialog() {
               <button type="button" className={BUTTON} aria-label={t('workspace.close')}><X className="h-5 w-5" aria-hidden="true" /></button>
             </Dialog.Close>
           </div>
+          <div className="flex shrink-0 gap-2 border-b border-slate-700 p-2">
+            <button className={BUTTON + ' flex-1'} type="button" aria-pressed={page === 'modes'} onClick={() => setPage('modes')}>{t('workspace.modes_views')}</button>
+            <button className={BUTTON + ' flex-1'} type="button" aria-pressed={page === 'layers'} onClick={() => setPage('layers')}>{t('workspace.layer_manager')}</button>
+          </div>
           <div className="min-h-0 overflow-y-auto space-y-4 p-4">
-            <ModeControls />
-            <SavedControls />
+            {page === 'layers' ? <LayerManager /> : <><ModeControls /><SavedControls /></>}
           </div>
         </Dialog.Content>
       </Dialog.Portal>
