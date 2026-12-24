@@ -615,6 +615,16 @@ const TEXTS = {
   'workspace.contract_gaps': ['Contract gaps', 'Brechas del contrato'],
   'workspace.context_source': ['Context source', 'Fuente de contexto'],
 
+  // ── Map-only and spatial context actions ──
+  'workspace.map_menu': ['Map context actions', 'Acciones del contexto del mapa'],
+  'workspace.close_map_menu': ['Close map context menu', 'Cerrar menú del mapa'],
+  'workspace.enter_map_only': ['Map only (Alt+M)', 'Solo mapa (Alt+M)'],
+  'workspace.exit_map_only': ['Exit map only (Esc)', 'Salir de solo mapa (Esc)'],
+  'workspace.filter_municipio': ['Filter named records to {name}', 'Filtrar registros con municipio a {name}'],
+  'workspace.municipio_scope': ['Only layers whose records name a municipio are filtered. Other layers stay as they are; this does not assign a watershed or prove a location.', 'Solo se filtran capas cuyos registros nombran un municipio. Las demás capas no cambian; esto no asigna una cuenca ni verifica una ubicación.'],
+  'workspace.clear_area': ['Clear area filter', 'Limpiar filtro de área'],
+  'workspace.area_active': ['Area filter: {name}', 'Filtro de área: {name}'],
+
   // ── Panels ──
   'panel.layers': ['Layers', 'Capas'],
   'panel.filters': ['Filters', 'Filtros'],

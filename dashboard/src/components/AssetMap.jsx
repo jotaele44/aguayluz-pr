@@ -70,7 +70,7 @@ const [ASSETS, EVENTS, ALERTS] = ['assets', 'events', 'alerts'].map(layersReadin
  */
 export default function AssetMap({
   layers, data, basemap, terrain, selection = null, group = null, insets = NO_INSETS, homeExtent, initialCamera = null,
-  cameraCommand = null, active = true, showLegacyCards = true, toolLockRef, children = null, onReady, onApi, onSelect, onCamera, onStatus, onContextMenu,
+  cameraCommand = null, active = true, showLegacyCards = true, mapOnly = false, escapeRef, toolLockRef, children = null, onReady, onApi, onSelect, onCamera, onStatus, onContextMenu,
 }) {
   const { t } = useWorkspaceMessages()
   const { manifest } = useManifest()
@@ -94,7 +94,7 @@ export default function AssetMap({
 
   // The engine's handlers live as long as the map; they read what holds now from here.
   const latest = useRef(null)
-  latest.current = { insets, data, manifest, active, lockRef, pinPanel, t, onReady, onSelect, onCamera, onStatus, onContextMenu }
+  latest.current = { insets, data, manifest, active, mapOnly, lockRef, pinPanel, t, onReady, onSelect, onCamera, onStatus, onContextMenu }
   const getInsets = useCallback(() => latest.current.insets, [])
 
   // ── Records under the pointer ──
@@ -152,7 +152,7 @@ export default function AssetMap({
     const pointing = createPointing({ map, runtime, shapeRecordsOf })
     pointingRef.current = pointing
 
-    const isLocked = () => latest.current.lockRef.current || !latest.current.active
+    const isLocked = () => latest.current.lockRef.current || !latest.current.active || latest.current.mapOnly
     const sideFor = (point, mode) => pinPanelSide(
       map, [...runtime.pickLayers('pin'), ...runtime.pickLayers('bubble')], { insets: getInsets(), pointerX: point.x, mode },
     )
@@ -192,9 +192,44 @@ export default function AssetMap({
       },
     })
 
+    // Touch context actions need a real long press, not a synthetic tap. Cancel on motion,
+    // pointer cancellation, or a second contact; a successful one consumes its following click.
+    const canvas = map.getCanvas()
+    let pendingPress = null
+    let suppressClickUntil = 0
+    const cancelPress = () => {
+      if (pendingPress) clearTimeout(pendingPress.timer)
+      pendingPress = null
+    }
+    const openAt = (point) => {
+      const { onContextMenu: open } = latest.current
+      if (!open || isLocked()) return false
+      const { lng, lat } = map.unproject(point)
+      open({ point, lngLat: [lng, lat], hits: pointing.pickAt(point) })
+      return true
+    }
+    const pressDown = (event) => {
+      if (event.pointerType !== 'touch' || !event.isPrimary || isLocked()) { cancelPress(); return }
+      cancelPress()
+      const rect = canvas.getBoundingClientRect()
+      const point = [event.clientX - rect.left, event.clientY - rect.top]
+      pendingPress = { id: event.pointerId, x: event.clientX, y: event.clientY, timer: setTimeout(() => {
+        pendingPress = null
+        if (openAt(point)) suppressClickUntil = performance.now() + 800
+      }, 550) }
+    }
+    const pressMove = (event) => {
+      if (pendingPress && (event.pointerId !== pendingPress.id || Math.hypot(event.clientX - pendingPress.x, event.clientY - pendingPress.y) > 10)) cancelPress()
+    }
+    canvas.addEventListener('pointerdown', pressDown)
+    canvas.addEventListener('pointermove', pressMove)
+    canvas.addEventListener('pointerup', cancelPress)
+    canvas.addEventListener('pointercancel', cancelPress)
+
     // One click handler, so a click resolves to one target (`PICK_ORDER`). MapLibre runs every layer's own click
     // listener for the same click, so with one listener per layer a click on a pin also opened the municipio beneath it.
     map.on('click', ({ point, lngLat }) => {
+      if (performance.now() < suppressClickUntil) return
       const target = isLocked() ? null : pointing.targetAt(point)
       if (!target) return
       if (target.kind === 'bubble') {
@@ -207,14 +242,19 @@ export default function AssetMap({
       openItem(items, mode && sameItems(shown, items) ? index : 0, sideFor(point, 'full'))
     })
 
-    map.on('contextmenu', ({ point, lngLat, originalEvent }) => {
-      const { onContextMenu: open } = latest.current
-      if (!open || isLocked()) return
+    map.on('contextmenu', ({ point, originalEvent }) => {
+      if (isLocked() || !latest.current.onContextMenu) return
       originalEvent?.preventDefault()
-      open({ point: [point.x, point.y], lngLat: [lngLat.lng, lngLat.lat], hits: pointing.pickAt([point.x, point.y]) })
+      if (performance.now() < suppressClickUntil) return
+      openAt([point.x, point.y])
     })
 
     return () => {
+      cancelPress()
+      canvas.removeEventListener('pointerdown', pressDown)
+      canvas.removeEventListener('pointermove', pressMove)
+      canvas.removeEventListener('pointerup', cancelPress)
+      canvas.removeEventListener('pointercancel', cancelPress)
       runtime.destroy()
       mapRef.current = null
       runtimeRef.current = null
@@ -253,8 +293,8 @@ export default function AssetMap({
 
   const { mode, items, close } = pinPanel
   useEffect(() => {
-    if (!active) close()
-  }, [active, close])
+    if (!active || mapOnly) close()
+  }, [active, mapOnly, close])
   // Another record was selected, in a list for example, or none.
   const shown = useRef(null)
   shown.current = mode === 'full' ? items : null
@@ -291,6 +331,18 @@ export default function AssetMap({
       spatialTools.setMode('off')
     }
   }, [showLegacyCards, showTools, spatialTools])
+
+  // Escape follows the page's ordered dispatcher. This component owns the tool and the pin,
+  // so the page asks it to clear exactly one of those before touching canonical selection.
+  useEffect(() => {
+    if (!escapeRef) return undefined
+    escapeRef.current = () => {
+      if (spatialTools.mode !== 'off') { spatialTools.setMode('off'); return true }
+      if (pinPanel.mode) { closePanel(); return true }
+      return false
+    }
+    return () => { escapeRef.current = null }
+  }, [escapeRef, spatialTools, pinPanel, closePanel])
 
   // The uncovered frame, as CSS variables for the overlays and MapLibre's own
   // controls (index.css, "Full-window map").
@@ -360,7 +412,7 @@ export default function AssetMap({
         />
       )}
 
-      <PinInfoPanel
+      {!mapOnly && <PinInfoPanel
         mode={pinPanel.mode}
         items={pinPanel.items}
         index={pinPanel.index}
@@ -372,7 +424,7 @@ export default function AssetMap({
         onExpand={() => openItem(pinPanel.items, pinPanel.index, pinPanel.side)}
         onPointerEnter={pinPanel.hold}
         onPointerLeave={pinPanel.release}
-      />
+      />}
     </div>
   )
 }

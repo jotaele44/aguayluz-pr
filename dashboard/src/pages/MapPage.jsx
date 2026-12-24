@@ -12,13 +12,15 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { MapApiProvider, WorkspaceDataProvider, useDrawnFeatures } from '@/components/gis-workspace/data/WorkspaceData'
 import { recordTarget } from '@/components/gis-workspace/data/recordTarget'
 import WorkspaceControls from '@/components/gis-workspace/frame/WorkspaceControls'
+import MapContextMenu from '@/components/gis-workspace/frame/MapContextMenu'
+import { useSidebar } from '@/contexts/SidebarContext'
 import WorkspaceDocks, { hasWorkspaceDocks } from '@/components/gis-workspace/frame/WorkspaceDocks'
 import { NO_INSETS, sameInsets } from '@/components/gis-workspace/frame/overlayParts'
 import { cameraOf } from '@/components/gis-workspace/host/camera'
 import { HOME_EXTENT } from '@/components/gis-workspace/host/extent'
 import { useWorkspaceMessages } from '@/components/gis-workspace/messages'
 import { REGISTRY } from '@/components/gis-workspace/registry'
-import { setShell } from '@/components/gis-workspace/shell'
+import { menuIsOpen, setShell } from '@/components/gis-workspace/shell'
 import { connectPersistence, createPersistence } from '@/components/gis-workspace/state/persistence'
 import { selectionOf } from '@/components/gis-workspace/state/selection'
 import { readLink } from '@/components/gis-workspace/state/urlState'
@@ -80,6 +82,7 @@ const SELECTION = (state) => state.selection
 const GROUP = (state) => state.group
 const MAP_ONLY = (state) => state.mapOnly
 const DOCKS = (state) => state.docks
+const AREA = (state) => state.filters.area
 
 // A link to one place: `?flyTo=ASSET_ID&lat=...&lon=...`, set by AssetDetail "Show on map".
 function placeOf(search) {
@@ -224,23 +227,29 @@ function MapView({ active, isOpen, openingKey }) {
   const actions = useWorkspaceActions()
   const navigate = useNavigate()
   const isMobile = useIsMobile()
+  const sidebar = useSidebar()
+  const { t } = useWorkspaceMessages()
   // A phone opens map-first; the list is one tap away.
   const [listOpen, setListOpen] = useState(() => !isMobile)
   const frameRef = useRef(null)
   const panelRef = useRef(null)
   const listId = useId()
   const docks = useWorkspace(DOCKS)
+  const mapOnly = useWorkspace(MAP_ONLY)
+  const area = useWorkspace(AREA)
+  const escapeRef = useRef(null)
+  const [contextMenu, setContextMenu] = useState(null)
   const docked = hasWorkspaceDocks(docks)
   const [dockInsets, setDockInsets] = useState(NO_INSETS)
   const reportDockInsets = useCallback((next) => setDockInsets((before) => sameInsets(before, next) ? before : next), [])
-  const insets = useInsets({ frameRef, panelRef, listOpen: listOpen && !docked, isMobile, dockInsets })
+  const measuredInsets = useInsets({ frameRef, panelRef, listOpen: listOpen && !docked && !mapOnly, isMobile, dockInsets })
+  const insets = mapOnly ? NO_INSETS : measuredInsets
 
   const layers = useWorkspace(LAYERS)
   const basemap = useWorkspace(BASEMAP)
   const terrain = useWorkspace(TERRAIN)
   const selection = useWorkspace(SELECTION)
   const group = useWorkspace(GROUP)
-  const mapOnly = useWorkspace(MAP_ONLY)
   const data = useDrawnFeatures()
   const { map, command, onReady, onCamera, flyTo, centerOn } = useCamera()
   useLinks({ active: active && isOpen, openingKey, flyTo })
@@ -276,6 +285,57 @@ function MapView({ active, isOpen, openingKey }) {
   }, [actions, openDrawer])
   const setStatus = useCallback((id, status) => actions.setStatus(id, { ...status, at: new Date().toISOString() }), [actions])
 
+  const focusMap = useCallback(() => {
+    requestAnimationFrame(() => {
+      const canvas = map?.getCanvas?.()
+      if (canvas && !canvas.closest('[data-active="false"]')) canvas.focus()
+    })
+  }, [map])
+  const closeMenu = useCallback((restoreFocus) => {
+    setContextMenu(null)
+    if (restoreFocus) focusMap()
+  }, [focusMap])
+  const openMenu = useCallback((next) => {
+    if (active && !mapOnly) setContextMenu(next)
+  }, [active, mapOnly])
+  const toggleMapOnly = useCallback(() => {
+    actions.setMapOnly(!store.getState().mapOnly)
+    closeMenu(false)
+    focusMap()
+  }, [actions, store, closeMenu, focusMap])
+  useEffect(() => {
+    if (!active) closeMenu(false)
+  }, [active, closeMenu])
+  useEffect(() => {
+    if (!active) return undefined
+    const onKey = (event) => {
+      if (event.defaultPrevented) return
+      if (event.key.toLowerCase() === 'm' && event.altKey && !event.ctrlKey && !event.metaKey) {
+        if (menuIsOpen() || document.querySelector('[role="dialog"]') || (sidebar.mobile && sidebar.open)) return
+        event.preventDefault()
+        if (!event.repeat) toggleMapOnly()
+        return
+      }
+      if (event.key === 'F10' && event.shiftKey && !mapOnly && event.target === map?.getCanvas?.() && api) {
+        event.preventDefault()
+        const x = (window.innerWidth + insets.left - insets.right) / 2
+        const y = (window.innerHeight + insets.top - insets.bottom) / 2
+        const { lng, lat } = map.unproject([x, y])
+        openMenu({ point: [x, y], lngLat: [lng, lat], hits: api.pickAt([x, y]) })
+        return
+      }
+      if (event.key !== 'Escape' || menuIsOpen() || document.querySelector('[role="dialog"]') || (sidebar.mobile && sidebar.open)) return
+      if (mapOnly) { event.preventDefault(); toggleMapOnly(); return }
+      if (escapeRef.current?.()) { event.preventDefault(); return }
+      if (store.getState().selection || store.getState().group) {
+        event.preventDefault()
+        closeDrawer()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [active, sidebar.mobile, sidebar.open, mapOnly, map, api, insets, openMenu, toggleMapOnly, store, closeDrawer])
+
   // What the page around the map has to know (gis-workspace/shell.js).
   useLayoutEffect(() => {
     if (!active) return
@@ -292,7 +352,7 @@ function MapView({ active, isOpen, openingKey }) {
 
   return (
     <MapApiProvider api={api}>
-      <WorkspaceControls active={active && isOpen} />
+      <WorkspaceControls active={active && isOpen && !mapOnly} />
       <div className="ayl-map-host" data-testid="map-backdrop">
         {/* Not before the stored arrangement is known, or the map would open in one place and jump to another. */}
         {isOpen && (
@@ -308,14 +368,18 @@ function MapView({ active, isOpen, openingKey }) {
             initialCamera={store.getState().camera}
             cameraCommand={command}
             active={active}
-            showLegacyCards={!docked}
+            showLegacyCards={!docked && !mapOnly}
+            mapOnly={mapOnly}
+            escapeRef={escapeRef}
+            onContextMenu={openMenu}
             onReady={onReady}
             onApi={setApi}
             onSelect={selectHit}
             onCamera={onCamera}
             onStatus={setStatus}
           >
-            <CoverageNote active={active} assets={assets} />
+            {!mapOnly && <CoverageNote active={active} assets={assets} />}
+            {mapOnly && <button type="button" className="pointer-events-auto absolute left-3 top-3 min-h-11 rounded-lg border border-slate-600 bg-slate-950 px-3 text-sm text-slate-100" onClick={toggleMapOnly}>{t('workspace.exit_map_only')}</button>}
           </AssetMap>
         )}
       </div>
@@ -323,7 +387,7 @@ function MapView({ active, isOpen, openingKey }) {
       {/* Over the map this box is only a frame for the floating list: what is not
           a panel lets the pointer through to the map. */}
       <div ref={frameRef} className="ayl-map-overlay pointer-events-none relative h-full">
-        {!docked && (listOpen ? (
+        {!docked && !mapOnly && (listOpen ? (
           <aside
             ref={panelRef}
             id={listId}
@@ -371,10 +435,21 @@ function MapView({ active, isOpen, openingKey }) {
             <List className="h-3.5 w-3.5" /> Assets
           </button>
         ))}
-        <WorkspaceDocks active={active && isOpen} frameRef={frameRef} onInsets={reportDockInsets} />
+        <WorkspaceDocks active={active && isOpen && !mapOnly} frameRef={frameRef} onInsets={reportDockInsets} />
       </div>
 
-      <AssetDetail asset={isDrawerOpen ? assetsById.get(drawer.id) ?? drawer.record : null} onClose={closeDrawer} />
+      <AssetDetail asset={!mapOnly && isDrawerOpen ? assetsById.get(drawer.id) ?? drawer.record : null} onClose={closeDrawer} />
+      {active && !mapOnly && contextMenu && (
+        <MapContextMenu key={`${contextMenu.point[0]}:${contextMenu.point[1]}`} menu={contextMenu} onClose={closeMenu}
+          onPick={selectHit}
+          onFilterArea={(hit) => actions.setAreaFilter({ type: 'municipio', id: hit.recordId, name: hit.properties.name })}
+          onClearArea={() => actions.setAreaFilter(null)}
+          onClearSelection={closeDrawer}
+          onHome={() => api?.home()}
+          onMapOnly={toggleMapOnly}
+          hasArea={Boolean(area)} hasSelection={Boolean(selection || group)}
+        />
+      )}
     </MapApiProvider>
   )
 }

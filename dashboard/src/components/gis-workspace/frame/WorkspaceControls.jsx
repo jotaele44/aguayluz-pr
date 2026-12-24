@@ -18,6 +18,7 @@ const MODE = (state) => state.mode
 const BASEMAP = (state, select) => select.basemap(state)
 const VIEWS = (state) => state.views
 const PRESETS = (state) => state.presets
+const AREA = (state) => state.filters.area
 const LINK = (state) => shareLink(state, REGISTRY, window.location.origin)
 const HEADER = (shell) => shell.headerSlot
 
@@ -30,10 +31,18 @@ function ModeControls() {
   const { t } = useWorkspaceMessages()
   const modeId = useWorkspace(MODE)
   const basemap = useWorkspace(BASEMAP)
-  const { setMode, setBasemap, applyPreset } = useWorkspaceActions()
+  const { setMode, setBasemap, applyPreset, setAreaFilter } = useWorkspaceActions()
+  const area = useWorkspace(AREA)
   const mode = REGISTRY.modeById[modeId]
   return (
     <section className="space-y-3">
+      {area && (
+        <div className="rounded border border-slate-700 p-2 text-xs">
+          <p>{t('workspace.area_active', { name: area.name })}</p>
+          <p className="text-slate-400">{t('workspace.municipio_scope')}</p>
+          <button type="button" className={BUTTON} onClick={() => setAreaFilter(null)}>{t('workspace.clear_area')}</button>
+        </div>
+      )}
       <label className="block space-y-1">
         <span className="block font-medium">{t('workspace.mode')}</span>
         <select className={FIELD} value={modeId} onChange={(event) => setMode(event.target.value)}>
@@ -151,7 +160,7 @@ function WorkspaceDialog() {
   const modeId = useWorkspace(MODE)
   const mode = REGISTRY.modeById[modeId]
   const [page, setPage] = useState('modes')
-  const { openPanel } = useWorkspaceActions()
+  const { openPanel, setMapOnly } = useWorkspaceActions()
   const panel = ({ modes: 'views', layers: 'layers', timeline: 'timeline', analysis: 'analytics', sources: 'sources' })[page]
   return (
     <Dialog.Root>
@@ -189,6 +198,9 @@ function WorkspaceDialog() {
             <button className={BUTTON + ' flex-1'} type="button" aria-pressed={page === 'sources'} onClick={() => setPage('sources')}>{t('panel.sources')}</button>
             <Dialog.Close asChild>
               <button className={BUTTON + ' flex-1'} type="button" onClick={() => openPanel(panel)}>{t('workspace.dock_panel')}</button>
+            </Dialog.Close>
+            <Dialog.Close asChild>
+              <button className={BUTTON + ' col-span-2'} type="button" onClick={() => setMapOnly(true)}>{t('workspace.enter_map_only')}</button>
             </Dialog.Close>
           </div>
           <div className="min-h-0 overflow-y-auto space-y-4 p-4">

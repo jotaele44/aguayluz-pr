@@ -543,3 +543,86 @@ test("source dock exposes the real manifest and names unresolved sensitive-sourc
   await expect(tanks.getByText("Source sensitivity review remains open; not cleared for release.")).toBeVisible();
   await expect(tanks.getByText("source_authority", { exact: true })).toBeVisible();
 });
+
+test("map context menu uses real hits, named-municipio filter, scoped keyboard shortcuts and one map-only view", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openMap(page);
+  await atRest(page);
+  const camera = await view(page);
+  await page.evaluate(() => { window.originalCanvas = window.__gisWorkspace.map.getCanvas(); });
+  // Readiness of the WebGL canvas does not imply the municipality tiles have rendered.
+  // Wait for an actual rendered municipality hit, not a timer or injected record.
+  await expect.poll(() => page.evaluate(() => {
+    const { map } = window.__gisWorkspace;
+    if (!map.getLayer("municipios-hit")) return false;
+    const result = map.project([-66.5, 18.25]);
+    return map.queryRenderedFeatures(result, { layers: ["municipios-hit"] }).length > 0;
+  }), { timeout: 30_000 }).toBe(true);
+  const point = await page.evaluate(() => {
+    const result = window.__gisWorkspace.map.project([-66.5, 18.25]);
+    return { x: result.x, y: result.y };
+  });
+  await page.mouse.click(point.x, point.y, { button: "right" });
+  const menu = page.getByRole("menu", { name: "Map context actions" });
+  await expect(menu).toBeVisible();
+  const municipioAction = menu.getByRole("menuitem", { name: /^Filter named records to / });
+  await expect(municipioAction).toBeVisible();
+  const municipio = (await municipioAction.innerText()).replace(/^Filter named records to /, "");
+  await municipioAction.click();
+  await expect.poll(() => page.evaluate(() => window.__gisWorkspace.store.getState().filters.area?.name)).toBe(municipio);
+  await expect(menu).toHaveCount(0);
+
+  const canvas = page.locator("canvas.maplibregl-canvas");
+  await canvas.focus();
+  await page.keyboard.press("Shift+F10");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(canvas).toBeFocused();
+  await page.keyboard.press("Alt+m");
+  await expect(page.getByRole("button", { name: "Exit map only (Esc)" })).toBeVisible();
+  await expect(button(page, "Workspace modes and views")).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.__gisWorkspace.store.getState().mapOnly)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Exit map only (Esc)" })).toHaveCount(0);
+  expect(await view(page)).toEqual(camera);
+  expect(await page.evaluate(() => window.__gisWorkspace.map.getCanvas() === window.originalCanvas)).toBe(true);
+
+  await button(page, "Workspace modes and views").click();
+  const dialog = page.getByRole("dialog", { name: "Workspace modes and views" });
+  await expect(dialog.getByText(`Area filter: ${municipio}`, { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Clear area filter" }).click();
+  await expect.poll(() => page.evaluate(() => window.__gisWorkspace.store.getState().filters.area)).toBeNull();
+  await page.keyboard.press("Escape");
+  await go(page, "Assets", "/assets");
+  await page.keyboard.press("Alt+m");
+  await expect(page.getByRole("button", { name: "Exit map only (Esc)" })).toHaveCount(0);
+});
+
+test("real touch long-press opens map context actions, while ordinary tap does not", async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: "http://127.0.0.1:5173", hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  try {
+    await openMap(page);
+    const point = await page.evaluate(() => {
+      const r = document.querySelector(".ayl-map-frame").getBoundingClientRect();
+      return { x: Math.round((r.left + r.right) / 2), y: Math.round((r.top + r.bottom) / 2) - 70 };
+    });
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    const menu = page.getByRole("menu", { name: "Map context actions" });
+    await expect(menu).toBeVisible({ timeout: 3000 });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await page.waitForTimeout(850);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await page.waitForTimeout(100);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForTimeout(700);
+    await expect(menu).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
