@@ -642,13 +642,13 @@
       "subgroup": "inventory",
       "catalog_layer_id": null,
       "dataset_id": "pr_hydro_feature_inventory",
-      "source_authority": "PRASA; EPA SDWIS",
+      "source_authority": "PRASA (published by HORNE LLP); EPA SDWIS",
       "source_url": null,
       "license": null,
       "geometry_types": ["Point"],
       "refresh_policy": "MANUAL",
       "access_class": "PUBLIC",
-      "sensitivity_class": "PUBLIC",
+      "sensitivity_class": "SENSITIVE",
       "evidence_class": "OBSERVED",
       "placement": {"own_location": {"coordinate_method": "SOURCE_REPORTED", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
       "horizontal_accuracy_m": null,
@@ -656,8 +656,18 @@
       "evidence": [
         {
           "path": "config/hydro_inventory_sources.v1.json",
-          "fields": ["source_authority", "access_class", "sensitivity_class"],
-          "note": "Each source of these records is a public service, listed here with its authority and its address."
+          "fields": ["source_authority", "access_class"],
+          "note": "Each source of these records is open to everyone and is listed here with its address."
+        },
+        {
+          "path": "config/hydro_inventory_sources.v1.json",
+          "fields": ["source_authority"],
+          "note": "The positions of PRASA facilities come from the ArcGIS layer PR_PRASA_Facilities, listed here. It belongs to the account HorneAdmin of HORNE LLP, dates from 2020-05-27, is open to everyone and names no licence (its item page, read on 2026-12-24). Whether PRASA agreed to its publication is not known."
+        },
+        {
+          "path": "docs/PRASA_PRODUCTION_OSINT_LEDGER_2026-11-14.md",
+          "fields": ["sensitivity_class"],
+          "note": "The USGS says that PRASA's coordinates of treatment plants and supply wells are \"not publicly available owing to restrictions (sensitivity concern)\". These positions come from the same layer as those of the plants. The owner of this repository has not decided about them yet."
         },
         {
           "path": "docs/HYDRO_FEATURE_INVENTORY.md",
@@ -684,13 +694,13 @@
       "subgroup": "inventory",
       "catalog_layer_id": null,
       "dataset_id": "pr_hydro_feature_inventory",
-      "source_authority": "PRASA",
+      "source_authority": "PRASA (published by HORNE LLP)",
       "source_url": "https://services8.arcgis.com/RdbQZfEkeO8qG89L/arcgis/rest/services/PR_PRASA_Facilities/FeatureServer/0",
       "license": null,
       "geometry_types": ["Point"],
       "refresh_policy": "MANUAL",
       "access_class": "PUBLIC",
-      "sensitivity_class": "PUBLIC",
+      "sensitivity_class": "SENSITIVE",
       "evidence_class": "OBSERVED",
       "placement": {"own_location": {"coordinate_method": "SOURCE_REPORTED", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
       "horizontal_accuracy_m": null,
@@ -698,8 +708,13 @@
       "evidence": [
         {
           "path": "config/hydro_inventory_sources.v1.json",
-          "fields": ["source_authority", "source_url", "access_class", "sensitivity_class"],
-          "note": "PRASA's openly published facility layer, a snapshot of May 2020."
+          "fields": ["source_authority", "source_url", "access_class"],
+          "note": "The positions of PRASA facilities come from the ArcGIS layer PR_PRASA_Facilities, listed here. It belongs to the account HorneAdmin of HORNE LLP, dates from 2020-05-27, is open to everyone and names no licence (its item page, read on 2026-12-24). Whether PRASA agreed to its publication is not known."
+        },
+        {
+          "path": "docs/PRASA_PRODUCTION_OSINT_LEDGER_2026-11-14.md",
+          "fields": ["sensitivity_class"],
+          "note": "The USGS says that PRASA's coordinates of treatment plants and supply wells are \"not publicly available owing to restrictions (sensitivity concern)\". These positions come from the same layer as those of the plants. The owner of this repository has not decided about them yet."
         },
         {
           "path": "docs/HYDRO_FEATURE_INVENTORY.md",
@@ -726,13 +741,13 @@
       "subgroup": "groundwater",
       "catalog_layer_id": null,
       "dataset_id": "pr_hydro_feature_inventory",
-      "source_authority": "USGS; Water Quality Portal (WQP); EPA SDWIS; PRASA",
+      "source_authority": "USGS; Water Quality Portal (WQP); EPA SDWIS; PRASA (published by HORNE LLP)",
       "source_url": null,
       "license": null,
       "geometry_types": ["Point"],
       "refresh_policy": "MANUAL",
       "access_class": "PUBLIC",
-      "sensitivity_class": "PUBLIC",
+      "sensitivity_class": "SENSITIVE",
       "evidence_class": "OBSERVED",
       "placement": {"own_location": {"coordinate_method": "SOURCE_REPORTED", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
       "horizontal_accuracy_m": null,
@@ -740,8 +755,18 @@
       "evidence": [
         {
           "path": "config/hydro_inventory_sources.v1.json",
-          "fields": ["source_authority", "access_class", "sensitivity_class"],
-          "note": "Each source of these records is a public service, listed here with its authority and its address."
+          "fields": ["source_authority", "access_class"],
+          "note": "Each source of these records is open to everyone and is listed here with its address."
+        },
+        {
+          "path": "config/hydro_inventory_sources.v1.json",
+          "fields": ["source_authority"],
+          "note": "The positions of PRASA facilities come from the ArcGIS layer PR_PRASA_Facilities, listed here. It belongs to the account HorneAdmin of HORNE LLP, dates from 2020-05-27, is open to everyone and names no licence (its item page, read on 2026-12-24). Whether PRASA agreed to its publication is not known."
+        },
+        {
+          "path": "docs/PRASA_PRODUCTION_OSINT_LEDGER_2026-11-14.md",
+          "fields": ["sensitivity_class"],
+          "note": "The USGS says that PRASA's coordinates of treatment plants and supply wells are \"not publicly available owing to restrictions (sensitivity concern)\". This layer has such positions from another publisher. The owner of this repository has not decided about them yet."
         },
         {
           "path": "docs/HYDRO_FEATURE_INVENTORY.md",
@@ -810,13 +835,13 @@
       "subgroup": "inventory",
       "catalog_layer_id": null,
       "dataset_id": "pr_hydro_feature_inventory",
-      "source_authority": "PRASA; EPA SDWIS; this repository's asset file (REPO)",
+      "source_authority": "PRASA (published by HORNE LLP); EPA SDWIS; this repository's asset file (REPO)",
       "source_url": null,
       "license": null,
       "geometry_types": ["Point"],
       "refresh_policy": "MANUAL",
       "access_class": "PUBLIC",
-      "sensitivity_class": "PUBLIC",
+      "sensitivity_class": "SENSITIVE",
       "evidence_class": "OBSERVED",
       "placement": {"own_location": {"coordinate_method": "SOURCE_REPORTED", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
       "horizontal_accuracy_m": null,
@@ -824,12 +849,22 @@
       "evidence": [
         {
           "path": "config/hydro_inventory_sources.v1.json",
-          "fields": ["source_authority", "access_class", "sensitivity_class"],
-          "note": "PRASA and EPA SDWIS are public services, listed here with their addresses. repo_utility_assets is none: it is this repository's own asset file."
+          "fields": ["source_authority", "access_class"],
+          "note": "The sources of the PRASA and EPA records are open to everyone and listed here with their addresses. repo_utility_assets is none: it is this repository's own asset file."
+        },
+        {
+          "path": "config/hydro_inventory_sources.v1.json",
+          "fields": ["source_authority"],
+          "note": "The positions of PRASA facilities come from the ArcGIS layer PR_PRASA_Facilities, listed here. It belongs to the account HorneAdmin of HORNE LLP, dates from 2020-05-27, is open to everyone and names no licence (its item page, read on 2026-12-24). Whether PRASA agreed to its publication is not known."
+        },
+        {
+          "path": "docs/PRASA_PRODUCTION_OSINT_LEDGER_2026-11-14.md",
+          "fields": ["sensitivity_class"],
+          "note": "The USGS says that PRASA's coordinates of treatment plants and supply wells are \"not publicly available owing to restrictions (sensitivity concern)\". These positions come from the same layer as those of the plants. The owner of this repository has not decided about them yet."
         },
         {
           "path": "config/gis_layer_catalog.yaml",
-          "fields": ["access_class", "sensitivity_class"],
+          "fields": ["access_class"],
           "note": "Who published the intakes in the asset file is not recorded, but the catalog already serves them as PUBLIC, in water_assets."
         },
         {
@@ -857,13 +892,13 @@
       "subgroup": "inventory",
       "catalog_layer_id": null,
       "dataset_id": "pr_hydro_feature_inventory",
-      "source_authority": "PRASA; EPA SDWIS",
+      "source_authority": "PRASA (published by HORNE LLP); EPA SDWIS",
       "source_url": null,
       "license": null,
       "geometry_types": ["Point"],
       "refresh_policy": "MANUAL",
       "access_class": "PUBLIC",
-      "sensitivity_class": "PUBLIC",
+      "sensitivity_class": "SENSITIVE",
       "evidence_class": "OBSERVED",
       "placement": {"own_location": {"coordinate_method": "SOURCE_REPORTED", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
       "horizontal_accuracy_m": null,
@@ -871,8 +906,18 @@
       "evidence": [
         {
           "path": "config/hydro_inventory_sources.v1.json",
-          "fields": ["source_authority", "access_class", "sensitivity_class"],
-          "note": "Each source of these records is a public service, listed here with its authority and its address."
+          "fields": ["source_authority", "access_class"],
+          "note": "Each source of these records is open to everyone and is listed here with its address."
+        },
+        {
+          "path": "config/hydro_inventory_sources.v1.json",
+          "fields": ["source_authority"],
+          "note": "The positions of PRASA facilities come from the ArcGIS layer PR_PRASA_Facilities, listed here. It belongs to the account HorneAdmin of HORNE LLP, dates from 2020-05-27, is open to everyone and names no licence (its item page, read on 2026-12-24). Whether PRASA agreed to its publication is not known."
+        },
+        {
+          "path": "docs/PRASA_PRODUCTION_OSINT_LEDGER_2026-11-14.md",
+          "fields": ["sensitivity_class"],
+          "note": "The USGS says that PRASA's coordinates of treatment plants and supply wells are \"not publicly available owing to restrictions (sensitivity concern)\". This layer has such positions from another publisher. The owner of this repository has not decided about them yet."
         },
         {
           "path": "docs/HYDRO_FEATURE_INVENTORY.md",
@@ -899,13 +944,13 @@
       "subgroup": "inventory",
       "catalog_layer_id": null,
       "dataset_id": "pr_hydro_feature_inventory",
-      "source_authority": "PRASA; EPA ECHO",
+      "source_authority": "PRASA (published by HORNE LLP); EPA ECHO",
       "source_url": null,
       "license": null,
       "geometry_types": ["Point"],
       "refresh_policy": "MANUAL",
       "access_class": "PUBLIC",
-      "sensitivity_class": "PUBLIC",
+      "sensitivity_class": "SENSITIVE",
       "evidence_class": "OBSERVED",
       "placement": {"own_location": {"coordinate_method": "SOURCE_REPORTED", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
       "horizontal_accuracy_m": null,
@@ -913,8 +958,18 @@
       "evidence": [
         {
           "path": "config/hydro_inventory_sources.v1.json",
-          "fields": ["source_authority", "access_class", "sensitivity_class"],
-          "note": "Each source of these records is a public service, listed here with its authority and its address."
+          "fields": ["source_authority", "access_class"],
+          "note": "Each source of these records is open to everyone and is listed here with its address."
+        },
+        {
+          "path": "config/hydro_inventory_sources.v1.json",
+          "fields": ["source_authority"],
+          "note": "The positions of PRASA facilities come from the ArcGIS layer PR_PRASA_Facilities, listed here. It belongs to the account HorneAdmin of HORNE LLP, dates from 2020-05-27, is open to everyone and names no licence (its item page, read on 2026-12-24). Whether PRASA agreed to its publication is not known."
+        },
+        {
+          "path": "docs/PRASA_PRODUCTION_OSINT_LEDGER_2026-11-14.md",
+          "fields": ["sensitivity_class"],
+          "note": "The USGS says that PRASA's coordinates of treatment plants and supply wells are \"not publicly available owing to restrictions (sensitivity concern)\". These positions come from the same layer as those of the plants. The owner of this repository has not decided about them yet."
         },
         {
           "path": "docs/HYDRO_FEATURE_INVENTORY.md",

@@ -76,7 +76,7 @@ Ten modes, in the order of the registry. All are REQUIRED except `land_use`.
 
 `id` is the id in the registry and in the manifest. Bold rows give the heading, which is a `group_id` of T1 `config/master_gis_layer_registry.v1.json:21-322`, and the subgroup. "Own" and "stand-in" are the words of the [specification, §8.1](WORKSPACE_SPECIFICATION.md#81-own-location-or-stand-in-point). Where only one number is drawn, every record is at its own location.
 
-Short names of sources: USGS is the U.S. Geological Survey, with its data sets WBD (watersheds), NHD (streams and waterbodies) and HA 730-N (aquifers). USFWS NWI is the National Wetlands Inventory. NOAA NWPS is the National Water Prediction Service. PRASA is the island's water and sewer utility. HIFLD and EIA are federal sources for energy.
+Short names of sources: USGS is the U.S. Geological Survey, with its data sets WBD (watersheds), NHD (streams and waterbodies) and HA 730-N (aquifers). USFWS NWI is the National Wetlands Inventory. NOAA NWPS is the National Water Prediction Service. PRASA is the island's water and sewer utility; HORNE LLP published the layer with its facilities ([MIGRATION_VECTORS.md](MIGRATION_VECTORS.md#found-on-the-way-not-opened)). HIFLD and EIA are federal sources for energy.
 
 | Layer | Source and what is drawn | Records → drawn | Limit that is shown |
 |---|---|---|---|

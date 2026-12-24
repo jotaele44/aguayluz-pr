@@ -268,11 +268,38 @@ def test_intakes_that_only_the_asset_file_knows_are_rows_the_catalog_already_ser
     assert next(entry["access_default"] for entry in CATALOG["layers"] if entry["layer_id"] == "water_assets") == "PUBLIC"
 
 
+def _records_from(source: str) -> set[str]:
+    """The layers with a record that this source gave its place."""
+    return {
+        layer_id
+        for layer_id, layer in LAYERS.items()
+        for item in layer["evidence"]
+        if item["path"].startswith("data/hydro/features_")
+        and any(record["location_source"] == source for record in _rows(item["path"]))
+    }
+
+
 def test_a_layer_is_as_sensitive_as_it_is_closed():
-    """Nothing here is shown to everyone although it is sensitive, or called sensitive although everyone sees it."""
+    """Nothing here is called sensitive although everyone sees it, or shown to everyone although it is sensitive.
+
+    One source is both, and the owner has to decide about it: HORNE LLP published the places of PRASA's
+    facilities for everyone, and the USGS keeps the same kind of places back because of restrictions. Every
+    layer with a place from that source says so, and no other layer does.
+    """
     access = {entry["layer_id"]: entry["access_default"] for entry in CATALOG["layers"]}
-    for layer_id, layer in LAYERS.items():
-        assert layer["sensitivity_class"] == (layer.get("access_class") or access[layer["catalog_layer_id"]]), layer_id
+    undecided = {
+        layer_id
+        for layer_id, layer in LAYERS.items()
+        if layer["sensitivity_class"] != (layer.get("access_class") or access[layer["catalog_layer_id"]])
+    }
+    assert undecided == _records_from("prasa_facilities") and undecided
+    assert "restrictions (sensitivity concern)" in " ".join(_text("docs/PRASA_PRODUCTION_OSINT_LEDGER_2026-11-14.md").split())
+    for layer_id in undecided:
+        layer = LAYERS[layer_id]
+        assert (layer["access_class"], layer["sensitivity_class"]) == ("PUBLIC", "SENSITIVE"), layer_id
+        assert "HORNE LLP" in layer["source_authority"], layer_id
+        (why,) = [item for item in layer["evidence"] if "sensitivity_class" in item["fields"]]
+        assert why["path"] == "docs/PRASA_PRODUCTION_OSINT_LEDGER_2026-11-14.md", layer_id
 
 
 # Whether the written values are true.

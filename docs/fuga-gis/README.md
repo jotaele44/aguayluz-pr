@@ -30,7 +30,7 @@ The owner's request, called the handoff here, asks for an audit first. This fold
 | Do the contract work in `spiderweb-pr` before Wave 2, or keep the order of the handoff | Wave 2 | [MIGRATION_VECTORS.md](MIGRATION_VECTORS.md#the-proposed-change-of-order) |
 | Say what `SACI_PR`, `SW4DI`, `VEE`, `PR_PROJECT_REGISTRY` and the other undefined terms mean | Waves 2, 3, 4 and 7 | [ARCHITECTURE_RECONCILIATION.md](ARCHITECTURE_RECONCILIATION.md#8-terms-without-a-recorded-definition) |
 | Tag design release 0.6.0 | The pins in Waves 2 and 4 | [UPSTREAM_PACKETS.md](UPSTREAM_PACKETS.md#h-11-tag-design-release-060) |
-| Say whether the map may draw the PRASA tanks, pump stations, plants and intakes. Their source is openly published, but the USGS holds back such positions with a "sensitivity concern" | The state of gate GIS-16 for these layers | [MIGRATION_VECTORS.md](MIGRATION_VECTORS.md#found-on-the-way-not-opened) |
+| Say whether the map may draw the positions of PRASA's tanks, pump stations, plants, intakes and wells. HORNE LLP, not PRASA, published them for everyone; the USGS keeps such positions back with a "sensitivity concern" | The state of gate GIS-16 for these layers | [MIGRATION_VECTORS.md](MIGRATION_VECTORS.md#found-on-the-way-not-opened) |
 | Name a source for land use data, or leave that mode closed | The mode `land_use`, which cannot be selected | [MODE_AND_LAYER_REGISTRIES.md](MODE_AND_LAYER_REGISTRIES.md#1-in-one-page) |
 | Transparencia Electoral and CatalogoDigital: NOT AUDITED: owner authorization required | Wave 5 | [MIGRATION_VECTORS.md](MIGRATION_VECTORS.md#wave-5-transparencia-electoral-and-catalogodigital) |
 

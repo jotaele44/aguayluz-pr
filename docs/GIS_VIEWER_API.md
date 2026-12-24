@@ -194,6 +194,10 @@ field how many layers fill it.
 - `access_class` is the `access_default` of the catalog entry. A layer without a catalog entry is never
   exportable, and it is `PUBLIC` only where a cited file shows that its sources are public. That this
   server answers without a key proves nothing about them.
+- `sensitivity_class` is a statement of its own. Six layers are `PUBLIC` and `SENSITIVE` at once: tanks,
+  pump stations, treatment plants, wastewater plants, intakes and wells. Some or all of their positions
+  come from a layer of PRASA facilities that HORNE LLP published for everyone in May 2020, while the USGS
+  keeps such positions back because of restrictions. The owner of this repository has to decide about them.
 
 ### Saved settings
 
