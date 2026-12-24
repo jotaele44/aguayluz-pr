@@ -10,6 +10,8 @@ import { useShell } from '../shell'
 import { useSavingStatus, useWorkspace, useWorkspaceActions } from '../state/WorkspaceProvider'
 import { shareLink } from '../state/urlState'
 import LayerManager from './LayerManager'
+import TimelinePanel from './TimelinePanel'
+import AnalysisPanel from './AnalysisPanel'
 
 const MODE = (state) => state.mode
 const BASEMAP = (state, select) => select.basemap(state)
@@ -165,12 +167,14 @@ function WorkspaceDialog() {
               <button type="button" className={BUTTON} aria-label={t('workspace.close')}><X className="h-5 w-5" aria-hidden="true" /></button>
             </Dialog.Close>
           </div>
-          <div className="flex shrink-0 gap-2 border-b border-slate-700 p-2">
+          <div className="grid grid-cols-2 shrink-0 gap-2 border-b border-slate-700 p-2">
             <button className={BUTTON + ' flex-1'} type="button" aria-pressed={page === 'modes'} onClick={() => setPage('modes')}>{t('workspace.modes_views')}</button>
             <button className={BUTTON + ' flex-1'} type="button" aria-pressed={page === 'layers'} onClick={() => setPage('layers')}>{t('workspace.layer_manager')}</button>
+            <button className={BUTTON + ' flex-1'} type="button" aria-pressed={page === 'timeline'} onClick={() => setPage('timeline')}>{t('panel.timeline')}</button>
+            <button className={BUTTON + ' flex-1'} type="button" aria-pressed={page === 'analysis'} onClick={() => setPage('analysis')}>{t('panel.analytics')}</button>
           </div>
           <div className="min-h-0 overflow-y-auto space-y-4 p-4">
-            {page === 'layers' ? <LayerManager /> : <><ModeControls /><SavedControls /></>}
+            {page === 'layers' ? <LayerManager /> : page === 'timeline' ? <TimelinePanel /> : page === 'analysis' ? <AnalysisPanel /> : <><ModeControls /><SavedControls /></>}
           </div>
         </Dialog.Content>
       </Dialog.Portal>

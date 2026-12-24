@@ -407,3 +407,37 @@ test("registered layer manager changes only the selected layer and keeps filtere
   await expect(legend.locator("summary").filter({ hasText: "Watersheds (HUC10)" })).toBeVisible();
   await expect(legend.locator("summary").filter({ hasText: "Streams and canals" })).toBeVisible();
 });
+
+test("workspace timeline writes dated windows and the analytical table selects the same canonical map record", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openMap(page);
+  await page.evaluate(() => { window.originalCanvas = window.__gisWorkspace.map.getCanvas(); });
+  await button(page, "Workspace modes and views").click();
+  const dialog = page.getByRole("dialog", { name: "Workspace modes and views" });
+  await dialog.getByRole("button", { name: "Timeline", exact: true }).click();
+  const hazard = dialog.getByRole("heading", { name: "Hazard alerts" }).locator("..");
+  await hazard.getByLabel("From (inclusive)").fill("2026-11-01");
+  await hazard.getByLabel("Through (inclusive)").fill("2026-11-02");
+  await hazard.getByRole("button", { name: "Apply dates" }).click();
+  await expect.poll(() => page.evaluate(() => window.__gisWorkspace.store.getState().time.hazard)).toEqual({ from: "2026-11-01", to: "2026-11-02" });
+  await expect.poll(async () => (await stored(request)).time?.hazard).toEqual({ from: "2026-11-01", to: "2026-11-02" });
+  await hazard.getByRole("button", { name: "Reset dates" }).click();
+  await expect.poll(() => page.evaluate(() => window.__gisWorkspace.store.getState().time.hazard)).toBeNull();
+
+  await dialog.getByRole("button", { name: "Analytics", exact: true }).click();
+  await dialog.getByLabel("Analytical layer").selectOption("power_assets");
+  const list = dialog.getByRole("list", { name: "Filtered records" });
+  await expect(list.getByRole("button").first()).toBeVisible({ timeout: 30_000 });
+  await list.getByRole("button").first().click();
+  const selection = await page.evaluate(() => window.__gisWorkspace.store.getState().selection);
+  expect(selection).toMatchObject({ layerId: "power_assets", recordType: "asset" });
+  expect(selection.recordId).toBeTruthy();
+  await expect(dialog.getByText(`Record identity: ${selection.recordId}`, { exact: true })).toBeVisible();
+  const chart = dialog.getByRole("button", { name: /^Substation\s+\d+$/ });
+  await chart.click();
+  await expect.poll(() => page.evaluate(() => window.__gisWorkspace.store.getState().group)).toEqual({ layerId: "power_assets", field: "class", value: "substation" });
+  await dialog.getByRole("button", { name: "Clear highlighted class" }).click();
+  await expect.poll(() => page.evaluate(() => window.__gisWorkspace.store.getState().group)).toBeNull();
+  await page.keyboard.press("Escape");
+  expect(await page.evaluate(() => window.__gisWorkspace.map.getCanvas() === window.originalCanvas)).toBe(true);
+});
