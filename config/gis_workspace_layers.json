@@ -1,0 +1,1616 @@
+{
+  "schema_version": "aguayluz.gis-workspace-layers/1.0",
+  "groups": [
+    {"group_id": "administrative", "subgroups": []},
+    {"group_id": "hydrography", "subgroups": ["surface_water", "groundwater"]},
+    {"group_id": "water_assets", "subgroups": ["asset_file", "inventory"]},
+    {"group_id": "power_assets", "subgroups": []},
+    {"group_id": "operations", "subgroups": []},
+    {"group_id": "hydromet", "subgroups": ["observations"]},
+    {"group_id": "ecology", "subgroups": []},
+    {"group_id": "context", "subgroups": ["nws", "terrain"]}
+  ],
+  "modes": [
+    {
+      "mode_id": "overview",
+      "selectable": true,
+      "layers": {
+        "municipios": {"visible": true},
+        "municipio_status": {"visible": true, "subject": "drought"},
+        "power_assets": {"visible": true},
+        "water_infrastructure": {"visible": true},
+        "water_monitoring_sites": {"visible": true},
+        "wastewater_assets": {"visible": true},
+        "other_assets": {"visible": true},
+        "service_events": {"visible": true},
+        "barrios": {"visible": false},
+        "hazard_alerts": {"visible": false},
+        "other_alerts": {"visible": false},
+        "river_gauges": {"visible": false}
+      }
+    },
+    {
+      "mode_id": "hydrology",
+      "selectable": true,
+      "layers": {
+        "watersheds": {"visible": true},
+        "waterbodies": {"visible": true},
+        "streams_canals": {"visible": true},
+        "river_gauges": {"visible": true},
+        "aquifers": {"visible": false},
+        "wetlands": {"visible": false},
+        "ponds_lakes": {"visible": false},
+        "wells": {"visible": false},
+        "springs": {"visible": false},
+        "municipio_status": {"visible": false, "subject": "rainfall"},
+        "drought_footprint": {"visible": false}
+      }
+    },
+    {
+      "mode_id": "water_infrastructure",
+      "selectable": true,
+      "layers": {
+        "water_infrastructure": {"visible": true},
+        "dams": {"visible": true},
+        "treatment_plants": {"visible": true},
+        "wastewater_plants": {"visible": true},
+        "pump_stations": {"visible": true},
+        "tanks": {"visible": true},
+        "watersheds": {"visible": true},
+        "water_monitoring_sites": {"visible": false}
+      }
+    },
+    {
+      "mode_id": "energy",
+      "selectable": true,
+      "layers": {"power_assets": {"visible": true}, "municipios": {"visible": true}}
+    },
+    {
+      "mode_id": "hazards",
+      "selectable": true,
+      "layers": {
+        "hazard_alerts": {"visible": true},
+        "river_gauges": {"visible": true},
+        "other_alerts": {"visible": false},
+        "municipio_status": {"visible": false, "subject": "rainfall"},
+        "drought_footprint": {"visible": false},
+        "nws_radar": {"visible": false},
+        "nws_warnings": {"visible": false}
+      }
+    },
+    {
+      "mode_id": "biodiversity",
+      "selectable": true,
+      "layers": {
+        "wetlands": {"visible": true},
+        "waterbodies": {"visible": true},
+        "watersheds": {"visible": true},
+        "ponds_lakes": {"visible": false}
+      }
+    },
+    {
+      "mode_id": "marine_coastal",
+      "selectable": true,
+      "layers": {
+        "wetlands": {"visible": true, "filter": {"values": {"wetland_type": ["Estuarine and Marine Wetland"]}}},
+        "waterbodies": {"visible": true},
+        "nws_warnings": {"visible": false}
+      }
+    },
+    {
+      "mode_id": "geology",
+      "selectable": true,
+      "layers": {"aquifers": {"visible": true}, "wells": {"visible": true}, "springs": {"visible": true}}
+    },
+    {
+      "mode_id": "terrain",
+      "selectable": true,
+      "layers": {"hillshade": {"visible": true}, "watersheds": {"visible": true}, "streams_canals": {"visible": true}}
+    },
+    {"mode_id": "land_use", "selectable": false, "reason": "This repository holds no land use data.", "layers": {}}
+  ],
+  "layers": [
+    {
+      "layer_id": "drought_footprint",
+      "layer_version": "1.0.0",
+      "title": "Drought footprint",
+      "group_id": "hydromet",
+      "subgroup": "observations",
+      "catalog_layer_id": null,
+      "dataset_id": "drought_usdm_footprint",
+      "source_authority": "NDMC/USDM (USDA/NOAA/NASA partnership)",
+      "source_url": "https://droughtmonitor.unl.edu/Data/json",
+      "license": null,
+      "geometry_types": ["Polygon", "MultiPolygon"],
+      "refresh_policy": "WEEKLY",
+      "access_class": "PUBLIC",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {"own_location": {"coordinate_method": "AUTHORITATIVE", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": null,
+      "evidence": [
+        {
+          "path": "scripts/ingest_drought_usdm_footprint.py",
+          "fields": ["source_authority", "source_url", "access_class", "sensitivity_class", "coordinate_method", "evidence_class"],
+          "note": "The official weekly geometry from an open address, fetched without a key and selected by extent; nothing is interpolated or smoothed."
+        },
+        {
+          "path": "scripts/ingest_drought_usdm.py",
+          "fields": ["refresh_policy"],
+          "note": "The Drought Monitor is updated weekly."
+        },
+        {"path": "scripts/refresh.py", "fields": ["refresh_policy"], "note": "In the weekly plan."}
+      ]
+    },
+    {
+      "layer_id": "watersheds",
+      "layer_version": "1.0.0",
+      "title": "Watersheds (HUC10)",
+      "group_id": "hydrography",
+      "subgroup": "surface_water",
+      "catalog_layer_id": null,
+      "dataset_id": "usgs_wbd",
+      "source_authority": "USGS Watershed Boundary Dataset (WBD)",
+      "source_url": "https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer/",
+      "license": null,
+      "geometry_types": ["Polygon", "MultiPolygon"],
+      "refresh_policy": "MANUAL",
+      "access_class": "PUBLIC",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {"own_location": {"coordinate_method": "AUTHORITATIVE", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": "Outlines simplified with a tolerance of 0.0003 degrees",
+      "shape_records": {"prefixes": [{"prefix": "WATERSHED:"}]},
+      "evidence": [
+        {
+          "path": "config/hydro_inventory_sources.v1.json",
+          "fields": ["source_authority", "source_url", "access_class", "sensitivity_class", "coordinate_method"],
+          "note": "The agency's own national dataset, read from its public map service."
+        },
+        {
+          "path": "data/hydro/ingest_surface_receipt.json",
+          "fields": ["resolution"],
+          "note": "simplification.tolerance_deg of the run that wrote the shapes."
+        },
+        {
+          "path": "data/geo/pr_watersheds.geojson",
+          "fields": ["resolution"],
+          "note": "_source names the dataset and the simplification."
+        },
+        {
+          "path": "docs/HYDRO_FEATURE_INVENTORY.md",
+          "fields": ["refresh_policy"],
+          "note": "The inventory ingests are run by a maintainer; no scheduled plan holds them."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Official designations with provenance are OBSERVED."
+        }
+      ]
+    },
+    {
+      "layer_id": "municipio_status",
+      "layer_version": "1.0.0",
+      "title": "Municipio status",
+      "group_id": "administrative",
+      "subgroup": null,
+      "catalog_layer_id": null,
+      "dataset_id": "pr_municipios_geo",
+      "source_authority": "U.S. Census Bureau (outlines); each subject names its own source",
+      "source_url": null,
+      "license": null,
+      "geometry_types": ["Polygon", "MultiPolygon"],
+      "refresh_policy": null,
+      "access_class": "PUBLIC",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "COMPUTED",
+      "placement": {"own_location": {"coordinate_method": "AUTHORITATIVE", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": "One value per municipio",
+      "subjects": [
+        {
+          "subject_id": "drought",
+          "title": "Drought (U.S. Drought Monitor)",
+          "dataset_id": "drought_conditions",
+          "source_authority": "NDMC/USDM (USDA/NOAA/NASA partnership)",
+          "source_url": "https://usdmdataservices.unl.edu/api/CountyStatistics/GetDroughtSeverityStatisticsByAreaPercent",
+          "license": null,
+          "refresh_policy": "WEEKLY",
+          "evidence_class": "COMPUTED",
+          "resolution": null,
+          "evidence": [
+            {
+              "path": "scripts/ingest_drought_usdm.py",
+              "fields": ["source_url", "refresh_policy", "evidence_class"],
+              "note": "One class per municipio and week: the worst category with any area share, taken from the published percentages."
+            },
+            {
+              "path": "scripts/ingest_drought_usdm_footprint.py",
+              "fields": ["source_authority"],
+              "note": "The authority as the federal partnership names itself."
+            }
+          ]
+        },
+        {
+          "subject_id": "event_density",
+          "title": "Service events per municipio",
+          "dataset_id": "service_events",
+          "source_authority": "AguaYLuz count over the sources of service_events",
+          "source_url": null,
+          "license": null,
+          "refresh_policy": "HOURLY",
+          "evidence_class": "COMPUTED",
+          "resolution": null,
+          "evidence": [
+            {
+              "path": "server/backend/main.py",
+              "fields": ["source_authority", "evidence_class"],
+              "note": "GET /municipios/event_density counts events by their exact municipality name."
+            },
+            {
+              "path": "scripts/refresh.py",
+              "fields": ["refresh_policy"],
+              "note": "The fast plan rewrites the event file every 15 minutes."
+            }
+          ]
+        },
+        {
+          "subject_id": "rainfall",
+          "title": "Daily rainfall (Stage IV)",
+          "dataset_id": "stage_iv_pr",
+          "source_authority": "NOAA/NWS River Forecast Centers (SERFC) via the National Water Prediction Service",
+          "source_url": "https://water.noaa.gov/resources/downloads/precip/stageIV/",
+          "license": "U.S. Government work (public domain)",
+          "refresh_policy": "DAILY",
+          "evidence_class": "COMPUTED",
+          "resolution": "HRAP grid cells of 4.76 km, summarised per municipio",
+          "evidence": [
+            {
+              "path": "config/hydromet_sources.v1.json",
+              "fields": ["source_authority", "source_url", "license", "refresh_policy", "evidence_class", "resolution"],
+              "note": "Source stage_iv_pr: authority, address, licence, daily cadence and how cells become one value per municipio."
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "path": "scripts/build_pr_geo_boundaries.py",
+          "fields": ["source_authority", "coordinate_method", "access_class", "sensitivity_class"],
+          "note": "The outlines are the Census municipios, which are in the public domain."
+        },
+        {
+          "path": "scripts/ingest_drought_usdm.py",
+          "fields": ["access_class", "sensitivity_class"],
+          "note": "Drought: a federal feed without a key."
+        },
+        {
+          "path": "data/service_events.jsonl",
+          "fields": ["access_class", "sensitivity_class"],
+          "note": "Event counts: made from the records of the layer service_events, which cites the public source of each."
+        },
+        {
+          "path": "config/hydromet_sources.v1.json",
+          "fields": ["access_class", "sensitivity_class"],
+          "note": "Rainfall: a U.S. Government work in the public domain."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Derived values are COMPUTED."
+        },
+        {
+          "path": "dashboard/src/components/AssetMap.jsx",
+          "fields": ["resolution"],
+          "note": "The fill gives each municipio one colour."
+        }
+      ]
+    },
+    {
+      "layer_id": "municipios",
+      "layer_version": "1.0.0",
+      "title": "Municipios",
+      "group_id": "administrative",
+      "subgroup": null,
+      "catalog_layer_id": "municipios",
+      "dataset_id": "pr_municipios_geo",
+      "source_authority": "U.S. Census Bureau",
+      "source_url": "https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_county_500k.zip",
+      "license": "Public domain",
+      "geometry_types": ["Polygon", "MultiPolygon"],
+      "refresh_policy": "MANUAL",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {"own_location": {"coordinate_method": "AUTHORITATIVE", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": "Cartographic boundary file 500k, simplified with a tolerance of 0.0003 degrees",
+      "evidence": [
+        {
+          "path": "scripts/build_pr_geo_boundaries.py",
+          "fields": ["source_authority", "source_url", "license", "refresh_policy", "coordinate_method", "resolution"],
+          "note": "Census cartographic boundary files, public domain, simplified by this script; a maintainer runs it."
+        },
+        {
+          "path": "federation.json",
+          "fields": ["source_authority", "license"],
+          "note": "source_truth.real_data_sources.pr_municipios_geo."
+        },
+        {
+          "path": "config/gis_layer_catalog.yaml",
+          "fields": ["sensitivity_class"],
+          "note": "The catalog already serves this layer as PUBLIC and exportable."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Official designations with provenance are OBSERVED."
+        }
+      ]
+    },
+    {
+      "layer_id": "aquifers",
+      "layer_version": "1.0.0",
+      "title": "Aquifers",
+      "group_id": "hydrography",
+      "subgroup": "groundwater",
+      "catalog_layer_id": null,
+      "dataset_id": "pr_hydro_feature_inventory",
+      "source_authority": "USGS (HA 730-N outlines and aquifer codes); PR DRNA (PIRA 2016)",
+      "source_url": "https://doi.org/10.5066/P98YGFVN",
+      "license": null,
+      "geometry_types": ["Polygon", "MultiPolygon"],
+      "refresh_policy": "MANUAL",
+      "access_class": "PUBLIC",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {"own_location": {"coordinate_method": "AUTHORITATIVE", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": "Outlines simplified with a tolerance of 0.0003 degrees",
+      "evidence": [
+        {
+          "path": "config/hydro_inventory_sources.v1.json",
+          "fields": ["source_authority", "source_url", "access_class", "sensitivity_class", "coordinate_method"],
+          "note": "The address is that of the release the outlines come from; the other records come from the listed USGS and DRNA sources."
+        },
+        {
+          "path": "data/hydro/ingest_aquifers_receipt.json",
+          "fields": ["resolution"],
+          "note": "simplification.tolerance_deg of the run that wrote the shapes."
+        },
+        {
+          "path": "data/geo/pr_aquifers.geojson",
+          "fields": ["resolution"],
+          "note": "_source names the release, the datum reading and the simplification."
+        },
+        {
+          "path": "docs/HYDRO_FEATURE_INVENTORY.md",
+          "fields": ["refresh_policy"],
+          "note": "The inventory ingests are run by a maintainer; no scheduled plan holds them."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Official designations with provenance are OBSERVED."
+        }
+      ]
+    },
+    {
+      "layer_id": "barrios",
+      "layer_version": "1.0.0",
+      "title": "Barrios",
+      "group_id": "administrative",
+      "subgroup": null,
+      "catalog_layer_id": "barrios",
+      "dataset_id": "pr_municipios_geo",
+      "source_authority": "U.S. Census Bureau",
+      "source_url": "https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_72_cousub_500k.zip",
+      "license": "Public domain",
+      "geometry_types": ["Polygon", "MultiPolygon"],
+      "refresh_policy": "MANUAL",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {"own_location": {"coordinate_method": "AUTHORITATIVE", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": "Cartographic boundary file 500k, simplified with a tolerance of 0.0003 degrees",
+      "evidence": [
+        {
+          "path": "scripts/build_pr_geo_boundaries.py",
+          "fields": ["source_authority", "source_url", "license", "refresh_policy", "coordinate_method", "resolution"],
+          "note": "Census cartographic boundary files, public domain, simplified by this script; a maintainer runs it."
+        },
+        {
+          "path": "federation.json",
+          "fields": ["source_authority", "license"],
+          "note": "source_truth.real_data_sources.pr_municipios_geo."
+        },
+        {
+          "path": "config/gis_layer_catalog.yaml",
+          "fields": ["sensitivity_class"],
+          "note": "The catalog already serves this layer as PUBLIC and exportable."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Official designations with provenance are OBSERVED."
+        }
+      ]
+    },
+    {
+      "layer_id": "wetlands",
+      "layer_version": "1.0.0",
+      "title": "Wetlands",
+      "group_id": "ecology",
+      "subgroup": null,
+      "catalog_layer_id": null,
+      "dataset_id": "usfws_nwi",
+      "source_authority": "USFWS National Wetlands Inventory (NWI)",
+      "source_url": "https://fwspublicservices.wim.usgs.gov/wetlandsmapservice/rest/services/Wetlands/MapServer/0",
+      "license": null,
+      "geometry_types": ["Polygon", "MultiPolygon"],
+      "refresh_policy": "MANUAL",
+      "access_class": "PUBLIC",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {"own_location": {"coordinate_method": "AUTHORITATIVE", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": "Outlines simplified with a tolerance of 0.0003 degrees",
+      "shape_records": {"prefixes": [{"prefix": "WETLAND:NWI:"}]},
+      "evidence": [
+        {
+          "path": "config/hydro_inventory_sources.v1.json",
+          "fields": ["source_authority", "source_url", "access_class", "sensitivity_class", "coordinate_method"],
+          "note": "The agency's own national dataset, read from its public map service."
+        },
+        {
+          "path": "data/hydro/ingest_wetlands_receipt.json",
+          "fields": ["resolution"],
+          "note": "simplification.tolerance_deg of the run that wrote the shapes."
+        },
+        {
+          "path": "data/geo/wetlands/21010002.geojson",
+          "fields": ["resolution"],
+          "note": "_source names the dataset and the simplification."
+        },
+        {
+          "path": "docs/HYDRO_FEATURE_INVENTORY.md",
+          "fields": ["refresh_policy"],
+          "note": "The inventory ingests are run by a maintainer; no scheduled plan holds them."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Official designations with provenance are OBSERVED."
+        }
+      ]
+    },
+    {
+      "layer_id": "waterbodies",
+      "layer_version": "1.0.0",
+      "title": "Waterbodies and reservoirs",
+      "group_id": "hydrography",
+      "subgroup": "surface_water",
+      "catalog_layer_id": null,
+      "dataset_id": "usgs_nhd_waterbodies",
+      "source_authority": "USGS National Hydrography Dataset (NHD)",
+      "source_url": "https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/12",
+      "license": null,
+      "geometry_types": ["Polygon", "MultiPolygon"],
+      "refresh_policy": "MANUAL",
+      "access_class": "PUBLIC",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {"own_location": {"coordinate_method": "AUTHORITATIVE", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": "Outlines simplified with a tolerance of 0.0003 degrees",
+      "shape_records": {
+        "prefixes": [{"prefix": "RESERVOIR:NHD:", "when": {"field": "kind", "value": "reservoir"}}, {"prefix": "WATERBODY:NHD:"}]
+      },
+      "evidence": [
+        {
+          "path": "config/hydro_inventory_sources.v1.json",
+          "fields": ["source_authority", "source_url", "access_class", "sensitivity_class", "coordinate_method"],
+          "note": "The agency's own national dataset, read from its public map service."
+        },
+        {
+          "path": "data/hydro/ingest_surface_receipt.json",
+          "fields": ["resolution"],
+          "note": "simplification.tolerance_deg of the run that wrote the shapes."
+        },
+        {
+          "path": "data/geo/pr_waterbodies.geojson",
+          "fields": ["resolution"],
+          "note": "_source names the dataset and the simplification."
+        },
+        {
+          "path": "docs/HYDRO_FEATURE_INVENTORY.md",
+          "fields": ["refresh_policy"],
+          "note": "The inventory ingests are run by a maintainer; no scheduled plan holds them."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Official designations with provenance are OBSERVED."
+        }
+      ]
+    },
+    {
+      "layer_id": "ponds_lakes",
+      "layer_version": "1.0.0",
+      "title": "Ponds and lakes (wetland mapping)",
+      "group_id": "hydrography",
+      "subgroup": "surface_water",
+      "catalog_layer_id": null,
+      "dataset_id": "usfws_nwi",
+      "source_authority": "USFWS National Wetlands Inventory (NWI)",
+      "source_url": "https://fwspublicservices.wim.usgs.gov/wetlandsmapservice/rest/services/Wetlands/MapServer/0",
+      "license": null,
+      "geometry_types": ["Polygon", "MultiPolygon"],
+      "refresh_policy": "MANUAL",
+      "access_class": "PUBLIC",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {"own_location": {"coordinate_method": "AUTHORITATIVE", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": "Outlines simplified with a tolerance of 0.0003 degrees",
+      "shape_records": {"prefixes": [{"prefix": "WATERBODY:NWI:"}]},
+      "evidence": [
+        {
+          "path": "config/hydro_inventory_sources.v1.json",
+          "fields": ["source_authority", "source_url", "access_class", "sensitivity_class", "coordinate_method"],
+          "note": "The agency's own national dataset, read from its public map service."
+        },
+        {
+          "path": "data/hydro/ingest_wetlands_receipt.json",
+          "fields": ["resolution"],
+          "note": "simplification.tolerance_deg of the run that wrote the shapes."
+        },
+        {
+          "path": "data/geo/wetlands/21010002.geojson",
+          "fields": ["resolution"],
+          "note": "_source names the dataset and the simplification."
+        },
+        {
+          "path": "docs/HYDRO_FEATURE_INVENTORY.md",
+          "fields": ["refresh_policy"],
+          "note": "The inventory ingests are run by a maintainer; no scheduled plan holds them."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Official designations with provenance are OBSERVED."
+        }
+      ]
+    },
+    {
+      "layer_id": "streams_canals",
+      "layer_version": "1.0.0",
+      "title": "Streams and canals",
+      "group_id": "hydrography",
+      "subgroup": "surface_water",
+      "catalog_layer_id": null,
+      "dataset_id": "usgs_nhd_flowlines",
+      "source_authority": "USGS National Hydrography Dataset (NHD)",
+      "source_url": "https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/6",
+      "license": null,
+      "geometry_types": ["LineString", "MultiLineString"],
+      "refresh_policy": "MANUAL",
+      "access_class": "PUBLIC",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {"own_location": {"coordinate_method": "AUTHORITATIVE", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": "Outlines simplified with a tolerance of 0.0003 degrees",
+      "shape_records": {
+        "prefixes": [{"prefix": "CANAL:NHD:", "when": {"field": "flow_type", "value": "canal/ditch"}}, {"prefix": "STREAM:NHD:"}]
+      },
+      "evidence": [
+        {
+          "path": "config/hydro_inventory_sources.v1.json",
+          "fields": ["source_authority", "source_url", "access_class", "sensitivity_class", "coordinate_method"],
+          "note": "The agency's own national dataset, read from its public map service."
+        },
+        {
+          "path": "data/hydro/ingest_surface_receipt.json",
+          "fields": ["resolution"],
+          "note": "simplification.tolerance_deg of the run that wrote the shapes."
+        },
+        {
+          "path": "data/geo/streams/21010002.geojson",
+          "fields": ["resolution"],
+          "note": "_source names the dataset and the simplification."
+        },
+        {
+          "path": "docs/HYDRO_FEATURE_INVENTORY.md",
+          "fields": ["refresh_policy"],
+          "note": "The inventory ingests are run by a maintainer; no scheduled plan holds them."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Official designations with provenance are OBSERVED."
+        }
+      ]
+    },
+    {
+      "layer_id": "tanks",
+      "layer_version": "1.0.0",
+      "title": "Water tanks",
+      "group_id": "water_assets",
+      "subgroup": "inventory",
+      "catalog_layer_id": null,
+      "dataset_id": "pr_hydro_feature_inventory",
+      "source_authority": "PRASA; EPA SDWIS",
+      "source_url": null,
+      "license": null,
+      "geometry_types": ["Point"],
+      "refresh_policy": "MANUAL",
+      "access_class": "PUBLIC",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {"own_location": {"coordinate_method": "SOURCE_REPORTED", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": null,
+      "evidence": [
+        {
+          "path": "config/hydro_inventory_sources.v1.json",
+          "fields": ["source_authority", "access_class", "sensitivity_class"],
+          "note": "Each source of these records is a public service, listed here with its authority and its address."
+        },
+        {
+          "path": "docs/HYDRO_FEATURE_INVENTORY.md",
+          "fields": ["refresh_policy"],
+          "note": "The inventory ingests are run by a maintainer; no scheduled plan holds them."
+        },
+        {
+          "path": "data/hydro/features_tank.jsonl",
+          "fields": ["coordinate_method"],
+          "note": "lat and lon are the source's own; a record without them stays without a place."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Official registers and designations with provenance are OBSERVED."
+        }
+      ]
+    },
+    {
+      "layer_id": "pump_stations",
+      "layer_version": "1.0.0",
+      "title": "Pump stations",
+      "group_id": "water_assets",
+      "subgroup": "inventory",
+      "catalog_layer_id": null,
+      "dataset_id": "pr_hydro_feature_inventory",
+      "source_authority": "PRASA",
+      "source_url": "https://services8.arcgis.com/RdbQZfEkeO8qG89L/arcgis/rest/services/PR_PRASA_Facilities/FeatureServer/0",
+      "license": null,
+      "geometry_types": ["Point"],
+      "refresh_policy": "MANUAL",
+      "access_class": "PUBLIC",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {"own_location": {"coordinate_method": "SOURCE_REPORTED", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": null,
+      "evidence": [
+        {
+          "path": "config/hydro_inventory_sources.v1.json",
+          "fields": ["source_authority", "source_url", "access_class", "sensitivity_class"],
+          "note": "PRASA's openly published facility layer, a snapshot of May 2020."
+        },
+        {
+          "path": "docs/HYDRO_FEATURE_INVENTORY.md",
+          "fields": ["refresh_policy"],
+          "note": "The inventory ingests are run by a maintainer; no scheduled plan holds them."
+        },
+        {
+          "path": "data/hydro/features_pump_station.jsonl",
+          "fields": ["coordinate_method"],
+          "note": "lat and lon are the source's own; a record without them stays without a place."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Official registers and designations with provenance are OBSERVED."
+        }
+      ]
+    },
+    {
+      "layer_id": "wells",
+      "layer_version": "1.0.0",
+      "title": "Wells",
+      "group_id": "hydrography",
+      "subgroup": "groundwater",
+      "catalog_layer_id": null,
+      "dataset_id": "pr_hydro_feature_inventory",
+      "source_authority": "USGS; Water Quality Portal (WQP); EPA SDWIS; PRASA",
+      "source_url": null,
+      "license": null,
+      "geometry_types": ["Point"],
+      "refresh_policy": "MANUAL",
+      "access_class": "PUBLIC",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {"own_location": {"coordinate_method": "SOURCE_REPORTED", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": null,
+      "evidence": [
+        {
+          "path": "config/hydro_inventory_sources.v1.json",
+          "fields": ["source_authority", "access_class", "sensitivity_class"],
+          "note": "Each source of these records is a public service, listed here with its authority and its address."
+        },
+        {
+          "path": "docs/HYDRO_FEATURE_INVENTORY.md",
+          "fields": ["refresh_policy"],
+          "note": "The inventory ingests are run by a maintainer; no scheduled plan holds them."
+        },
+        {
+          "path": "data/hydro/features_well.jsonl",
+          "fields": ["coordinate_method"],
+          "note": "lat and lon are the source's own; a record without them stays without a place."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Official registers and designations with provenance are OBSERVED."
+        }
+      ]
+    },
+    {
+      "layer_id": "springs",
+      "layer_version": "1.0.0",
+      "title": "Springs",
+      "group_id": "hydrography",
+      "subgroup": "groundwater",
+      "catalog_layer_id": null,
+      "dataset_id": "pr_hydro_feature_inventory",
+      "source_authority": "USGS (monitoring locations and GNIS); Water Quality Portal (WQP); EPA SDWIS",
+      "source_url": null,
+      "license": null,
+      "geometry_types": ["Point"],
+      "refresh_policy": "MANUAL",
+      "access_class": "PUBLIC",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {"own_location": {"coordinate_method": "SOURCE_REPORTED", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": null,
+      "evidence": [
+        {
+          "path": "config/hydro_inventory_sources.v1.json",
+          "fields": ["source_authority", "access_class", "sensitivity_class"],
+          "note": "Each source of these records is a public service, listed here with its authority and its address."
+        },
+        {
+          "path": "docs/HYDRO_FEATURE_INVENTORY.md",
+          "fields": ["refresh_policy"],
+          "note": "The inventory ingests are run by a maintainer; no scheduled plan holds them."
+        },
+        {
+          "path": "data/hydro/features_spring.jsonl",
+          "fields": ["coordinate_method"],
+          "note": "lat and lon are the source's own; a record without them stays without a place."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Official registers and designations with provenance are OBSERVED."
+        }
+      ]
+    },
+    {
+      "layer_id": "intakes",
+      "layer_version": "1.0.0",
+      "title": "Water intakes",
+      "group_id": "water_assets",
+      "subgroup": "inventory",
+      "catalog_layer_id": null,
+      "dataset_id": "pr_hydro_feature_inventory",
+      "source_authority": "PRASA; EPA SDWIS; this repository's asset file (REPO)",
+      "source_url": null,
+      "license": null,
+      "geometry_types": ["Point"],
+      "refresh_policy": "MANUAL",
+      "access_class": "PUBLIC",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {"own_location": {"coordinate_method": "SOURCE_REPORTED", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": null,
+      "evidence": [
+        {
+          "path": "config/hydro_inventory_sources.v1.json",
+          "fields": ["source_authority", "access_class", "sensitivity_class"],
+          "note": "PRASA and EPA SDWIS are public services, listed here with their addresses. repo_utility_assets is none: it is this repository's own asset file."
+        },
+        {
+          "path": "config/gis_layer_catalog.yaml",
+          "fields": ["access_class", "sensitivity_class"],
+          "note": "Who published the intakes in the asset file is not recorded, but the catalog already serves them as PUBLIC, in water_assets."
+        },
+        {
+          "path": "docs/HYDRO_FEATURE_INVENTORY.md",
+          "fields": ["refresh_policy"],
+          "note": "The inventory ingests are run by a maintainer; no scheduled plan holds them."
+        },
+        {
+          "path": "data/hydro/features_intake.jsonl",
+          "fields": ["coordinate_method"],
+          "note": "lat and lon are the source's own; a record without them stays without a place."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Official registers and designations with provenance are OBSERVED."
+        }
+      ]
+    },
+    {
+      "layer_id": "treatment_plants",
+      "layer_version": "1.0.0",
+      "title": "Water treatment plants",
+      "group_id": "water_assets",
+      "subgroup": "inventory",
+      "catalog_layer_id": null,
+      "dataset_id": "pr_hydro_feature_inventory",
+      "source_authority": "PRASA; EPA SDWIS",
+      "source_url": null,
+      "license": null,
+      "geometry_types": ["Point"],
+      "refresh_policy": "MANUAL",
+      "access_class": "PUBLIC",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {"own_location": {"coordinate_method": "SOURCE_REPORTED", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": null,
+      "evidence": [
+        {
+          "path": "config/hydro_inventory_sources.v1.json",
+          "fields": ["source_authority", "access_class", "sensitivity_class"],
+          "note": "Each source of these records is a public service, listed here with its authority and its address."
+        },
+        {
+          "path": "docs/HYDRO_FEATURE_INVENTORY.md",
+          "fields": ["refresh_policy"],
+          "note": "The inventory ingests are run by a maintainer; no scheduled plan holds them."
+        },
+        {
+          "path": "data/hydro/features_treatment_plant.jsonl",
+          "fields": ["coordinate_method"],
+          "note": "lat and lon are the source's own; a record without them stays without a place."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Official registers and designations with provenance are OBSERVED."
+        }
+      ]
+    },
+    {
+      "layer_id": "wastewater_plants",
+      "layer_version": "1.0.0",
+      "title": "Wastewater plants",
+      "group_id": "water_assets",
+      "subgroup": "inventory",
+      "catalog_layer_id": null,
+      "dataset_id": "pr_hydro_feature_inventory",
+      "source_authority": "PRASA; EPA ECHO",
+      "source_url": null,
+      "license": null,
+      "geometry_types": ["Point"],
+      "refresh_policy": "MANUAL",
+      "access_class": "PUBLIC",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {"own_location": {"coordinate_method": "SOURCE_REPORTED", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": null,
+      "evidence": [
+        {
+          "path": "config/hydro_inventory_sources.v1.json",
+          "fields": ["source_authority", "access_class", "sensitivity_class"],
+          "note": "Each source of these records is a public service, listed here with its authority and its address."
+        },
+        {
+          "path": "docs/HYDRO_FEATURE_INVENTORY.md",
+          "fields": ["refresh_policy"],
+          "note": "The inventory ingests are run by a maintainer; no scheduled plan holds them."
+        },
+        {
+          "path": "data/hydro/features_wastewater_plant.jsonl",
+          "fields": ["coordinate_method"],
+          "note": "lat and lon are the source's own; a record without them stays without a place."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Official registers and designations with provenance are OBSERVED."
+        }
+      ]
+    },
+    {
+      "layer_id": "dams",
+      "layer_version": "1.0.0",
+      "title": "Dams",
+      "group_id": "water_assets",
+      "subgroup": "inventory",
+      "catalog_layer_id": null,
+      "dataset_id": "pr_hydro_feature_inventory",
+      "source_authority": "USACE National Inventory of Dams (NID)",
+      "source_url": "https://nid.sec.usace.army.mil/api/nation/csv",
+      "license": null,
+      "geometry_types": ["Point"],
+      "refresh_policy": "MANUAL",
+      "access_class": "PUBLIC",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {"own_location": {"coordinate_method": "SOURCE_REPORTED", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": null,
+      "evidence": [
+        {
+          "path": "config/hydro_inventory_sources.v1.json",
+          "fields": ["source_authority", "source_url", "access_class", "sensitivity_class"],
+          "note": "The public download of the national register."
+        },
+        {
+          "path": "docs/HYDRO_FEATURE_INVENTORY.md",
+          "fields": ["refresh_policy"],
+          "note": "The inventory ingests are run by a maintainer; no scheduled plan holds them."
+        },
+        {
+          "path": "data/hydro/features_dam.jsonl",
+          "fields": ["coordinate_method"],
+          "note": "lat and lon are the source's own; a record without them stays without a place."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Official registers and designations with provenance are OBSERVED."
+        }
+      ]
+    },
+    {
+      "layer_id": "inventory_gauges",
+      "layer_version": "1.0.0",
+      "title": "Gauges in the hydrologic inventory",
+      "group_id": "hydrography",
+      "subgroup": "surface_water",
+      "catalog_layer_id": null,
+      "dataset_id": "pr_hydro_feature_inventory",
+      "source_authority": "USGS; NOAA NWS",
+      "source_url": null,
+      "license": null,
+      "geometry_types": ["Point"],
+      "refresh_policy": "MANUAL",
+      "access_class": "PUBLIC",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {"own_location": {"coordinate_method": "SOURCE_REPORTED", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": null,
+      "evidence": [
+        {
+          "path": "config/hydro_inventory_sources.v1.json",
+          "fields": ["source_authority", "access_class", "sensitivity_class"],
+          "note": "The USGS monitoring locations are a public service, listed here with its address. The NOAA gauges are listed with the local file they were read from."
+        },
+        {
+          "path": "config/hydromet_sources.v1.json",
+          "fields": ["access_class", "sensitivity_class"],
+          "note": "Source nwps_gauges: the public address of the NOAA gauges; a U.S. Government work in the public domain."
+        },
+        {
+          "path": "docs/HYDRO_FEATURE_INVENTORY.md",
+          "fields": ["refresh_policy"],
+          "note": "The inventory ingests are run by a maintainer; no scheduled plan holds them."
+        },
+        {
+          "path": "data/hydro/features_gauge.jsonl",
+          "fields": ["coordinate_method"],
+          "note": "lat and lon are the source's own; a record without them stays without a place."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Official registers and designations with provenance are OBSERVED."
+        }
+      ]
+    },
+    {
+      "layer_id": "water_monitoring_sites",
+      "layer_version": "1.0.0",
+      "title": "Water monitoring sites",
+      "group_id": "water_assets",
+      "subgroup": "asset_file",
+      "catalog_layer_id": "water_assets",
+      "dataset_id": "utility_assets",
+      "source_authority": "USGS; Water Quality Portal (WQP); NOAA; NCEI; NEON; U.S. Drought Monitor (USDM)",
+      "source_url": null,
+      "license": null,
+      "geometry_types": ["Point"],
+      "refresh_policy": "WEEKLY",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {
+        "own_location": {"coordinate_method": "AUTHORITATIVE", "coordinate_confidence": "UNKNOWN"},
+        "stand_in": {"coordinate_method": "DERIVED_CENTROID", "coordinate_confidence": "LOW"}
+      },
+      "horizontal_accuracy_m": null,
+      "resolution": null,
+      "evidence": [
+        {"path": "data/utility_assets.jsonl", "fields": ["source_authority"], "note": "source_ref of each record."},
+        {
+          "path": "scripts/refresh.py",
+          "fields": ["refresh_policy"],
+          "note": "The weekly plan rewrites the Water Quality Portal sites, the USGS stream gauges and the drought areas: most of these records. Some of the others are rewritten more often."
+        },
+        {
+          "path": "scripts/federation_export.py",
+          "fields": ["coordinate_method"],
+          "note": "Monitoring-location coordinates published by the source are AUTHORITATIVE."
+        },
+        {
+          "path": "scripts/ingest_drought_usdm.py",
+          "fields": ["coordinate_method", "coordinate_confidence"],
+          "note": "A drought area is a municipio; its point is the Census centroid, not a place that was measured."
+        },
+        {
+          "path": "config/gis_layer_catalog.yaml",
+          "fields": ["sensitivity_class"],
+          "note": "The catalog already serves this layer as PUBLIC and exportable."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Observations with provenance are OBSERVED."
+        }
+      ]
+    },
+    {
+      "layer_id": "other_assets",
+      "layer_version": "1.0.0",
+      "title": "Other assets",
+      "group_id": "operations",
+      "subgroup": null,
+      "catalog_layer_id": null,
+      "dataset_id": "utility_assets",
+      "source_authority": "UNKNOWN",
+      "source_url": null,
+      "license": null,
+      "geometry_types": ["Point"],
+      "refresh_policy": null,
+      "access_class": "RESTRICTED",
+      "sensitivity_class": "RESTRICTED",
+      "evidence_class": "UNRESOLVED",
+      "placement": {"own_location": {"coordinate_method": "UNKNOWN", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": null,
+      "evidence": [
+        {
+          "path": "schemas/utility_asset.schema.json",
+          "fields": ["evidence_class"],
+          "note": "The schema allows other asset types, but no record had one when this was written, so nothing is known about their source."
+        }
+      ]
+    },
+    {
+      "layer_id": "water_infrastructure",
+      "layer_version": "1.0.0",
+      "title": "Water infrastructure",
+      "group_id": "water_assets",
+      "subgroup": "asset_file",
+      "catalog_layer_id": "water_assets",
+      "dataset_id": "utility_assets",
+      "source_authority": "Local hydro registers whose publisher is not recorded; USGS; OpenStreetMap",
+      "source_url": null,
+      "license": null,
+      "geometry_types": ["Point"],
+      "refresh_policy": "MANUAL",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "UNRESOLVED",
+      "placement": {"own_location": {"coordinate_method": "UNKNOWN", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": null,
+      "asset_subtypes": [
+        "waterworks",
+        "reservoir",
+        "pumping_station",
+        "treatment",
+        "irrigation_canal",
+        "canal_feature",
+        "canal_system",
+        "conduit_alignment",
+        "intake_outfall",
+        "historic_aqueduct",
+        "historic_waterworks"
+      ],
+      "evidence": [
+        {
+          "path": "scripts/import_local_hydro_assets.py",
+          "fields": ["source_authority", "refresh_policy"],
+          "note": "Imports the local registers by hand; it names the files, not who published them."
+        },
+        {
+          "path": "scripts/ingest_water.py",
+          "fields": ["source_authority"],
+          "note": "The OpenStreetMap reservoirs, pumping and treatment stations."
+        },
+        {
+          "path": "data/utility_assets.jsonl",
+          "fields": ["source_authority", "evidence_class"],
+          "note": "source_ref, and review_status: more than half of these records still need a review."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Missing or ambiguous source evidence is UNRESOLVED."
+        },
+        {
+          "path": "config/gis_layer_catalog.yaml",
+          "fields": ["sensitivity_class"],
+          "note": "The catalog already serves this layer as PUBLIC and exportable."
+        }
+      ]
+    },
+    {
+      "layer_id": "wastewater_assets",
+      "layer_version": "1.0.0",
+      "title": "Wastewater assets",
+      "group_id": "water_assets",
+      "subgroup": "asset_file",
+      "catalog_layer_id": "wastewater_assets",
+      "dataset_id": "utility_assets",
+      "source_authority": "OpenStreetMap (OSM)",
+      "source_url": null,
+      "license": null,
+      "geometry_types": ["Point"],
+      "refresh_policy": "MANUAL",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "UNRESOLVED",
+      "placement": {"own_location": {"coordinate_method": "DERIVED_CENTROID", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": null,
+      "evidence": [
+        {
+          "path": "scripts/ingest_water.py",
+          "fields": ["source_authority", "refresh_policy", "coordinate_method", "evidence_class"],
+          "note": "OpenStreetMap footprints, unverified and waiting for review; the point is the centroid of the footprint."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Missing or ambiguous source evidence is UNRESOLVED."
+        },
+        {
+          "path": "config/gis_layer_catalog.yaml",
+          "fields": ["sensitivity_class"],
+          "note": "The catalog already serves this layer as PUBLIC and exportable."
+        }
+      ]
+    },
+    {
+      "layer_id": "power_assets",
+      "layer_version": "1.0.0",
+      "title": "Power assets",
+      "group_id": "power_assets",
+      "subgroup": null,
+      "catalog_layer_id": "power_assets",
+      "dataset_id": "utility_assets",
+      "source_authority": "EIA Form 860; HIFLD Open Data",
+      "source_url": null,
+      "license": null,
+      "geometry_types": ["Point"],
+      "refresh_policy": "MANUAL",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {"own_location": {"coordinate_method": "UNKNOWN", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": null,
+      "evidence": [
+        {
+          "path": "data/utility_assets.jsonl",
+          "fields": ["source_authority", "evidence_class"],
+          "note": "source_ref and review_status of each record."
+        },
+        {
+          "path": "scripts/ingest_power.py",
+          "fields": ["refresh_policy"],
+          "note": "Loads a curated file by hand; no scheduled plan holds it."
+        },
+        {
+          "path": "config/gis_layer_catalog.yaml",
+          "fields": ["sensitivity_class"],
+          "note": "The catalog already serves this layer as PUBLIC and exportable."
+        }
+      ]
+    },
+    {
+      "layer_id": "service_events",
+      "layer_version": "1.0.0",
+      "title": "Service events",
+      "group_id": "operations",
+      "subgroup": null,
+      "catalog_layer_id": null,
+      "dataset_id": "service_events",
+      "source_authority": "EPA SDWIS; EPA ECHO; OSHA; USGS; NWS; NHC; FEMA; PREPS; LUMA/AEE; news and press releases",
+      "source_url": null,
+      "license": null,
+      "geometry_types": ["Point"],
+      "refresh_policy": "HOURLY",
+      "access_class": "PUBLIC",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {
+        "own_location": {"coordinate_method": "SOURCE_REPORTED", "coordinate_confidence": "UNKNOWN"},
+        "stand_in": {"coordinate_method": "DERIVED_AVERAGE", "coordinate_confidence": "LOW"}
+      },
+      "horizontal_accuracy_m": null,
+      "resolution": null,
+      "record_limit": 500,
+      "evidence": [
+        {
+          "path": "data/service_events.jsonl",
+          "fields": ["source_authority", "coordinate_method"],
+          "note": "source_ref of each record; only the USGS earthquakes carry coordinates of their own."
+        },
+        {
+          "path": "scripts/ingest_sdwis_violations.py",
+          "fields": ["source_authority", "access_class", "sensitivity_class"],
+          "note": "EPA's records of drinking water violations, fetched from an open address without a key."
+        },
+        {
+          "path": "scripts/ingest_echo.py",
+          "fields": ["source_authority", "access_class", "sensitivity_class"],
+          "note": "EPA's enforcement records under the Clean Water Act; no key is needed."
+        },
+        {
+          "path": "scripts/ingest_osha.py",
+          "fields": ["source_authority", "access_class", "sensitivity_class"],
+          "note": "Inspections from the open data portal of the Department of Labor; its key is free."
+        },
+        {
+          "path": "scripts/ingest_usgs_quakes.py",
+          "fields": ["source_authority", "access_class", "sensitivity_class"],
+          "note": "The public earthquake service of the USGS; no key is needed."
+        },
+        {
+          "path": "scripts/ingest_nws_alerts.py",
+          "fields": ["source_authority", "access_class", "sensitivity_class"],
+          "note": "The public weather alerts of the NWS; no key is needed."
+        },
+        {
+          "path": "scripts/ingest_nhc_storms.py",
+          "fields": ["source_authority", "access_class", "sensitivity_class"],
+          "note": "The list of active storms of the National Hurricane Center (NHC); no key is needed."
+        },
+        {
+          "path": "scripts/ingest_fema.py",
+          "fields": ["source_authority", "access_class", "sensitivity_class"],
+          "note": "FEMA's public list of disaster declarations; no key is needed."
+        },
+        {
+          "path": "scripts/ingest_preps.py",
+          "fields": ["source_authority", "access_class", "sensitivity_class"],
+          "note": "Numbers from the public emergency portal of Puerto Rico (PREPS)."
+        },
+        {
+          "path": "scripts/ingest_aee.py",
+          "fields": ["source_authority", "access_class", "sensitivity_class"],
+          "note": "Outages of LUMA, once AEE: a CC0 snapshot, and the last hour from fetch_luma_live.py."
+        },
+        {
+          "path": "scripts/fetch_luma_live.py",
+          "fields": ["source_authority", "access_class", "sensitivity_class"],
+          "note": "The public outage pages of LUMA."
+        },
+        {
+          "path": "scripts/ingest_news_event.py",
+          "fields": ["source_authority", "access_class", "sensitivity_class"],
+          "note": "Signals from public media and press releases, each with the address of its source."
+        },
+        {
+          "path": "scripts/refresh.py",
+          "fields": ["refresh_policy"],
+          "note": "The fast plan rewrites the file every 15 minutes; HOURLY is the finest value there is."
+        },
+        {
+          "path": "server/backend/main.py",
+          "fields": ["record_limit"],
+          "note": "GET /events returns the newest 500 by default."
+        },
+        {
+          "path": "dashboard/src/components/AssetMap.jsx",
+          "fields": ["coordinate_method"],
+          "note": "An event without coordinates is drawn at a linked asset, else at the average of the municipality's assets."
+        },
+        {
+          "path": "scripts/federation_export.py",
+          "fields": ["coordinate_confidence"],
+          "note": "A point taken from the municipality is not the event location."
+        },
+        {
+          "path": "docs/MASTER_GIS_LAYER_REGISTRY_V1.md",
+          "fields": ["evidence_class"],
+          "note": "Recorded events with provenance are OBSERVED."
+        }
+      ]
+    },
+    {
+      "layer_id": "river_gauges",
+      "layer_version": "1.0.0",
+      "title": "River gauges",
+      "group_id": "hydromet",
+      "subgroup": "observations",
+      "catalog_layer_id": "river_gauges",
+      "dataset_id": "nwps_gauges",
+      "source_authority": "NOAA/NWS National Water Prediction Service",
+      "source_url": "https://api.water.noaa.gov/nwps/v1/gauges",
+      "license": "U.S. Government work (public domain)",
+      "geometry_types": ["Point"],
+      "refresh_policy": "HOURLY",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "OBSERVED",
+      "placement": {"own_location": {"coordinate_method": "SOURCE_REPORTED", "coordinate_confidence": "UNKNOWN"}, "stand_in": null},
+      "horizontal_accuracy_m": null,
+      "resolution": null,
+      "evidence": [
+        {
+          "path": "config/hydromet_sources.v1.json",
+          "fields": ["source_authority", "source_url", "license", "refresh_policy", "evidence_class"],
+          "note": "Source nwps_gauges: authority, address, licence, a run every 15 minutes, observed stages only."
+        },
+        {
+          "path": "data/nwps_gauge_state.jsonl",
+          "fields": ["coordinate_method"],
+          "note": "latitude and longitude as the service gives them."
+        },
+        {
+          "path": "config/gis_layer_catalog.yaml",
+          "fields": ["sensitivity_class"],
+          "note": "The catalog already serves this layer as PUBLIC and exportable."
+        }
+      ]
+    },
+    {
+      "layer_id": "other_alerts",
+      "layer_version": "1.0.0",
+      "title": "Other alerts",
+      "group_id": "operations",
+      "subgroup": null,
+      "catalog_layer_id": "alerts",
+      "dataset_id": "alert_events",
+      "source_authority": "AguaYLuz alert rules over public agency records (EPA, OSHA, USGS, NWS, NHC, NOAA, NEON, USDM)",
+      "source_url": null,
+      "license": null,
+      "geometry_types": ["Point"],
+      "refresh_policy": "HOURLY",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "COMPUTED",
+      "placement": {
+        "own_location": {"coordinate_method": "AUTHORITATIVE", "coordinate_confidence": "UNKNOWN"},
+        "stand_in": {"coordinate_method": "DERIVED_CENTROID", "coordinate_confidence": "LOW"}
+      },
+      "horizontal_accuracy_m": null,
+      "resolution": null,
+      "evidence": [
+        {
+          "path": "src/aguayluz/alert_promotion/__init__.py",
+          "fields": ["source_authority", "evidence_class"],
+          "note": "The rules, one module for each kind of public record they turn into alerts."
+        },
+        {
+          "path": "scripts/build_alerts.py",
+          "fields": ["evidence_class"],
+          "note": "Runs the rules and replaces what they wrote before; rows written by hand are kept."
+        },
+        {
+          "path": "scripts/federation_export.py",
+          "fields": ["coordinate_method", "coordinate_confidence", "evidence_class"],
+          "note": "Exact points are source-backed; an approximate one is a municipio centroid or a linked asset standing in for the alert area."
+        },
+        {
+          "path": "scripts/refresh.py",
+          "fields": ["refresh_policy"],
+          "note": "The alerts are rebuilt in every plan, the fast one every 15 minutes; HOURLY is the finest value there is."
+        },
+        {
+          "path": "config/gis_layer_catalog.yaml",
+          "fields": ["sensitivity_class"],
+          "note": "The catalog already serves this layer as PUBLIC and exportable."
+        }
+      ]
+    },
+    {
+      "layer_id": "hazard_alerts",
+      "layer_version": "1.0.0",
+      "title": "Hazard alerts",
+      "group_id": "operations",
+      "subgroup": null,
+      "catalog_layer_id": "alerts",
+      "dataset_id": "alert_events",
+      "source_authority": "AguaYLuz alert rules over public agency records (EPA, OSHA, USGS, NWS, NHC, NOAA, NEON, USDM)",
+      "source_url": null,
+      "license": null,
+      "geometry_types": ["Point"],
+      "refresh_policy": "HOURLY",
+      "sensitivity_class": "PUBLIC",
+      "evidence_class": "COMPUTED",
+      "placement": {
+        "own_location": {"coordinate_method": "AUTHORITATIVE", "coordinate_confidence": "UNKNOWN"},
+        "stand_in": {"coordinate_method": "DERIVED_CENTROID", "coordinate_confidence": "LOW"}
+      },
+      "horizontal_accuracy_m": null,
+      "resolution": null,
+      "evidence": [
+        {
+          "path": "src/aguayluz/alert_promotion/__init__.py",
+          "fields": ["source_authority", "evidence_class"],
+          "note": "The rules, one module for each kind of public record they turn into alerts."
+        },
+        {
+          "path": "scripts/build_alerts.py",
+          "fields": ["evidence_class"],
+          "note": "Runs the rules and replaces what they wrote before; rows written by hand are kept."
+        },
+        {
+          "path": "scripts/federation_export.py",
+          "fields": ["coordinate_method", "coordinate_confidence", "evidence_class"],
+          "note": "Exact points are source-backed; an approximate one is a municipio centroid or a linked asset standing in for the alert area."
+        },
+        {
+          "path": "scripts/refresh.py",
+          "fields": ["refresh_policy"],
+          "note": "The alerts are rebuilt in every plan, the fast one every 15 minutes; HOURLY is the finest value there is."
+        },
+        {
+          "path": "config/gis_layer_catalog.yaml",
+          "fields": ["sensitivity_class"],
+          "note": "The catalog already serves this layer as PUBLIC and exportable."
+        }
+      ]
+    }
+  ],
+  "context_sources": [
+    {
+      "context_id": "osm",
+      "role": "basemap",
+      "group_id": null,
+      "subgroup": null,
+      "title": "OpenStreetMap",
+      "host": "a.tile.openstreetmap.org",
+      "attribution": "© OpenStreetMap contributors",
+      "terms_url": "https://www.openstreetmap.org/copyright",
+      "evidence": [
+        {
+          "path": "dashboard/src/components/AssetMap.jsx",
+          "fields": ["host", "attribution"],
+          "note": "The raster basemap the map uses."
+        },
+        {
+          "path": "dashboard/src/lib/gis/gis.test.js",
+          "fields": ["terms_url"],
+          "note": "The attribution link of the source."
+        }
+      ]
+    },
+    {
+      "context_id": "satellite",
+      "role": "basemap",
+      "group_id": null,
+      "subgroup": null,
+      "title": "Satellite imagery (Esri)",
+      "host": "server.arcgisonline.com",
+      "attribution": "© Esri World Imagery",
+      "terms_url": null,
+      "evidence": [
+        {
+          "path": "dashboard/src/components/AssetMap.jsx",
+          "fields": ["host", "attribution"],
+          "note": "The imagery basemap the map uses; no terms address is recorded."
+        }
+      ]
+    },
+    {
+      "context_id": "nws_radar",
+      "role": "overlay",
+      "group_id": "context",
+      "subgroup": "nws",
+      "title": "NWS radar",
+      "host": "mapservices.weather.noaa.gov",
+      "attribution": "NOAA/NWS CloudGIS",
+      "terms_url": null,
+      "evidence": [
+        {
+          "path": "dashboard/src/lib/nws-cloudgis-overlays.js",
+          "fields": ["host", "attribution"],
+          "note": "Loaded by the browser straight from the service; no terms address is recorded."
+        }
+      ]
+    },
+    {
+      "context_id": "nws_warnings",
+      "role": "overlay",
+      "group_id": "context",
+      "subgroup": "nws",
+      "title": "NWS warnings",
+      "host": "mapservices.weather.noaa.gov",
+      "attribution": "NOAA/NWS CloudGIS",
+      "terms_url": null,
+      "evidence": [
+        {
+          "path": "dashboard/src/lib/nws-cloudgis-overlays.js",
+          "fields": ["host", "attribution"],
+          "note": "Loaded by the browser straight from the service; no terms address is recorded."
+        }
+      ]
+    },
+    {
+      "context_id": "hillshade",
+      "role": "terrain",
+      "group_id": "context",
+      "subgroup": "terrain",
+      "title": "Hillshade and 3D terrain",
+      "host": "s3.amazonaws.com",
+      "attribution": "Terrain: AWS Terrarium (Mapzen/Joerd)",
+      "terms_url": null,
+      "evidence": [
+        {
+          "path": "dashboard/src/components/AssetMap.jsx",
+          "fields": ["host", "attribution"],
+          "note": "The public elevation tiles the map uses; no terms address is recorded."
+        }
+      ]
+    }
+  ],
+  "placement_cases": [
+    {
+      "record_type": "asset",
+      "record": {"asset_id": "USGS_50010500", "asset_subtype": "stream_gage"},
+      "expected": "own_location"
+    },
+    {"record_type": "asset", "record": {"asset_id": "PWR_1"}, "expected": "own_location"},
+    {
+      "record_type": "asset",
+      "record": {"asset_id": "USDM_72113", "asset_subtype": "drought_monitoring_area"},
+      "expected": "stand_in"
+    },
+    {"record_type": "alert", "record": {"alert_id": "A1", "coord_confidence": "exact"}, "expected": "own_location"},
+    {"record_type": "alert", "record": {"alert_id": "A2", "coord_confidence": "approximate"}, "expected": "stand_in"},
+    {"record_type": "alert", "record": {"alert_id": "A3", "coord_confidence": "unknown"}, "expected": "stand_in"},
+    {"record_type": "alert", "record": {"alert_id": "A4"}, "expected": "stand_in"},
+    {"record_type": "event", "record": {"event_id": "E1", "lat": 18.2, "lon": -66.5}, "expected": "own_location"},
+    {
+      "record_type": "event",
+      "record": {"event_id": "E2", "lat": null, "lon": null, "municipality": "Ponce"},
+      "expected": "stand_in"
+    },
+    {"record_type": "event", "record": {"event_id": "E3", "lat": 18.2, "municipality": "Ponce"}, "expected": "stand_in"},
+    {"record_type": "event", "record": {"event_id": "E4", "linked_asset_ids": ["PWR_1"]}, "expected": "stand_in"},
+    {"record_type": "event", "record": {"event_id": "E5", "municipality": "Ponce"}, "expected": "stand_in"},
+    {
+      "record_type": "event",
+      "record": {"event_id": "E1", "coordinate_source": "direct_event_coordinates", "coord_confidence": "exact"},
+      "expected": "own_location"
+    },
+    {
+      "record_type": "event",
+      "record": {"event_id": "E4", "coordinate_source": "linked_asset", "coord_confidence": "approximate"},
+      "expected": "stand_in"
+    },
+    {
+      "record_type": "event",
+      "record": {"event_id": "E5", "coordinate_source": "municipality_asset_average", "coord_confidence": "approximate"},
+      "expected": "stand_in"
+    },
+    {"record_type": "gauge", "record": {"lid": "GAUGE1"}, "expected": "own_location"},
+    {"record_type": "municipio", "record": {"geoid": "72113", "name": "Ponce"}, "expected": "own_location"},
+    {"record_type": "barrio", "record": {"geoid": "7211300000"}, "expected": "own_location"},
+    {"record_type": "hydro", "record": {"id": "WELL:USGS:1"}, "expected": "own_location"}
+  ]
+}
