@@ -35,18 +35,25 @@ the backend, so they track the data rather than this file.
 
 - **Overview** — corpus coverage (mapped vs geometry-less assets, municipio join
   rate, active alerts), sector cards, reservoir trend, recent events.
-- **Map** — geolocated assets colored by type over the 78 municipio boundaries,
-  plus an opt-in **alert layer** colored by severity (life-safety criticals can be
-  isolated). The map fills the whole window behind the header, KPI strip,
-  navigation panel and a floating, hideable assets list; its own panels and
-  controls keep to the part those leave uncovered. Hovering an asset, service
-  event, alert or river gauge previews its whole record at once, on the side of
-  the map with fewer pins (overlapping pins are stepped through with arrows or a
-  list); clicking opens the full record: the asset drawer for an asset or a
-  gauge linked to one, the alert page for an alert, and the full panel for a
-  service event or any other gauge. The footer states mapped **of total**: a
-  large share of the corpus (canal segments, historic aqueduct alignments) has
-  no geometry and is reachable only from the assets table.
+- **Map** — geolocated assets in five layers (power, water infrastructure, water
+  monitoring sites, wastewater, other), each with bubbles of its own, over the 78
+  municipio boundaries, plus an opt-in **alert layer** colored by severity
+  (life-safety criticals can be isolated). The map opens on the whole of Puerto
+  Rico and fills the window behind the header, KPI strip, navigation panel and a
+  floating, hideable assets list; its own panels and controls keep to the part
+  those leave uncovered. The layers and the view a person chose stay while another
+  page is open and are there again after a reload: the installed app keeps them in
+  its data folder, a server started from this repository leaves that to the
+  browser, and nothing is kept for a Guest. Data that cannot be read is called
+  unavailable, with the reason, and never shown as zero. The outlines and names of
+  the municipios come with the app, so there is a map without the network. Hovering
+  an asset, service event, alert or river gauge previews its whole record at once,
+  on the side of the map with fewer pins (overlapping pins are stepped through with
+  arrows or a list); clicking opens the full record: the asset drawer for an asset
+  or a gauge linked to one, the alert page for an alert, and the full panel for a
+  service event or any other gauge. The footer states mapped **of total**: a large
+  share of the corpus (canal segments, historic aqueduct alignments) has no
+  geometry and is reachable only from the assets table.
 - **Assets** — the full corpus with type, **subtype**, status, needs-review and
   **unmapped-only** filters; all filters are URL-synced, so a filtered view is
   shareable. Rows flag assets that never appear on the map.
@@ -80,7 +87,9 @@ coastal reading series), `data/geo/pr_municipios.geojson`, and
 Endpoints the dashboard consumes: `/health`, `/assets*`, `/events*`, `/alerts*`
 (list, detail, facets, `.geojson`, dependencies, gaps), `/readings`,
 `/review-queue*`, `/summary`, `/summary/sectors`, `/summary/coverage`,
-`/system/status`, `/export/report.html`.
+`/system/status`, `/export/report.html`. The map also reads `/gis-workspace/*`
+([`docs/GIS_VIEWER_API.md`](../docs/GIS_VIEWER_API.md)): what each layer holds,
+and the layers and view the person left.
 
 ## Offline export
 
@@ -89,4 +98,8 @@ Endpoints the dashboard consumes: `/health`, `/assets*`, `/events*`, `/alerts*`
 the baked `src/lib/snapshot.json` instead of fetching; keys are API paths
 (`/health`, `/assets`, `/alerts`, …), and any path absent from the snapshot falls
 back to an empty result. The committed snapshot is `{}`, so a standalone export is
-only as populated as the snapshot you bake before building.
+only as populated as the snapshot you bake before building. On the map a layer whose
+path is absent says that the saved copy does not include its data. The basemap that ships
+with the app (land, outlines and names) is missing there too: a browser does not let a
+page opened from the disk read the files beside it. The desktop app is the one to use
+without a network.

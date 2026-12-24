@@ -193,6 +193,48 @@ describe('map pin helpers', () => {
     expect(map.off).toHaveBeenCalledTimes(3)
   })
 
+  it('can ask at every move which layers hold pins, for a map whose layers come and go', () => {
+    const under = []
+    const map = fakeMap(under)
+    let layers = []
+    let locked = false
+    const onHover = vi.fn()
+    const onLeave = vi.fn()
+    const onMove = vi.fn()
+    const unbind = bindPinHover(map, { layers: () => layers, onHover, onLeave, onMove, isLocked: () => locked })
+    expect(map.handlers.every(({ layer }) => layer === null)).toBe(true)
+    const fire = (type, event = { point: { x: 1, y: 1 } }) => map.handlers.filter((h) => h.type === type).forEach(({ handler }) => handler(event))
+
+    under.push(pin(1, 10))
+    fire('mousemove') // The layer of the pin is not there yet.
+    expect(onHover).not.toHaveBeenCalled()
+    layers = ['pins']
+    fire('mousemove')
+    fire('mousemove')
+    expect(onHover).toHaveBeenCalledTimes(1)
+    expect(onLeave).not.toHaveBeenCalled()
+
+    under.length = 0
+    fire('mousemove')
+    fire('mousemove')
+    expect(onLeave).toHaveBeenCalledTimes(1)
+
+    under.push(pin(1, 10))
+    fire('mousemove')
+    locked = true // A tool takes the map: that is the end of the preview.
+    fire('mousemove')
+    expect(onLeave).toHaveBeenCalledTimes(2)
+    locked = false
+    fire('mousemove')
+    fire('mouseout')
+    fire('mouseout')
+    expect(onHover).toHaveBeenCalledTimes(3)
+    expect(onLeave).toHaveBeenCalledTimes(3)
+    expect(onMove).toHaveBeenCalledTimes(8)
+    unbind()
+    expect(map.off).toHaveBeenCalledTimes(3)
+  })
+
   it('picks the side clear of the hovered pin from what is rendered', () => {
     // One pin left (x 100), two right: the left is quieter but holds the pointer.
     const map = fakeMap([pin(1, 10), pin(2, 80), pin(3, 90)])

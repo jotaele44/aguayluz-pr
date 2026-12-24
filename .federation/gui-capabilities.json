@@ -197,7 +197,8 @@
           "dashboard/src/components/pin-info/usePinPanel.js",
           "dashboard/src/components/pin-info/mapPinHover.js",
           "dashboard/src/components/pin-info/pinInfoModel.js",
-          "dashboard/src/components/gis-workspace/frame/overlayParts.js"
+          "dashboard/src/components/gis-workspace/frame/overlayParts.js",
+          "dashboard/src/components/MapCards.jsx"
         ],
         "discoverability": [
           "dashboard/src/components/layout/Sidebar.jsx",
@@ -229,7 +230,9 @@
           "dashboard/src/components/AssetDetail.test.jsx",
           "dashboard/src/components/pin-info/pinInfo.test.jsx",
           "dashboard/src/pages/MapPage.test.jsx",
-          "dashboard/src/components/layout/DashboardLayout.test.jsx"
+          "dashboard/src/components/layout/DashboardLayout.test.jsx",
+          "dashboard/src/components/MapCards.test.jsx",
+          "dashboard/src/components/AssetsTable.test.jsx"
         ],
         "e2e": [
           "dashboard/tests/gui-parity.spec.mjs",
@@ -2655,7 +2658,9 @@
         "components": [
           "dashboard/src/components/NwsOverlayToggles.jsx",
           "dashboard/src/lib/nws-cloudgis-overlays.js",
-          "dashboard/src/components/AssetMap.jsx"
+          "dashboard/src/components/MapCards.jsx",
+          "dashboard/src/components/gis-workspace/host/layerRuntime.js",
+          "dashboard/src/components/gis-workspace/host/networkStatus.js"
         ],
         "discoverability": [
           "dashboard/src/components/layout/Sidebar.jsx"
@@ -2663,7 +2668,10 @@
       },
       "tests": {
         "unit": [
-          "dashboard/src/components/NwsOverlayToggles.test.jsx"
+          "dashboard/src/components/NwsOverlayToggles.test.jsx",
+          "dashboard/src/components/gis-workspace/host/layerRuntime.test.js",
+          "dashboard/src/components/gis-workspace/host/networkStatus.test.js",
+          "dashboard/src/components/MapCards.test.jsx"
         ],
         "e2e": [
           "dashboard/tests/nws-hydromet.spec.mjs",
@@ -3247,7 +3255,10 @@
           "dashboard/src/lib/gis/measure.js",
           "dashboard/src/lib/gis/opacity.js",
           "dashboard/src/lib/gis/printMap.js",
-          "dashboard/src/lib/gis/externalLinks.js"
+          "dashboard/src/lib/gis/externalLinks.js",
+          "dashboard/src/components/gis-workspace/host/viewerBridge.jsx",
+          "dashboard/src/components/gis-workspace/host/mapApi.js",
+          "dashboard/src/components/gis-workspace/host/printView.js"
         ],
         "discoverability": [
           "dashboard/src/components/layout/Sidebar.jsx"
@@ -3266,7 +3277,10 @@
         "unit": [
           "dashboard/src/lib/gis/gis.test.js",
           "dashboard/src/lib/gis/networkApi.test.js",
-          "dashboard/src/components/SpatialToolsPanel.gis.test.jsx"
+          "dashboard/src/components/SpatialToolsPanel.gis.test.jsx",
+          "dashboard/src/components/gis-workspace/host/viewerBridge.test.jsx",
+          "dashboard/src/components/gis-workspace/host/mapApi.test.js",
+          "dashboard/src/components/gis-workspace/host/printView.test.js"
         ],
         "e2e": [
           "dashboard/tests/gui-parity.spec.mjs"
@@ -3283,6 +3297,214 @@
           "src/aguayluz/gis_network.py:edges_from_rows",
           "src/aguayluz/gis_network.py:scenario_out_of_service",
           "src/aguayluz/gis_network.py:trace"
+        ]
+      }
+    },
+    {
+      "id": "gis-workspace",
+      "classification": "analysis",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "The map workspace: one registry of layers, modes and tools, one state, and one map that stays mounted behind the other pages from the first visit to /map. Every layer says whether its data was read, is empty or is not available and why; an unread file is never shown as a zero. GET /gis-workspace/manifest names each layer's files, counts, dates and gaps. The cards of the older map (MapCards.jsx) switch the layers for now.",
+      "backend": {
+        "files": [
+          "server/backend/gis_workspace_api.py",
+          "src/aguayluz/gis_workspace.py",
+          "config/gis_workspace_layers.json"
+        ],
+        "endpoints": [
+          "GET /gis-workspace/manifest"
+        ],
+        "symbols": [
+          "server/backend/gis_workspace_api.py:workspace_manifest",
+          "src/aguayluz/gis_workspace.py:LayerReading",
+          "src/aguayluz/gis_workspace.py:WorkspaceConfigError",
+          "src/aguayluz/gis_workspace.py:alert_layer",
+          "src/aguayluz/gis_workspace.py:asset_layer",
+          "src/aguayluz/gis_workspace.py:build_manifest",
+          "src/aguayluz/gis_workspace.py:check_config",
+          "src/aguayluz/gis_workspace.py:event_points",
+          "src/aguayluz/gis_workspace.py:is_placeholder_alert",
+          "src/aguayluz/gis_workspace.py:placement_of",
+          "src/aguayluz/gis_workspace.py:point_extent",
+          "src/aguayluz/gis_workspace.py:point_of",
+          "src/aguayluz/gis_workspace.py:shape_extent",
+          "src/aguayluz/gis_workspace.py:shape_record_id",
+          "src/aguayluz/gis_workspace.py:time_range"
+        ]
+      },
+      "frontend": {
+        "routes": [
+          "/map"
+        ],
+        "e2e_routes": [
+          "/map"
+        ],
+        "components": [
+          "dashboard/src/components/gis-workspace/data/WorkspaceData.jsx",
+          "dashboard/src/components/gis-workspace/data/classify.js",
+          "dashboard/src/components/gis-workspace/data/eventFeatures.js",
+          "dashboard/src/components/gis-workspace/data/layerData.js",
+          "dashboard/src/components/gis-workspace/data/layerReader.js",
+          "dashboard/src/components/gis-workspace/data/recordTarget.js",
+          "dashboard/src/components/gis-workspace/data/useLayerData.js",
+          "dashboard/src/components/gis-workspace/frame/overlayParts.js",
+          "dashboard/src/components/gis-workspace/frame/room.js",
+          "dashboard/src/components/gis-workspace/host/WorkspaceHost.jsx",
+          "dashboard/src/components/gis-workspace/host/camera.js",
+          "dashboard/src/components/gis-workspace/host/drawOrder.js",
+          "dashboard/src/components/gis-workspace/host/drawnFeatures.js",
+          "dashboard/src/components/gis-workspace/host/extent.js",
+          "dashboard/src/components/gis-workspace/host/groundCover.js",
+          "dashboard/src/components/gis-workspace/host/layerPaint.js",
+          "dashboard/src/components/gis-workspace/host/layerRuntime.js",
+          "dashboard/src/components/gis-workspace/host/localBasemap.js",
+          "dashboard/src/components/gis-workspace/host/mapApi.js",
+          "dashboard/src/components/gis-workspace/host/networkStatus.js",
+          "dashboard/src/components/gis-workspace/host/pointing.js",
+          "dashboard/src/components/gis-workspace/host/printView.js",
+          "dashboard/src/components/gis-workspace/host/viewerBridge.jsx",
+          "dashboard/src/components/gis-workspace/messages.js",
+          "dashboard/src/components/gis-workspace/registry/basemaps.js",
+          "dashboard/src/components/gis-workspace/registry/classes.js",
+          "dashboard/src/components/gis-workspace/registry/index.js",
+          "dashboard/src/components/gis-workspace/registry/layerGroups.js",
+          "dashboard/src/components/gis-workspace/registry/layers.js",
+          "dashboard/src/components/gis-workspace/registry/modes.js",
+          "dashboard/src/components/gis-workspace/registry/panels.js",
+          "dashboard/src/components/gis-workspace/registry/tools.js",
+          "dashboard/src/components/gis-workspace/shell.js",
+          "dashboard/src/components/gis-workspace/state/WorkspaceProvider.jsx",
+          "dashboard/src/components/gis-workspace/state/dates.js",
+          "dashboard/src/components/gis-workspace/state/federationState.js",
+          "dashboard/src/components/gis-workspace/state/immutable.js",
+          "dashboard/src/components/gis-workspace/state/layerSettings.js",
+          "dashboard/src/components/gis-workspace/state/predicate.js",
+          "dashboard/src/components/gis-workspace/state/sanitize.js",
+          "dashboard/src/components/gis-workspace/state/selection.js",
+          "dashboard/src/components/gis-workspace/state/urlState.js",
+          "dashboard/src/components/gis-workspace/state/workspaceStore.js",
+          "dashboard/src/components/AssetMap.jsx",
+          "dashboard/src/components/MapCards.jsx",
+          "dashboard/src/pages/MapPage.jsx",
+          "dashboard/src/lib/read-failures.js"
+        ],
+        "discoverability": [
+          "dashboard/src/components/layout/Sidebar.jsx"
+        ]
+      },
+      "tests": {
+        "backend": [
+          "tests/test_gis_workspace.py",
+          "tests/test_gis_workspace_api.py"
+        ],
+        "contract": [
+          "tests/test_gui_parity.py"
+        ],
+        "unit": [
+          "dashboard/src/components/gis-workspace/data/WorkspaceData.test.jsx",
+          "dashboard/src/components/gis-workspace/data/classify.test.js",
+          "dashboard/src/components/gis-workspace/data/eventFeatures.test.js",
+          "dashboard/src/components/gis-workspace/data/layerReader.test.js",
+          "dashboard/src/components/gis-workspace/data/recordTarget.test.js",
+          "dashboard/src/components/gis-workspace/frame/overlayParts.test.js",
+          "dashboard/src/components/gis-workspace/frame/room.test.js",
+          "dashboard/src/components/gis-workspace/host/WorkspaceHost.test.jsx",
+          "dashboard/src/components/gis-workspace/host/camera.test.js",
+          "dashboard/src/components/gis-workspace/host/drawOrder.test.js",
+          "dashboard/src/components/gis-workspace/host/drawnFeatures.test.js",
+          "dashboard/src/components/gis-workspace/host/extent.test.js",
+          "dashboard/src/components/gis-workspace/host/groundCover.test.js",
+          "dashboard/src/components/gis-workspace/host/layerPaint.test.js",
+          "dashboard/src/components/gis-workspace/host/layerRuntime.test.js",
+          "dashboard/src/components/gis-workspace/host/localBasemap.test.js",
+          "dashboard/src/components/gis-workspace/host/mapApi.test.js",
+          "dashboard/src/components/gis-workspace/host/networkStatus.test.js",
+          "dashboard/src/components/gis-workspace/host/pointing.test.js",
+          "dashboard/src/components/gis-workspace/host/printView.test.js",
+          "dashboard/src/components/gis-workspace/host/viewerBridge.test.jsx",
+          "dashboard/src/components/gis-workspace/messages.test.jsx",
+          "dashboard/src/components/gis-workspace/registry/classes.test.js",
+          "dashboard/src/components/gis-workspace/registry/index.test.js",
+          "dashboard/src/components/gis-workspace/registry/layers.test.js",
+          "dashboard/src/components/gis-workspace/shell.test.jsx",
+          "dashboard/src/components/gis-workspace/state/WorkspaceProvider.test.jsx",
+          "dashboard/src/components/gis-workspace/state/dates.test.js",
+          "dashboard/src/components/gis-workspace/state/federationState.test.js",
+          "dashboard/src/components/gis-workspace/state/immutable.test.js",
+          "dashboard/src/components/gis-workspace/state/layerSettings.test.js",
+          "dashboard/src/components/gis-workspace/state/predicate.test.js",
+          "dashboard/src/components/gis-workspace/state/realRegistry.test.js",
+          "dashboard/src/components/gis-workspace/state/sanitize.test.js",
+          "dashboard/src/components/gis-workspace/state/selection.test.js",
+          "dashboard/src/components/gis-workspace/state/urlState.test.js",
+          "dashboard/src/components/gis-workspace/state/workspaceStore.test.js",
+          "dashboard/src/components/MapCards.test.jsx",
+          "dashboard/src/pages/MapPage.test.jsx",
+          "dashboard/src/lib/read-failures.test.js"
+        ],
+        "e2e": [
+          "dashboard/tests/gis-workspace.spec.mjs",
+          "dashboard/tests/mobile-navigation.spec.mjs"
+        ]
+      }
+    },
+    {
+      "id": "gis-workspace-preferences",
+      "classification": "operator",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "The map keeps the layers, the filters and the view a person chose, in the user workspace when the app has one and in the browser otherwise; a Guest's choices last until the page is closed. It saves by itself, so there is nothing to press. POST /gis-workspace/preferences is the only write of the workspace and needs the API key when one is set.",
+      "backend": {
+        "files": [
+          "server/backend/gis_workspace_api.py",
+          "src/aguayluz/gis_workspace.py"
+        ],
+        "endpoints": [
+          "GET /gis-workspace/preferences",
+          "POST /gis-workspace/preferences"
+        ],
+        "symbols": [
+          "server/backend/gis_workspace_api.py:save_workspace_preferences",
+          "server/backend/gis_workspace_api.py:workspace_preferences",
+          "src/aguayluz/gis_workspace.py:PreferencesError",
+          "src/aguayluz/gis_workspace.py:parse_preferences",
+          "src/aguayluz/gis_workspace.py:preferences_document",
+          "src/aguayluz/gis_workspace.py:stored_preferences"
+        ]
+      },
+      "frontend": {
+        "routes": [
+          "/map"
+        ],
+        "e2e_routes": [
+          "/map"
+        ],
+        "components": [
+          "dashboard/src/components/gis-workspace/state/persistence.js",
+          "dashboard/src/components/gis-workspace/state/session.js",
+          "dashboard/src/components/gis-workspace/state/WorkspaceProvider.jsx",
+          "dashboard/src/pages/MapPage.jsx"
+        ],
+        "discoverability": [
+          "dashboard/src/components/layout/Sidebar.jsx"
+        ]
+      },
+      "tests": {
+        "backend": [
+          "tests/test_gis_workspace.py",
+          "tests/test_gis_workspace_api.py"
+        ],
+        "contract": [
+          "tests/test_gui_parity.py"
+        ],
+        "unit": [
+          "dashboard/src/components/gis-workspace/state/persistence.test.js",
+          "dashboard/src/components/gis-workspace/state/session.test.js",
+          "dashboard/src/pages/MapPage.test.jsx"
+        ],
+        "e2e": [
+          "dashboard/tests/gis-workspace.spec.mjs"
         ]
       }
     },
@@ -3915,6 +4137,26 @@
           "desktop/setup.py:wait_for_retry",
           "desktop/setup.py:without_git",
           "desktop/setup.py:write_marker"
+        ]
+      }
+    },
+    {
+      "id": "packaged-app-route-check",
+      "classification": "internal",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "A build check: it starts the packaged app and compares what its data routes answer with the source tree. .github/workflows/desktop-build.yml runs it on the three systems before a bundle is uploaded. No person needs it to use the app, so it has no page; its command line is the workflow's entry point.",
+      "backend": {
+        "files": [
+          "desktop/check_routes.py"
+        ],
+        "symbols": [
+          "desktop/check_routes.py:main"
+        ]
+      },
+      "tests": {
+        "contract": [
+          "tests/test_desktop_check_routes.py"
         ]
       }
     }

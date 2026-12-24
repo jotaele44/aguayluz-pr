@@ -72,7 +72,7 @@ island-level "Puerto Rico".
 Open **Spatial tools** on the Map page:
 
 - **Map:** search, home/back/forward extent, Shift-drag zoom to box, scale bar, cursor
-  coordinates, opacity for municipios, barrios, alerts and gauges, save view to URL, named
+  coordinates, opacity for each layer that is switched on, save view to URL, named
   bookmarks, and print to PNG with a JSON sidecar.
 - **Area, Identify, Polygon query** (with export), plus the existing Measure, Buffer and Nearest.
 - **Dependencies:** click an asset; choose "What it depends on" or "What depends on it".

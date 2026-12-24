@@ -43,12 +43,12 @@
     visibility var(--fd-motion-sidebar);
 }
 
-/* The page column makes room for the open panel from 768px (DashboardLayout.jsx). */
+/* The page column makes room for the open panel from 768px, except on the map (DashboardLayout.jsx). */
 .ayl-page {
   transition: padding-left var(--fd-motion-sidebar);
 }
 
-/* Crossing 768px swaps the layout at once; only a person's own toggle slides. */
+/* Crossing 768px, or going between the map and another page, swaps the layout at once. */
 .glass-sidebar[data-instant="true"],
 .ayl-page[data-instant="true"] {
   transition: none;

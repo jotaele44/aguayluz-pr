@@ -2,8 +2,8 @@ import { lazy, Suspense } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
 import { BrowserRouter, HashRouter, Route, Routes } from 'react-router-dom'
-import { Skeleton } from '@/components/ui/skeleton'
 import DashboardLayout from './components/layout/DashboardLayout'
+import PageFallback from './components/layout/PageFallback'
 import ScrollToTop from './components/ScrollToTop'
 
 const IONOSPHERE_PREVIEW = import.meta.env.VITE_IONOSPHERE_PREVIEW === '1'
@@ -46,17 +46,6 @@ const EventDetailPage = lazy(() => import('./pages/EventDetailPage'))
 const MunicipioDetailPage = lazy(() => import('./pages/MunicipioDetailPage'))
 const PageNotFound = lazy(() => import('./lib/PageNotFound'))
 
-function PageFallback() {
-  return (
-    <div className="p-6 space-y-4">
-      <Skeleton className="h-8 w-48 rounded" />
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-lg" />)}
-      </div>
-    </div>
-  )
-}
-
 function App() {
   return (
     <QueryClientProvider client={queryClientInstance}>
@@ -64,9 +53,10 @@ function App() {
         <ScrollToTop />
         <Suspense fallback={<PageFallback />}>
           <Routes>
-            <Route element={<DashboardLayout />}>
+            <Route element={<DashboardLayout workspace={MapPage} />}>
               <Route path="/" element={<OverviewPage />} />
-              <Route path="/map" element={<MapPage />} />
+              {/* The layout keeps the map view mounted, so its route has nothing left to draw. */}
+              <Route path="/map" element={null} />
               <Route path="/drought" element={<DroughtPage />} />
               <Route path="/assets" element={<AssetsPage />} />
               <Route path="/alerts" element={<AlertsPage />} />
