@@ -12,6 +12,7 @@ import { shareLink } from '../state/urlState'
 import LayerManager from './LayerManager'
 import TimelinePanel from './TimelinePanel'
 import AnalysisPanel from './AnalysisPanel'
+import SourcePanel from './SourcePanel'
 
 const MODE = (state) => state.mode
 const BASEMAP = (state, select) => select.basemap(state)
@@ -135,15 +136,28 @@ function SavedControls() {
   )
 }
 
+/** The dialog and the real non-modal overlay dock share one component per registered panel. */
+export function WorkspacePanelContents({ panel }) {
+  if (panel === 'layers') return <LayerManager />
+  if (panel === 'timeline') return <TimelinePanel />
+  if (panel === 'analytics') return <AnalysisPanel />
+  if (panel === 'sources') return <SourcePanel />
+  if (panel === 'views') return <><ModeControls /><SavedControls /></>
+  return null
+}
+
 function WorkspaceDialog() {
   const { t } = useWorkspaceMessages()
   const modeId = useWorkspace(MODE)
   const mode = REGISTRY.modeById[modeId]
   const [page, setPage] = useState('modes')
+  const { openPanel } = useWorkspaceActions()
+  const panel = ({ modes: 'views', layers: 'layers', timeline: 'timeline', analysis: 'analytics', sources: 'sources' })[page]
   return (
     <Dialog.Root>
       <Dialog.Trigger asChild>
         <button type="button"
+          data-gw-launcher
           aria-label={t('workspace.open')}
           title={t(mode.titleKey)}
           className={BUTTON + ' flex ml-auto max-w-full items-center gap-2 overflow-hidden'}
@@ -172,9 +186,13 @@ function WorkspaceDialog() {
             <button className={BUTTON + ' flex-1'} type="button" aria-pressed={page === 'layers'} onClick={() => setPage('layers')}>{t('workspace.layer_manager')}</button>
             <button className={BUTTON + ' flex-1'} type="button" aria-pressed={page === 'timeline'} onClick={() => setPage('timeline')}>{t('panel.timeline')}</button>
             <button className={BUTTON + ' flex-1'} type="button" aria-pressed={page === 'analysis'} onClick={() => setPage('analysis')}>{t('panel.analytics')}</button>
+            <button className={BUTTON + ' flex-1'} type="button" aria-pressed={page === 'sources'} onClick={() => setPage('sources')}>{t('panel.sources')}</button>
+            <Dialog.Close asChild>
+              <button className={BUTTON + ' flex-1'} type="button" onClick={() => openPanel(panel)}>{t('workspace.dock_panel')}</button>
+            </Dialog.Close>
           </div>
           <div className="min-h-0 overflow-y-auto space-y-4 p-4">
-            {page === 'layers' ? <LayerManager /> : page === 'timeline' ? <TimelinePanel /> : page === 'analysis' ? <AnalysisPanel /> : <><ModeControls /><SavedControls /></>}
+            <WorkspacePanelContents panel={panel} />
           </div>
         </Dialog.Content>
       </Dialog.Portal>

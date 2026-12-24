@@ -12,6 +12,7 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { MapApiProvider, WorkspaceDataProvider, useDrawnFeatures } from '@/components/gis-workspace/data/WorkspaceData'
 import { recordTarget } from '@/components/gis-workspace/data/recordTarget'
 import WorkspaceControls from '@/components/gis-workspace/frame/WorkspaceControls'
+import WorkspaceDocks, { hasWorkspaceDocks } from '@/components/gis-workspace/frame/WorkspaceDocks'
 import { NO_INSETS, sameInsets } from '@/components/gis-workspace/frame/overlayParts'
 import { cameraOf } from '@/components/gis-workspace/host/camera'
 import { HOME_EXTENT } from '@/components/gis-workspace/host/extent'
@@ -43,7 +44,7 @@ const NARROW_FRAME = 520
 // `frame` is this page's box: the part of the window below the header and KPI
 // strip and clear of an open navigation panel. The assets list floats on its
 // right (a phone: along its bottom) and is measured on top of that.
-function measureInsets(frame, panel, { listOpen, isMobile }) {
+function measureInsets(frame, panel, { listOpen, isMobile, dockInsets = NO_INSETS }) {
   if (!frame) return NO_INSETS
   const box = frame.getBoundingClientRect()
   // Not laid out (a test DOM, or a hidden tab): nothing is known to be covered.
@@ -56,7 +57,7 @@ function measureInsets(frame, panel, { listOpen, isMobile }) {
     if (isMobile) bottom += panel.offsetHeight + PANEL_GAP
     else right += panel.offsetWidth + 2 * PANEL_GAP
   }
-  return { top: Math.max(0, box.top), right, bottom, left: Math.max(0, box.left) }
+  return { top: Math.max(0, box.top) + dockInsets.top, right: right + dockInsets.right, bottom: bottom + dockInsets.bottom, left: Math.max(0, box.left) + dockInsets.left }
 }
 
 // For the browser tests, which cannot see into a canvas. A person who wants the same sets the key by hand.
@@ -78,6 +79,7 @@ const CAMERA = (state) => state.camera
 const SELECTION = (state) => state.selection
 const GROUP = (state) => state.group
 const MAP_ONLY = (state) => state.mapOnly
+const DOCKS = (state) => state.docks
 
 // A link to one place: `?flyTo=ASSET_ID&lat=...&lon=...`, set by AssetDetail "Show on map".
 function placeOf(search) {
@@ -173,11 +175,11 @@ const selectionOfRow = (row) => {
 
 // ── The page ──
 
-function useInsets({ frameRef, panelRef, listOpen, isMobile }) {
+function useInsets({ frameRef, panelRef, listOpen, isMobile, dockInsets }) {
   const [insets, setInsets] = useState(NO_INSETS)
   useLayoutEffect(() => {
     const update = () => setInsets((current) => {
-      const next = measureInsets(frameRef.current, panelRef.current, { listOpen, isMobile })
+      const next = measureInsets(frameRef.current, panelRef.current, { listOpen, isMobile, dockInsets })
       return sameInsets(current, next) ? current : next
     })
     update()
@@ -194,7 +196,7 @@ function useInsets({ frameRef, panelRef, listOpen, isMobile }) {
       window.removeEventListener('resize', update)
       observer?.disconnect()
     }
-  }, [frameRef, panelRef, listOpen, isMobile])
+  }, [frameRef, panelRef, listOpen, isMobile, dockInsets])
   return insets
 }
 
@@ -227,7 +229,11 @@ function MapView({ active, isOpen, openingKey }) {
   const frameRef = useRef(null)
   const panelRef = useRef(null)
   const listId = useId()
-  const insets = useInsets({ frameRef, panelRef, listOpen, isMobile })
+  const docks = useWorkspace(DOCKS)
+  const docked = hasWorkspaceDocks(docks)
+  const [dockInsets, setDockInsets] = useState(NO_INSETS)
+  const reportDockInsets = useCallback((next) => setDockInsets((before) => sameInsets(before, next) ? before : next), [])
+  const insets = useInsets({ frameRef, panelRef, listOpen: listOpen && !docked, isMobile, dockInsets })
 
   const layers = useWorkspace(LAYERS)
   const basemap = useWorkspace(BASEMAP)
@@ -302,6 +308,7 @@ function MapView({ active, isOpen, openingKey }) {
             initialCamera={store.getState().camera}
             cameraCommand={command}
             active={active}
+            showLegacyCards={!docked}
             onReady={onReady}
             onApi={setApi}
             onSelect={selectHit}
@@ -316,7 +323,7 @@ function MapView({ active, isOpen, openingKey }) {
       {/* Over the map this box is only a frame for the floating list: what is not
           a panel lets the pointer through to the map. */}
       <div ref={frameRef} className="ayl-map-overlay pointer-events-none relative h-full">
-        {listOpen ? (
+        {!docked && (listOpen ? (
           <aside
             ref={panelRef}
             id={listId}
@@ -363,7 +370,8 @@ function MapView({ active, isOpen, openingKey }) {
           >
             <List className="h-3.5 w-3.5" /> Assets
           </button>
-        )}
+        ))}
+        <WorkspaceDocks active={active && isOpen} frameRef={frameRef} onInsets={reportDockInsets} />
       </div>
 
       <AssetDetail asset={isDrawerOpen ? assetsById.get(drawer.id) ?? drawer.record : null} onClose={closeDrawer} />

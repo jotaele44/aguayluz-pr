@@ -601,6 +601,20 @@ const TEXTS = {
   'workspace.clear_selection': ['Clear selected record', 'Limpiar registro seleccionado'],
   'workspace.not_on_map': ['This record is not on the filtered map.', 'Este registro no está en el mapa filtrado.'],
 
+  // ── Overlay docks and source inspector ──
+  'workspace.dock_panel': ['Dock this panel', 'Acoplar este panel'],
+  'workspace.map_home': ['Fit archipelago', 'Ajustar al archipiélago'],
+  'workspace.map_back': ['Previous map view', 'Vista anterior del mapa'],
+  'workspace.dock_rail': ['Workspace panel rail', 'Barra de paneles del mapa'],
+  'workspace.close_dock': ['Close {name} panel', 'Cerrar panel de {name}'],
+  'workspace.move_panel': ['Dock position', 'Posición del panel'],
+  'workspace.resize_left': ['Resize left dock', 'Cambiar ancho del panel izquierdo'],
+  'workspace.resize_right': ['Resize right dock', 'Cambiar ancho del panel derecho'],
+  'workspace.resize_bottom': ['Resize bottom dock', 'Cambiar altura del panel inferior'],
+  'workspace.source_scope': ['Repository-local source manifest, not federation certification. Missing values and contract gaps remain unresolved.', 'Manifiesto local de fuentes, no certificación de la federación. Los valores ausentes y las brechas siguen sin resolver.'],
+  'workspace.contract_gaps': ['Contract gaps', 'Brechas del contrato'],
+  'workspace.context_source': ['Context source', 'Fuente de contexto'],
+
   // ── Panels ──
   'panel.layers': ['Layers', 'Capas'],
   'panel.filters': ['Filters', 'Filtros'],

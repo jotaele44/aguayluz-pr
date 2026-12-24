@@ -70,7 +70,7 @@ const [ASSETS, EVENTS, ALERTS] = ['assets', 'events', 'alerts'].map(layersReadin
  */
 export default function AssetMap({
   layers, data, basemap, terrain, selection = null, group = null, insets = NO_INSETS, homeExtent, initialCamera = null,
-  cameraCommand = null, active = true, toolLockRef, children = null, onReady, onApi, onSelect, onCamera, onStatus, onContextMenu,
+  cameraCommand = null, active = true, showLegacyCards = true, toolLockRef, children = null, onReady, onApi, onSelect, onCamera, onStatus, onContextMenu,
 }) {
   const { t } = useWorkspaceMessages()
   const { manifest } = useManifest()
@@ -285,6 +285,12 @@ export default function AssetMap({
     exportable: (layerId) => catalog?.layers.find((layer) => layer.layer_id === layerId)?.exportable ?? false,
   }), [layers, catalog, gisClient, networkClient])
   const spatialTools = useSpatialTools({ mapRef, mapReady, targets, interactionLockRef: lockRef, gis })
+  useEffect(() => {
+    if (!showLegacyCards && showTools) {
+      setShowTools(false)
+      spatialTools.setMode('off')
+    }
+  }, [showLegacyCards, showTools, spatialTools])
 
   // The uncovered frame, as CSS variables for the overlays and MapLibre's own
   // controls (index.css, "Full-window map").
@@ -315,11 +321,13 @@ export default function AssetMap({
       {/* Everything drawn over the map sits in this frame: the part of the window
           no header, sidebar or panel covers. */}
       <div className="ayl-map-frame">
-        <LeftCards
-          insets={insets} toolsOpen={showTools} toolsButtonRef={toolsButtonRef} onToggleTools={() => setShowTools((open) => !open)}
-        />
-        <IntelCard />
-        {showTools && (
+        {showLegacyCards && <>
+          <LeftCards
+            insets={insets} toolsOpen={showTools} toolsButtonRef={toolsButtonRef} onToggleTools={() => setShowTools((open) => !open)}
+          />
+          <IntelCard />
+        </>}
+        {showLegacyCards && showTools && (
           // Down to the "Ask AI" launcher, which would cover the answers of the tools.
           <div className="pointer-events-none absolute right-3 top-18 flex max-h-[calc(100%-11rem)] w-[300px] max-w-[calc(100%-1.5rem)] flex-col gap-1 @max-[520px]:max-h-[calc(100%-13.75rem)]">
             {/* In a narrow frame the tools cover the button that opened them. */}

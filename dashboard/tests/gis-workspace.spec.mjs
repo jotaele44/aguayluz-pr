@@ -441,3 +441,105 @@ test("workspace timeline writes dated windows and the analytical table selects t
   await page.keyboard.press("Escape");
   expect(await page.evaluate(() => window.__gisWorkspace.map.getCanvas() === window.originalCanvas)).toBe(true);
 });
+
+test("real workspace docks reserve map room, resize by keyboard, switch to one mobile sheet, and restore header focus", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openMap(page);
+  await atRest(page);
+  const camera = await view(page);
+  await page.evaluate(() => { window.originalCanvas = window.__gisWorkspace.map.getCanvas(); });
+  const frameSize = () => page.locator(".ayl-map-frame").evaluate((frame) => {
+    const { width, height } = frame.getBoundingClientRect();
+    return { width, height };
+  });
+
+  await button(page, "Workspace modes and views").click();
+  const dialog = page.getByRole("dialog", { name: "Workspace modes and views" });
+  await dialog.getByRole("button", { name: "Layer manager" }).click();
+  await dialog.getByRole("button", { name: "Dock this panel" }).click();
+  const rail = page.getByRole("navigation", { name: "Workspace panel rail" });
+  await expect(rail).toBeVisible();
+  const layers = page.getByRole("region", { name: "Layers", exact: true });
+  await expect(layers).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  const separator = page.getByRole("separator", { name: "Resize left dock" });
+  await expect(separator).toBeVisible();
+  const original = Number(await separator.getAttribute("aria-valuenow"));
+  await separator.focus();
+  await separator.press("ArrowRight");
+  await expect(separator).toHaveAttribute("aria-valuenow", String(original + 16));
+  await expect.poll(async () => (await stored(request)).docks?.left?.size).toBe(original + 16);
+  const handle = await separator.boundingBox();
+  expect(handle.width).toBeGreaterThanOrEqual(44);
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + handle.width / 2 + 32, handle.y + handle.height / 2);
+  await page.mouse.up();
+  await expect(separator).toHaveAttribute("aria-valuenow", String(original + 48));
+  await expect.poll(async () => (await stored(request)).docks?.left?.size).toBe(original + 48);
+  await expect.poll(async () => (await frameSize()).width).toBeGreaterThanOrEqual(300);
+  expect(await view(page)).toEqual(camera);
+
+  await rail.getByRole("button", { name: "Analytics", exact: true }).click();
+  const analysis = page.getByRole("region", { name: "Analytics", exact: true });
+  await expect(analysis).toBeVisible();
+  await expect(layers).toBeVisible();
+  await expect.poll(async () => (await frameSize()).width).toBeGreaterThanOrEqual(300);
+  await analysis.getByLabel("Dock position").selectOption("bottom");
+  const bottom = page.getByRole("separator", { name: "Resize bottom dock" });
+  await expect(bottom).toBeVisible();
+  await expect.poll(async () => (await frameSize()).height).toBeGreaterThanOrEqual(200);
+  expect(await view(page)).toEqual(camera);
+  expect(await page.evaluate(() => window.__gisWorkspace.map.getCanvas() === window.originalCanvas)).toBe(true);
+  await rail.getByRole("button", { name: "Fit archipelago" }).click();
+  await atRest(page);
+  const fit = await page.evaluate(() => {
+    const frame = document.querySelector(".ayl-map-frame").getBoundingClientRect();
+    const map = window.__gisWorkspace.map;
+    const points = [[-68.004,17.831],[-65.168,18.567]].map((point) => map.project(point));
+    return points.every(({ x, y }) => x >= frame.left && x <= frame.right && y >= frame.top && y <= frame.bottom);
+  });
+  expect(fit).toBe(true);
+  const back = rail.getByRole("button", { name: "Previous map view" });
+  await expect(back).toBeEnabled();
+  await back.click();
+  await atRest(page);
+  expect(await view(page)).toEqual(camera);
+
+  await page.setViewportSize({ width: 900, height: 800 });
+  await expect(button(page, "Open navigation")).toBeVisible();
+  await expect.poll(async () => (await frameSize()).width).toBeGreaterThanOrEqual(300);
+  await button(page, "Open navigation").click();
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  await expect(layers).not.toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("fd-sidebar:aguayluz-pr")).desktopOpen)).toBe(true);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(rail).toBeVisible();
+  await expect.poll(() => page.locator(".fd-overlay-panel:visible").count()).toBe(1);
+  await expect(page.getByRole("separator")).toHaveCount(0);
+  const mobilePanel = page.locator(".fd-overlay-panel:visible");
+  const height = (await mobilePanel.boundingBox()).height;
+  const available = await page.locator(".ayl-map-overlay").evaluate((node) => node.getBoundingClientRect().height);
+  expect(height).toBeLessThanOrEqual(available * 0.55);
+  await mobilePanel.getByRole("button", { name: /^Close .* panel$/ }).click();
+  await expect(rail).toHaveCount(0);
+  await expect(button(page, "Workspace modes and views")).toBeFocused();
+});
+
+test("source dock exposes the real manifest and names unresolved sensitive-source release review", async ({ page }) => {
+  await openMap(page);
+  await button(page, "Workspace modes and views").click();
+  const dialog = page.getByRole("dialog", { name: "Workspace modes and views" });
+  await dialog.getByRole("button", { name: "Data sources", exact: true }).click();
+  await dialog.getByRole("button", { name: "Dock this panel" }).click();
+  const sources = page.getByRole("region", { name: "Data sources", exact: true });
+  await expect(sources).toBeVisible();
+  await expect(sources.getByText("Repository-local source manifest, not federation certification. Missing values and contract gaps remain unresolved.")).toBeVisible();
+  const summary = sources.locator("summary").filter({ hasText: /^Water tanks$/ });
+  await summary.click({ timeout: 10_000 });
+  const tanks = summary.locator("..");
+  await expect(tanks.getByText("SENSITIVE", { exact: true })).toBeVisible();
+  await expect(tanks.getByText("Source sensitivity review remains open; not cleared for release.")).toBeVisible();
+  await expect(tanks.getByText("source_authority", { exact: true })).toBeVisible();
+});
