@@ -16,6 +16,7 @@ import MapContextMenu from '@/components/gis-workspace/frame/MapContextMenu'
 import { useSidebar } from '@/contexts/SidebarContext'
 import WorkspaceDocks, { hasWorkspaceDocks } from '@/components/gis-workspace/frame/WorkspaceDocks'
 import { NO_INSETS, sameInsets } from '@/components/gis-workspace/frame/overlayParts'
+import { ROOM } from '@/components/gis-workspace/frame/room'
 import { cameraOf } from '@/components/gis-workspace/host/camera'
 import { HOME_EXTENT } from '@/components/gis-workspace/host/extent'
 import { useWorkspaceMessages } from '@/components/gis-workspace/messages'
@@ -29,7 +30,9 @@ import {
 } from '@/components/gis-workspace/state/WorkspaceProvider'
 import { createWorkspaceStore, sameCamera } from '@/components/gis-workspace/state/workspaceStore'
 
-const PANEL_GAP = 12
+const PANEL_GAP = ROOM.gap
+const LIST_RESERVE_WIDTH = ROOM.clearWidth + 2 * PANEL_GAP
+const LIST_MIN_ROOM = LIST_RESERVE_WIDTH + ROOM.right.min
 // The credits of the map stand in the bottom corner of the free part and must stay readable. The note about the assets
 // is above them on the other side, and in a narrow frame (as in the container queries) it reaches across. The
 // assistant's button keeps above both.
@@ -234,12 +237,46 @@ function MapView({ active, isOpen, openingKey }) {
   const frameRef = useRef(null)
   const panelRef = useRef(null)
   const listId = useId()
+  const listToggleId = listId + '-toggle'
+  const closeList = useCallback(() => {
+    const focusWasInside = panelRef.current?.contains(document.activeElement)
+    setListOpen(false)
+    if (focusWasInside) requestAnimationFrame(() => document.getElementById(listToggleId)?.focus())
+  }, [listToggleId])
+  // The legacy asset list is not a second source of room rules. Keep the
+  // existing shared floor even before the first ResizeObserver notification.
+  const listHasRoom = () => {
+    const width = frameRef.current?.getBoundingClientRect().width
+    return !width || width >= LIST_MIN_ROOM
+  }
+  const openList = () => {
+    // An explicit request takes the room from navigation, temporarily; when
+    // navigation is opened again the existing sidebar callback folds this list.
+    if (!isMobile && sidebar.open && !listHasRoom()) sidebar.yieldSidebar(closeList)
+    setListOpen(true)
+    requestAnimationFrame(() => panelRef.current?.querySelector('button[aria-label="Hide assets list"]')?.focus())
+  }
   const docks = useWorkspace(DOCKS)
   const mapOnly = useWorkspace(MAP_ONLY)
   const area = useWorkspace(AREA)
   const escapeRef = useRef(null)
   const [contextMenu, setContextMenu] = useState(null)
   const docked = hasWorkspaceDocks(docks)
+  useLayoutEffect(() => {
+    if (!active || !listOpen || docked || mapOnly || isMobile || !sidebar.open) return undefined
+    const frame = frameRef.current
+    const checkRoom = () => {
+      const width = frame?.getBoundingClientRect().width
+      // A default list or a window resize must not squeeze the frame below the
+      // room floor or leave a practically unusable sliver of a table.
+      if (width && width < LIST_MIN_ROOM) closeList()
+    }
+    checkRoom()
+    window.addEventListener('resize', checkRoom)
+    const observer = typeof ResizeObserver === 'function' && frame ? new ResizeObserver(checkRoom) : null
+    if (observer) observer.observe(frame)
+    return () => { window.removeEventListener('resize', checkRoom); observer?.disconnect() }
+  }, [active, listOpen, docked, mapOnly, isMobile, sidebar.open, closeList])
   const [dockInsets, setDockInsets] = useState(NO_INSETS)
   const reportDockInsets = useCallback((next) => setDockInsets((before) => sameInsets(before, next) ? before : next), [])
   const measuredInsets = useInsets({ frameRef, panelRef, listOpen: listOpen && !docked && !mapOnly, isMobile, dockInsets })
@@ -392,7 +429,9 @@ function MapView({ active, isOpen, openingKey }) {
             ref={panelRef}
             id={listId}
             aria-label="Assets"
-            className="pointer-events-auto absolute flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-700/70 bg-slate-950/95 shadow-2xl backdrop-blur max-md:inset-x-2 max-md:bottom-2 max-md:h-[45%] md:bottom-3 md:right-3 md:top-3 md:w-[440px] md:max-w-[calc(100%-1.5rem)]"
+            style={isMobile ? { maxHeight: `max(0px, calc(50% - ${PANEL_GAP}px))` }
+              : { maxWidth: `max(0px, calc(100% - ${LIST_RESERVE_WIDTH}px))` }}
+            className="pointer-events-auto absolute flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-700/70 bg-slate-950/95 shadow-2xl backdrop-blur max-md:inset-x-2 max-md:bottom-2 max-md:h-[45%] md:bottom-3 md:right-3 md:top-3 md:w-[440px]"
           >
             <div className="flex items-start gap-2 border-b border-slate-800 px-3 py-2">
               <div className="min-w-0 flex-1">
@@ -404,8 +443,8 @@ function MapView({ active, isOpen, openingKey }) {
                 aria-label="Hide assets list"
                 aria-controls={listId}
                 aria-expanded="true"
-                onClick={() => setListOpen(false)}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-800 hover:text-slate-200 max-md:h-11 max-md:w-11"
+                onClick={closeList}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-800 hover:text-slate-200"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -426,11 +465,12 @@ function MapView({ active, isOpen, openingKey }) {
           // Left of MapLibre's zoom control, which keeps the frame's top-right corner.
           <button
             type="button"
+            id={listToggleId}
             aria-label="Show assets list"
             aria-controls={listId}
             aria-expanded="false"
-            onClick={() => setListOpen(true)}
-            className="pointer-events-auto absolute right-12 top-2.5 flex items-center gap-1.5 rounded-md border border-slate-700/70 bg-slate-950/85 px-2.5 py-1.5 text-[11px] text-slate-300 shadow-xl backdrop-blur hover:text-slate-100 max-md:min-h-11"
+            onClick={openList}
+            className="pointer-events-auto absolute right-12 top-2.5 flex min-h-11 min-w-11 items-center gap-1.5 rounded-md border border-slate-700/70 bg-slate-950/85 px-2.5 py-1.5 text-[11px] text-slate-300 shadow-xl backdrop-blur hover:text-slate-100"
           >
             <List className="h-3.5 w-3.5" /> Assets
           </button>

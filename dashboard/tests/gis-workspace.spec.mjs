@@ -84,6 +84,7 @@ test("the map opens on the whole of Puerto Rico in the free part, and no panel m
     return { left, right, top, bottom };
   });
   const opening = await free();
+  expect(opening.right - opening.left).toBeGreaterThanOrEqual(300);
   const [southWest, northEast] = await page.evaluate((corners) => corners.map((corner) => {
     const { x, y } = window.__gisWorkspace.map.project(corner);
     return { x, y };
@@ -105,7 +106,13 @@ test("the map opens on the whole of Puerto Rico in the free part, and no panel m
   await button(page, "Close navigation").click();
   await expect.poll(async () => (await free()).left).toBeLessThan(opening.left - 200);
   await button(page, "Show assets list").click();
-  await expect.poll(async () => (await free()).right).toBe(opening.right);
+  // A responsive list is wider when navigation is closed. Its real measured
+  // edge, the 300px room floor, and unchanged camera/canvas are the invariants.
+  await expect.poll(async () => {
+    const f = await free();
+    const list = await page.getByRole("complementary", { name: "Assets", exact: true }).boundingBox();
+    return list !== null && Math.abs(f.right - (list.x - 12)) < 1 && f.right - f.left >= 300;
+  }).toBe(true);
   await atRest(page);
   expect(await page.evaluate(() => window.changesOfMap)).toEqual([]);
   expect(await view(page)).toEqual(seen);
@@ -738,4 +745,41 @@ test("overview legend phone stays folded for map room and keyboard opens a bound
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(toggle).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("tablet legacy assets list preserves 300px room, yields navigation temporarily, and restores stored sidebar", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await openMap(page);
+  const frame = page.locator(".ayl-map-frame");
+  const width = () => frame.evaluate(el => el.getBoundingClientRect().width);
+  await expect.poll(width).toBeGreaterThanOrEqual(300);
+  const fits = () => page.evaluate(() => {
+    const f = document.querySelector(".ayl-map-frame").getBoundingClientRect();
+    return [[-68.004, 17.831], [-65.168, 18.567]].map(p => window.__gisWorkspace.map.project(p))
+      .every(({ x, y }) => x >= f.left && x <= f.right && y >= f.top && y <= f.bottom);
+  });
+  await expect.poll(fits).toBe(true);
+  const show = button(page, "Show assets list");
+  await expect(show).toBeVisible();
+  await show.click();
+  const hide = button(page, "Hide assets list");
+  await expect(hide).toBeVisible();
+  await expect(hide).toBeFocused();
+  await expect(button(page, "Open navigation")).toBeVisible();
+  await expect.poll(width).toBeGreaterThanOrEqual(300);
+  await button(page, "Open navigation").click();
+  await expect(button(page, "Close navigation")).toBeVisible();
+  await expect(show).toBeVisible();
+  await expect.poll(width).toBeGreaterThanOrEqual(300);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("fd-sidebar:aguayluz-pr")).desktopOpen)).toBe(true);
+  await go(page, "Assets", "/assets");
+  await expect(button(page, "Close navigation")).toBeVisible();
+});
+
+test("1024px desktop legacy assets table is capped by the shared map room floor", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openMap(page);
+  await expect(button(page, "Hide assets list")).toBeVisible();
+  await expect.poll(() => page.locator(".ayl-map-frame").evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(300);
+  await expect(button(page, "Close navigation")).toBeVisible();
 });
