@@ -3,10 +3,11 @@
 import { useId, useMemo, useState } from 'react'
 import { Activity, ChevronDown, ChevronRight, Layers, MapPinned, Satellite } from 'lucide-react'
 import NwsOverlayToggles from './NwsOverlayToggles'
-import { useLayer, useSelectedRecord } from './gis-workspace/data/WorkspaceData.jsx'
-import RegisteredLegend from './gis-workspace/frame/RegisteredLegend.jsx'
+import { useLayer, useLayers, useSelectedRecord } from './gis-workspace/data/WorkspaceData.jsx'
+import RegisteredLegend, { LegendLayer, LegendMark } from './gis-workspace/frame/RegisteredLegend.jsx'
+import { countByClass, countByPlacement } from './gis-workspace/data/classify.js'
 import { reasonText, useWorkspaceMessages } from './gis-workspace/messages.js'
-import { classesFor } from './gis-workspace/registry/index.js'
+import { classesFor, swatchFor } from './gis-workspace/registry/index.js'
 import { listClasses } from './gis-workspace/registry/classes.js'
 import { useWorkspace, useWorkspaceActions } from './gis-workspace/state/WorkspaceProvider.jsx'
 import { scrollRegion } from '../lib/scrollRegion'
@@ -311,41 +312,52 @@ function LayerCard({ startsOpen, toolsOpen, toolsButtonRef, onToggleTools }) {
 const HEADING = 'mb-1.5 text-[10px] uppercase tracking-wide text-slate-400'
 const NEXT_HEADING = `${HEADING} mt-2 border-t border-slate-800 pt-2`
 
-function Swatch({ color, hollow }) {
-  return (
-    <span
-      aria-hidden="true"
-      style={hollow ? { borderColor: color } : { background: color }}
-      className={`inline-block h-2 w-2 shrink-0 rounded-full ${hollow ? 'border-2' : ''}`}
-    />
-  )
-}
+const isKnown = (entry) => ['ready', 'empty'].includes(entry.status) && entry.located !== null
+const isOnMap = ({ visible, features }) => visible && features.length > 0
 
-function Rows({ classes, hollow }) {
+/** The same filtered feature arrays, class table and style override as the registry legend. */
+function Rows({ entry, items }) {
   const { t } = useWorkspaceMessages()
-  return classes.map(({ id, labelKey, color }) => (
+  const classes = classesFor(entry.layer, entry.subject)
+  const swatch = swatchFor(entry.layer, entry.subject)
+  const counts = useMemo(() => countByClass(entry.features, classes), [entry.features, classes])
+  return (items ?? listClasses(classes)).map(({ id, labelKey, color }) => (
     <div key={id} className="mb-0.5 flex items-center gap-1.5 text-[11px] text-slate-300 last:mb-0">
-      <Swatch color={color} hollow={hollow} /> {t(labelKey)}
+      <LegendMark color={entry.style.color ?? color} swatch={swatch} size={entry.style.size} />
+      <span className="min-w-0 flex-1">{t(labelKey)}</span>
+      <span className="shrink-0 tabular-nums text-slate-400">{counts[id] ?? 0}</span>
     </div>
   ))
 }
 
-/** The kinds of a layer that are on the map now, folded behind their colours. */
-function Kinds({ layer: { layer, features } }) {
+/** Compact overview keeps familiar categories; zero, unavailable and filtered counts stay distinct. */
+function Kinds({ entry }) {
   const { t } = useWorkspaceMessages()
-  const kinds = useMemo(() => {
-    const drawnNow = new Set(features.map(({ properties }) => layer.classes.classOf(properties)))
-    return listClasses(layer.classes).filter(({ id }) => drawnNow.has(id))
-  }, [layer, features])
-  if (!kinds.length) return null
+  const { layer, features, subject, style } = entry
+  const classes = classesFor(layer, subject)
+  const swatch = swatchFor(layer, subject)
+  const counts = useMemo(() => countByClass(features, classes), [features, classes])
+  const kinds = listClasses(classes).filter(({ id }) => counts[id] > 0)
+  const label = t(layer.titleKey)
+  if (!entry.visible) return null
+  if (!isKnown(entry) || !features.length) return (
+    <div className="flex justify-between gap-2 text-[11px] text-slate-400">
+      <span>{label}</span><span>{isKnown(entry) ? 0 : t(`status.${entry.status}`)}</span>
+    </div>
+  )
   return (
     <details className="group mb-0.5 text-[11px] text-slate-300 last:mb-0">
-      <summary className="flex cursor-pointer items-center gap-1.5">
+      <summary className="grid min-h-11 cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1.5 gap-y-0.5 py-1">
         <ChevronRight className="h-3 w-3 shrink-0 text-slate-400 group-open:rotate-90" aria-hidden="true" />
-        {t(layer.titleKey)}
-        <span className="flex gap-0.5">{kinds.map(({ id, color }) => <Swatch key={id} color={color} />)}</span>
+        <span data-legend-title>{label}</span>
+        <span className="shrink-0 tabular-nums text-slate-400">{features.length}</span>
+        <span aria-hidden="true" className="col-start-2 col-span-2 flex flex-wrap gap-1">{kinds.map(({ id, color }) => (
+          <LegendMark key={id} color={style.color ?? color} swatch={swatch} size={style.size} />
+        ))}</span>
       </summary>
-      <div className="mb-1 ml-4 mt-0.5"><Rows classes={kinds} /></div>
+      <div className="mb-1 ml-4 mt-0.5">
+        <Rows entry={entry} items={kinds} />
+      </div>
     </details>
   )
 }
@@ -354,44 +366,66 @@ const FILL_HEADINGS = { drought: 'Drought (USDM)', event_density: 'Event density
 
 function LegendCard() {
   const { t } = useWorkspaceMessages()
+  const [open, setOpen] = useState(() => window.innerWidth >= 520)
+  const legendId = useId()
   const { assets, events, hazards, alerts, gauges, fill } = useMapLayers()
-  const isOnMap = ({ visible, features }) => visible && features.length > 0
-  const severity = [hazards, alerts].find(({ visible }) => visible)
-  const marks = [...assets, events, hazards, alerts, gauges].filter(isOnMap)
+  const visibleAlerts = [hazards, alerts].filter(({ visible }) => visible)
+  const shown = [...assets, events, hazards, alerts, gauges, fill]
+  const shownIds = new Set(shown.map(({ id }) => id))
+  const extra = useLayers().filter(({ visible, id }) => visible && !shownIds.has(id))
+  const marks = [...shown, ...extra].filter(isOnMap)
     .flatMap(({ layer }) => [...layer.marks, ...(layer.stack ? [layer.stack] : [])].map(({ labelKey }) => labelKey))
+    .filter((key) => key !== 'mark.stand_in')
+  const standIns = shown.filter(isOnMap).map((entry) => ({
+    entry, count: countByPlacement(entry.features, entry.layer.recordType).stand_in,
+  })).filter(({ count }) => count > 0)
   const fillClasses = classesFor(fill.layer, fill.subject)
   const hasGaps = fill.features.some(({ properties }) => properties.class === fillClasses.fallback.id)
 
   return (
-    <div {...scrollRegion('Map legend')} className="pointer-events-auto min-h-0 max-w-full shrink-3 overflow-y-auto rounded-lg @max-[380px]:shrink border border-slate-700/70 bg-slate-950/85 px-2.5 py-2 shadow-xl backdrop-blur">
+    <div {...scrollRegion(t('workspace.legend_compact'))} className={`pointer-events-auto min-h-0 max-w-full max-h-[30%] @max-[520px]:max-h-[38%] ${open ? 'w-64' : 'w-auto'} shrink-3 overflow-y-auto rounded-lg @max-[380px]:shrink border border-slate-700/70 bg-slate-950/85 px-2.5 shadow-xl backdrop-blur`}>
+      <div className="sticky top-0 z-10 bg-slate-950 rounded-t">
+        <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 text-xs font-semibold text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
+          aria-expanded={open} aria-controls={legendId} onClick={() => setOpen((before) => !before)}>
+          {t('workspace.legend_compact')}<ChevronDown aria-hidden="true" className={`h-4 w-4 ${open ? '' : '-rotate-90'}`}/>
+        </button>
+      </div>
+      <div id={legendId} hidden={!open} className="pb-2">
       <div className={HEADING}>Asset type</div>
-      {assets.filter(isOnMap).map((layer) => <Kinds key={layer.id} layer={layer} />)}
-      {isOnMap(events) && <div className="mt-1.5 border-t border-slate-800 pt-1.5"><Kinds layer={events} /></div>}
-      {severity && (
-        <>
-          <div className={NEXT_HEADING}>Alert severity</div>
-          <Rows classes={listClasses(severity.layer.classes)} hollow />
-        </>
-      )}
-      {gauges.visible && (
-        <>
-          <div className={NEXT_HEADING}>River gauges (NWS NWPS)</div>
-          <Rows classes={listClasses(gauges.layer.classes)} />
-        </>
-      )}
-      {/* Only rendered once real values exist: a legend without them would imply
-          coverage the corpus doesn't have yet. */}
-      {isOnMap(fill) && (
-        <>
-          <div className={NEXT_HEADING}>{FILL_HEADINGS[fill.subject]}</div>
-          <Rows classes={hasGaps ? listClasses(fillClasses) : fillClasses.items} />
-        </>
-      )}
-      {marks.length > 0 && (
-        <div className="mt-1.5 border-t border-slate-800 pt-1.5 text-[10px] text-slate-400">
-          {[...new Set(marks)].map((labelKey) => <div key={labelKey}>{t(labelKey)}</div>)}
-        </div>
-      )}
+      {assets.filter(({ visible }) => visible).map((entry) => <Kinds key={entry.id} entry={entry} />)}
+      {events.visible && <div className="mt-1.5 border-t border-slate-800 pt-1.5"><Kinds entry={events} /></div>}
+      {visibleAlerts.length > 0 && <>
+        <div className={NEXT_HEADING}>Alert severity</div>
+        {visibleAlerts.map((entry) => <div key={entry.id} className="mb-1">
+          <p className="text-[11px] font-medium text-slate-400">{t(entry.layer.titleKey)}</p>
+          {isKnown(entry) ? <Rows entry={entry} /> : <p className="text-xs">{t('workspace.legend_unknown')}</p>}
+        </div>)}
+      </>}
+      {gauges.visible && <>
+        <div className={NEXT_HEADING}>River gauges (NWS NWPS)</div>
+        {isKnown(gauges) ? <Rows entry={gauges} /> : <p className="text-xs">{t('workspace.legend_unknown')}</p>}
+      </>}
+      {/* A specific thematic classification is not displayed without actual data. */}
+      {isOnMap(fill) ? <>
+        <div className={NEXT_HEADING}>{FILL_HEADINGS[fill.subject]}</div>
+        <Rows entry={fill} items={hasGaps ? listClasses(fillClasses) : fillClasses.items} />
+      </> : fill.visible && <div className="mt-1 text-xs text-slate-400">
+        {t(fill.layer.titleKey)} · {isKnown(fill) ? 0 : t('workspace.legend_unknown')}
+      </div>}
+      {standIns.length > 0 && <div className="mt-1.5 border-t border-slate-800 pt-1.5 text-[11px] text-slate-300">
+        <p className="flex items-center gap-2"><span aria-hidden="true" className="h-3 w-3 rounded-full border-2 border-slate-300" /><span>{t('mark.stand_in')}</span></p>
+        {standIns.map(({ entry, count }) => <div key={entry.id} className="flex justify-between text-slate-400">
+          <span>{t(entry.layer.titleKey)}</span><span className="tabular-nums">{count}</span>
+        </div>)}
+      </div>}
+      {marks.length > 0 && <div className="mt-1.5 border-t border-slate-800 pt-1.5 text-[10px] text-slate-400">
+        {[...new Set(marks)].map((labelKey) => <div key={labelKey}>{t(labelKey)}</div>)}
+      </div>}
+      {extra.length > 0 && <>
+        <div className={NEXT_HEADING}>{t('workspace.legend_other_visible')}</div>
+        {extra.map((entry) => <LegendLayer key={entry.id} entry={entry} />)}
+      </>}
+      </div>
     </div>
   )
 }

@@ -11,18 +11,21 @@ import { scrollRegion } from '../../../lib/scrollRegion'
 
 const GROUP = (state) => state.group
 
-function Mark({ color, swatch }) {
+export function LegendMark({ color, swatch, size = 1 }) {
   const shape = swatch.shape
+  const thickness = Math.max(1, Math.min(4, (swatch.width ?? 2) * size))
   const style = {
     backgroundColor: color,
-    ...(shape === 'line' ? { height: '2px', borderTop: swatch.dash ? `2px dashed ${color}` : undefined, backgroundColor: swatch.dash ? 'transparent' : color } : {}),
+    width: Math.max(7, Math.min(20, 12 * size)),
+    height: Math.max(7, Math.min(20, 12 * size)),
+    ...(shape === 'line' ? { height: thickness, borderTop: swatch.dash ? `${thickness}px dashed ${color}` : undefined, backgroundColor: swatch.dash ? 'transparent' : color } : {}),
     ...(shape === 'dot' ? { borderRadius: '50%' } : {}),
     ...(shape === 'triangle' ? { clipPath: 'polygon(50% 0, 100% 100%, 0 100%)' } : {}),
   }
   return <span aria-hidden="true" className="inline-block h-3 w-3 shrink-0" style={style} />
 }
 
-function LegendLayer({ entry }) {
+export function LegendLayer({ entry }) {
   const { t } = useWorkspaceMessages()
   const group = useWorkspace(GROUP)
   const { selectGroup } = useWorkspaceActions()
@@ -48,7 +51,7 @@ function LegendLayer({ entry }) {
                 <li key={classId}>
                   <button type="button" aria-pressed={Boolean(selected)} className="flex min-h-11 w-full items-center gap-2 rounded border border-slate-700 p-1.5 text-left hover:bg-slate-800"
                     onClick={() => selectGroup(selected ? null : { layerId: id, field: 'class', value: classId })}>
-                    <Mark color={style.color ?? color} swatch={swatch} />
+                    <LegendMark color={style.color ?? color} swatch={swatch} size={style.size} />
                     <span className="flex-1">{t(labelKey)}</span><span>{counts[classId] ?? 0}</span>
                   </button>
                 </li>

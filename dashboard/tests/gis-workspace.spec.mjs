@@ -670,3 +670,72 @@ test("watershed answer uses the real 29 HUC10 list and scoped source ledgers, ne
   await dialog.getByRole("button", { name: "Dock this panel" }).click();
   await expect(page.getByRole("region", { name: "Spatial tools", exact: true })).toBeVisible();
 });
+
+test("overview legend counts actual filtered classes and reflects supported registry styles without changing map tools", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openMap(page);
+  const powerButton = button(page, /^Power \d+$/);
+  await expect(powerButton).toBeVisible({ timeout: 30_000 });
+  const total = Number((await powerButton.innerText()).match(/\d+/)[0]);
+  const legend = page.getByRole("group", { name: "Map legend" });
+  const power = legend.locator("details").filter({ has: page.locator("[data-legend-title]").filter({ hasText: "Power assets" }) });
+  await expect(power.locator("summary")).toContainText(String(total));
+  await power.locator("summary").click();
+  const classCounts = await power.locator("div.ml-4 span.tabular-nums").allTextContents();
+  expect(classCounts.map(Number).reduce((a, b) => a + b, 0)).toBe(total);
+  await expect(button(page, "Spatial tools")).toBeVisible();
+
+  await button(page, "Workspace modes and views").click();
+  let dialog = page.getByRole("dialog", { name: "Workspace modes and views" });
+  await dialog.getByRole("button", { name: "Layer manager" }).click();
+  await dialog.getByLabel("Search layer names").fill("Municipios");
+  await dialog.getByRole("button", { name: "Settings: Municipios", exact: true }).click();
+  await dialog.getByLabel("Colour").fill("#ff00ff");
+  const size = dialog.getByRole("slider", { name: /Size factor/ });
+  await size.focus();
+  await size.press("End");
+  await page.keyboard.press("Escape");
+  const municipios = legend.locator("details").filter({ has: page.locator("summary").filter({ hasText: /^Municipios\s*\d/ }) });
+  await expect(municipios.locator("summary")).toBeVisible();
+  await municipios.locator("summary").click();
+  const mark = municipios.getByRole("button", { name: /Municipios/ }).locator("span[aria-hidden=true]");
+  await expect(mark).toHaveCSS("background-color", "rgb(255, 0, 255)");
+  await expect(mark).toHaveCSS("width", "20px");
+  await expect.poll(() => page.evaluate(() => window.__gisWorkspace.map.getPaintProperty("municipios-line", "line-color"))).toBe("#ff00ff");
+
+  await button(page, "Workspace modes and views").click();
+  dialog = page.getByRole("dialog", { name: "Workspace modes and views" });
+  await dialog.getByRole("button", { name: "Layer manager" }).click();
+  await dialog.getByLabel("Search layer names").fill("Power assets");
+  await dialog.getByRole("button", { name: "Settings: Power assets", exact: true }).click();
+  await dialog.getByLabel("Filter record text").fill("no canonical record matches this test phrase");
+  await page.keyboard.press("Escape");
+  await expect(legend.getByText("Power assets", { exact: true }).locator("..")).toHaveText(/Power assets\s*0/);
+  await expect.poll(() => page.evaluate(() => {
+    const map = window.__gisWorkspace.map;
+    const layers = ["power_assets-dot", "power_assets-cluster"].filter(id => map.getLayer(id));
+    return layers.length ? map.queryRenderedFeatures({ layers }).length : 0;
+  })).toBe(0);
+  await expect(button(page, "Spatial tools")).toBeVisible();
+});
+
+test("overview legend phone stays folded for map room and keyboard opens a bounded scroll region", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openMap(page);
+  const legend = page.getByRole("group", { name: "Map legend" });
+  const toggle = legend.getByRole("button", { name: "Map legend", exact: true });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  const closed = await legend.boundingBox();
+  expect(closed.height).toBeLessThan(60);
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const open = await legend.boundingBox();
+  expect(open.height).toBeLessThanOrEqual(844 * 0.38 + 2);
+  expect((await toggle.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

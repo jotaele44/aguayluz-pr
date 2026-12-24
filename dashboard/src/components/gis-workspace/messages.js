@@ -675,6 +675,8 @@ const TEXTS = {
   'workspace.ws_also_in': ["Also inside", "También dentro de"],
   'workspace.ws_select': ["Select and locate record", "Seleccionar y localizar registro"],
   'workspace.ws_inputs': ["Exact source files and SHA-256", "Archivos exactos de origen y SHA-256"],
+  'workspace.legend_compact': ['Map legend', 'Leyenda del mapa'],
+  'workspace.legend_other_visible': ['Other visible layers', 'Otras capas visibles'],
   'panel.layers': ['Layers', 'Capas'],
   'panel.filters': ['Filters', 'Filtros'],
   'panel.tools': ['Spatial tools', 'Herramientas espaciales'],
