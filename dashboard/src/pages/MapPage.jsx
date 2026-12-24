@@ -9,7 +9,7 @@ import ErrorBoundary from '@/components/ErrorBoundary'
 import { CardData, countOf, located, useAssetLayers, useSelectedMunicipio } from '@/components/MapCards'
 import { useToast } from '@/components/ui/use-toast'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { MapApiProvider, WorkspaceDataProvider, useDrawnFeatures } from '@/components/gis-workspace/data/WorkspaceData'
+import { MapApiProvider, WorkspaceDataProvider, useDrawnFeatures, useWatershedTool } from '@/components/gis-workspace/data/WorkspaceData'
 import { recordTarget } from '@/components/gis-workspace/data/recordTarget'
 import WorkspaceControls from '@/components/gis-workspace/frame/WorkspaceControls'
 import MapContextMenu from '@/components/gis-workspace/frame/MapContextMenu'
@@ -291,6 +291,12 @@ function MapView({ active, isOpen, openingKey }) {
   const { map, command, onReady, onCamera, flyTo, centerOn } = useCamera()
   useLinks({ active: active && isOpen, openingKey, flyTo })
   const [api, setApi] = useState(null)
+  const watershedTool = useWatershedTool()
+  const watershedPicking = watershedTool.active && active && !mapOnly
+  useEffect(() => {
+    if (!active || mapOnly) watershedTool.cancel()
+    else if (watershedPicking) map?.getCanvas?.().focus()
+  }, [active, mapOnly, watershedPicking, watershedTool.cancel, map])
 
   const { data: assets = [], isLoading } = useAssets({}, { active })
   const assetsById = useMemo(() => new Map(assets.map((asset) => [asset.asset_id, asset])), [assets])
@@ -353,7 +359,20 @@ function MapView({ active, isOpen, openingKey }) {
         if (!event.repeat) toggleMapOnly()
         return
       }
-      if (event.key === 'F10' && event.shiftKey && !mapOnly && event.target === map?.getCanvas?.() && api) {
+      if (watershedPicking && event.key === 'Escape') {
+        event.preventDefault()
+        watershedTool.cancel()
+        requestAnimationFrame(() => document.querySelector('[data-gw-watershed-pick]')?.focus())
+        return
+      }
+      if (watershedPicking && event.target === map?.getCanvas?.() && event.key === 'Enter' && api?.watershedsAt) {
+        event.preventDefault()
+        const rect = map.getCanvas().getBoundingClientRect()
+        watershedTool.finish(api.watershedsAt([(rect.width + insets.left - insets.right) / 2,
+          (rect.height + insets.top - insets.bottom) / 2]))
+        return
+      }
+      if (!watershedPicking && event.key === 'F10' && event.shiftKey && !mapOnly && event.target === map?.getCanvas?.() && api) {
         event.preventDefault()
         const x = (window.innerWidth + insets.left - insets.right) / 2
         const y = (window.innerHeight + insets.top - insets.bottom) / 2
@@ -371,7 +390,7 @@ function MapView({ active, isOpen, openingKey }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [active, sidebar.mobile, sidebar.open, mapOnly, map, api, insets, openMenu, toggleMapOnly, store, closeDrawer])
+  }, [active, sidebar.mobile, sidebar.open, mapOnly, map, api, insets, openMenu, toggleMapOnly, store, closeDrawer, watershedPicking, watershedTool.cancel, watershedTool.finish])
 
   // What the page around the map has to know (gis-workspace/shell.js).
   useLayoutEffect(() => {
@@ -409,6 +428,7 @@ function MapView({ active, isOpen, openingKey }) {
             mapOnly={mapOnly}
             escapeRef={escapeRef}
             onContextMenu={openMenu}
+            onWatershedPick={watershedPicking ? watershedTool.finish : undefined}
             onReady={onReady}
             onApi={setApi}
             onSelect={selectHit}

@@ -1,0 +1,403 @@
+{
+  "contract_version": "aguayluz.gis-workspace-classes/1.0",
+  "scope": "Static registry definitions for watershed-visible record classes; not an access policy.",
+  "layer_sets": {
+    "power_assets": "power_assets",
+    "water_infrastructure": "water_infrastructure",
+    "water_monitoring_sites": "water_monitoring_sites",
+    "wastewater_assets": "wastewater_assets",
+    "other_assets": "other_assets",
+    "service_events": "service_events",
+    "waterbodies": "waterbodies",
+    "streams_canals": "streams_canals",
+    "ponds_lakes": "ponds_lakes",
+    "wetlands": "wetlands",
+    "springs": "springs",
+    "inventory_gauges": "inventory_gauges",
+    "dams": "dams",
+    "hazard_alerts": "alerts",
+    "other_alerts": "alerts"
+  },
+  "sets": {
+    "power_assets": {
+      "field": "asset_subtype",
+      "type": "match",
+      "items": [
+        {
+          "id": "substation",
+          "value": "Substation",
+          "labelKey": "class.power.substation",
+          "color": "#f59e0b"
+        },
+        {
+          "id": "transmission",
+          "value": "Transmission Corridor",
+          "labelKey": "class.power.transmission",
+          "color": "#ffedd5"
+        },
+        {
+          "id": "hydro",
+          "value": "Generation (Water)",
+          "labelKey": "class.power.hydro",
+          "color": "#facc15"
+        },
+        {
+          "id": "natural_gas",
+          "value": "Generation (Natural Gas)",
+          "labelKey": "class.power.natural_gas",
+          "color": "#f97316"
+        },
+        {
+          "id": "fuel_oil",
+          "value": "Generation (Fuel Oil)",
+          "labelKey": "class.power.fuel_oil",
+          "color": "#b45309"
+        },
+        {
+          "id": "coal",
+          "value": "Generation (Coal)",
+          "labelKey": "class.power.coal",
+          "color": "#ca8a04"
+        },
+        {
+          "id": "solar",
+          "value": "Generation (Solar PV)",
+          "labelKey": "class.power.solar",
+          "color": "#fef08a"
+        }
+      ],
+      "fallback": {
+        "id": "other",
+        "labelKey": "class.power.other",
+        "color": "#64748b"
+      }
+    },
+    "water_infrastructure": {
+      "field": "asset_subtype",
+      "type": "match",
+      "items": [
+        {
+          "id": "waterworks",
+          "value": "waterworks",
+          "labelKey": "class.water.waterworks",
+          "color": "#38bdf8"
+        },
+        {
+          "id": "reservoir",
+          "value": "reservoir",
+          "labelKey": "class.water.reservoir",
+          "color": "#2563eb"
+        },
+        {
+          "id": "treatment",
+          "value": "treatment",
+          "labelKey": "class.water.treatment",
+          "color": "#e0f2fe"
+        },
+        {
+          "id": "pumping_station",
+          "value": "pumping_station",
+          "labelKey": "class.water.pumping_station",
+          "color": "#818cf8"
+        },
+        {
+          "id": "irrigation_canal",
+          "value": "irrigation_canal",
+          "labelKey": "class.water.irrigation_canal",
+          "color": "#0284c7"
+        },
+        {
+          "id": "canal_feature",
+          "value": "canal_feature",
+          "labelKey": "class.water.canal_feature",
+          "color": "#0369a1"
+        },
+        {
+          "id": "historic_aqueduct",
+          "value": "historic_aqueduct",
+          "labelKey": "class.water.historic_aqueduct",
+          "color": "#a5b4fc"
+        },
+        {
+          "id": "historic_waterworks",
+          "value": "historic_waterworks",
+          "labelKey": "class.water.historic_waterworks",
+          "color": "#c7d2fe"
+        }
+      ],
+      "fallback": {
+        "id": "other",
+        "labelKey": "class.water.other",
+        "color": "#64748b"
+      }
+    },
+    "water_monitoring_sites": {
+      "field": "asset_subtype",
+      "type": "match",
+      "items": [
+        {
+          "id": "water_quality",
+          "value": "water_quality_monitoring_location",
+          "labelKey": "class.monitoring.water_quality",
+          "color": "#0891b2"
+        },
+        {
+          "id": "stream_gage",
+          "value": "stream_gage",
+          "labelKey": "class.monitoring.stream_gage",
+          "color": "#a5f3fc"
+        },
+        {
+          "id": "groundwater_well",
+          "value": "groundwater_well",
+          "labelKey": "class.monitoring.groundwater_well",
+          "color": "#5eead4"
+        },
+        {
+          "id": "drought_area",
+          "value": "drought_monitoring_area",
+          "labelKey": "class.monitoring.drought_area",
+          "color": "#14b8a6"
+        },
+        {
+          "id": "lake",
+          "value": "lake",
+          "labelKey": "class.monitoring.lake",
+          "color": "#22d3ee"
+        },
+        {
+          "id": "rain_gauge",
+          "value": "precipitation_gauge",
+          "labelKey": "class.monitoring.rain_gauge",
+          "color": "#06b6d4"
+        },
+        {
+          "id": "tide_gauge",
+          "value": "tide_gauge",
+          "labelKey": "class.monitoring.tide_gauge",
+          "color": "#0f766e"
+        }
+      ],
+      "fallback": {
+        "id": "other",
+        "labelKey": "class.monitoring.other",
+        "color": "#64748b"
+      }
+    },
+    "wastewater_assets": {
+      "field": "asset_subtype",
+      "type": "match",
+      "items": [
+        {
+          "id": "wastewater_treatment",
+          "value": "wastewater_treatment",
+          "labelKey": "class.wastewater.treatment",
+          "color": "#10b981"
+        }
+      ],
+      "fallback": {
+        "id": "other",
+        "labelKey": "class.wastewater.other",
+        "color": "#64748b"
+      }
+    },
+    "other_assets": {
+      "field": "asset_type",
+      "type": "match",
+      "items": [
+        {
+          "id": "telecom",
+          "value": "telecom",
+          "labelKey": "class.other_assets.telecom",
+          "color": "#a78bfa"
+        },
+        {
+          "id": "fuel",
+          "value": "fuel",
+          "labelKey": "class.other_assets.fuel",
+          "color": "#fb7185"
+        }
+      ],
+      "fallback": {
+        "id": "other",
+        "labelKey": "class.other_assets.other",
+        "color": "#64748b"
+      }
+    },
+    "service_events": {
+      "field": "source_ref",
+      "type": "prefix",
+      "items": [
+        {
+          "id": "earthquake",
+          "value": "USGS-EQ:",
+          "labelKey": "class.event.earthquake",
+          "color": "#c084fc"
+        }
+      ],
+      "fallback": {
+        "id": "other",
+        "labelKey": "class.event.other",
+        "color": "#ef4444"
+      }
+    },
+    "waterbodies": {
+      "field": "kind",
+      "type": "match",
+      "items": [
+        {
+          "id": "reservoir",
+          "value": "reservoir",
+          "labelKey": "class.waterbody.reservoir",
+          "color": "#2563eb"
+        }
+      ],
+      "fallback": {
+        "id": "other",
+        "labelKey": "class.waterbody.other",
+        "color": "#0ea5e9"
+      }
+    },
+    "streams_canals": {
+      "field": "flow_type",
+      "type": "match",
+      "items": [
+        {
+          "id": "canal",
+          "value": "canal/ditch",
+          "labelKey": "class.stream.canal",
+          "color": "#94a3b8"
+        }
+      ],
+      "fallback": {
+        "id": "other",
+        "labelKey": "class.stream.other",
+        "color": "#38bdf8"
+      }
+    },
+    "ponds_lakes": {
+      "field": null,
+      "type": "single",
+      "items": [
+        {
+          "id": "all",
+          "labelKey": "layer.ponds_lakes",
+          "color": "#0ea5e9"
+        }
+      ],
+      "fallback": null
+    },
+    "wetlands": {
+      "field": "wetland_type",
+      "type": "match",
+      "items": [
+        {
+          "id": "estuarine",
+          "value": "Estuarine and Marine Wetland",
+          "labelKey": "class.wetland.estuarine",
+          "color": "#0d9488"
+        },
+        {
+          "id": "emergent",
+          "value": "Freshwater Emergent Wetland",
+          "labelKey": "class.wetland.emergent",
+          "color": "#84cc16"
+        },
+        {
+          "id": "forested",
+          "value": "Freshwater Forested/Shrub Wetland",
+          "labelKey": "class.wetland.forested",
+          "color": "#4d7c0f"
+        }
+      ],
+      "fallback": {
+        "id": "other",
+        "labelKey": "class.wetland.other",
+        "color": "#a3a3a3"
+      }
+    },
+    "springs": {
+      "field": null,
+      "type": "single",
+      "items": [
+        {
+          "id": "all",
+          "labelKey": "layer.springs",
+          "color": "#06b6d4"
+        }
+      ],
+      "fallback": null
+    },
+    "inventory_gauges": {
+      "field": null,
+      "type": "single",
+      "items": [
+        {
+          "id": "all",
+          "labelKey": "layer.inventory_gauges",
+          "color": "#e879f9"
+        }
+      ],
+      "fallback": null
+    },
+    "dams": {
+      "field": null,
+      "type": "single",
+      "items": [
+        {
+          "id": "all",
+          "labelKey": "layer.dams",
+          "color": "#f43f5e"
+        }
+      ],
+      "fallback": null
+    },
+    "alerts": {
+      "field": "severity",
+      "type": "match",
+      "items": [
+        {
+          "id": "severity_5",
+          "value": 5,
+          "labelKey": "class.severity.5",
+          "color": "#dc2626"
+        },
+        {
+          "id": "severity_4",
+          "value": 4,
+          "labelKey": "class.severity.4",
+          "color": "#ef4444"
+        },
+        {
+          "id": "severity_3",
+          "value": 3,
+          "labelKey": "class.severity.3",
+          "color": "#fb923c"
+        },
+        {
+          "id": "severity_2",
+          "value": 2,
+          "labelKey": "class.severity.2",
+          "color": "#f59e0b"
+        },
+        {
+          "id": "severity_1",
+          "value": 1,
+          "labelKey": "class.severity.1",
+          "color": "#94a3b8"
+        },
+        {
+          "id": "severity_0",
+          "value": 0,
+          "labelKey": "class.severity.0",
+          "color": "#64748b"
+        }
+      ],
+      "fallback": {
+        "id": "other",
+        "labelKey": "class.severity.none",
+        "color": "#64748b"
+      }
+    }
+  }
+}

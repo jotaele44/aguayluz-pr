@@ -70,7 +70,7 @@ const [ASSETS, EVENTS, ALERTS] = ['assets', 'events', 'alerts'].map(layersReadin
  */
 export default function AssetMap({
   layers, data, basemap, terrain, selection = null, group = null, insets = NO_INSETS, homeExtent, initialCamera = null,
-  cameraCommand = null, active = true, showLegacyCards = true, mapOnly = false, escapeRef, toolLockRef, children = null, onReady, onApi, onSelect, onCamera, onStatus, onContextMenu,
+  cameraCommand = null, active = true, showLegacyCards = true, mapOnly = false, escapeRef, toolLockRef, children = null, onReady, onApi, onSelect, onCamera, onStatus, onContextMenu, onWatershedPick,
 }) {
   const { t } = useWorkspaceMessages()
   const { manifest } = useManifest()
@@ -94,7 +94,7 @@ export default function AssetMap({
 
   // The engine's handlers live as long as the map; they read what holds now from here.
   const latest = useRef(null)
-  latest.current = { insets, data, manifest, active, mapOnly, lockRef, pinPanel, t, onReady, onSelect, onCamera, onStatus, onContextMenu }
+  latest.current = { insets, data, manifest, active, mapOnly, lockRef, pinPanel, t, onReady, onSelect, onCamera, onStatus, onContextMenu, onWatershedPick }
   const getInsets = useCallback(() => latest.current.insets, [])
 
   // ── Records under the pointer ──
@@ -152,7 +152,8 @@ export default function AssetMap({
     const pointing = createPointing({ map, runtime, shapeRecordsOf })
     pointingRef.current = pointing
 
-    const isLocked = () => latest.current.lockRef.current || !latest.current.active || latest.current.mapOnly
+    const unavailable = () => latest.current.lockRef.current || !latest.current.active || latest.current.mapOnly
+    const isLocked = () => unavailable() || !!latest.current.onWatershedPick
     const sideFor = (point, mode) => pinPanelSide(
       map, [...runtime.pickLayers('pin'), ...runtime.pickLayers('bubble')], { insets: getInsets(), pointerX: point.x, mode },
     )
@@ -188,7 +189,7 @@ export default function AssetMap({
         latest.current.pinPanel.track(point.x)
         // A municipio lies under almost every point, so a hand there would say nothing.
         const target = isLocked() ? null : pointing.targetAt(point)
-        map.getCanvas().style.cursor = target && target.kind !== 'municipio' ? 'pointer' : ''
+        map.getCanvas().style.cursor = latest.current.onWatershedPick ? 'crosshair' : target && target.kind !== 'municipio' ? 'pointer' : ''
       },
     })
 
@@ -230,6 +231,10 @@ export default function AssetMap({
     // listener for the same click, so with one listener per layer a click on a pin also opened the municipio beneath it.
     map.on('click', ({ point, lngLat }) => {
       if (performance.now() < suppressClickUntil) return
+      if (latest.current.onWatershedPick && !unavailable()) {
+        latest.current.onWatershedPick(pointing.watershedsAt(point))
+        return
+      }
       const target = isLocked() ? null : pointing.targetAt(point)
       if (!target) return
       if (target.kind === 'bubble') {
@@ -284,7 +289,7 @@ export default function AssetMap({
   useEffect(() => {
     if (!mapReady || !history) return
     onApi?.(createMapApi({
-      map: mapRef.current, registry: REGISTRY, pickAt: pointingRef.current.pickAt, getInsets, history, pointer,
+      map: mapRef.current, registry: REGISTRY, pickAt: pointingRef.current.pickAt, watershedsAt: pointingRef.current.watershedsAt, getInsets, history, pointer,
       getFeatures: (layerId) => latest.current.data[layerId] ?? [],
     }))
   }, [mapReady, history, pointer, getInsets, onApi])
@@ -293,8 +298,9 @@ export default function AssetMap({
 
   const { mode, items, close } = pinPanel
   useEffect(() => {
-    if (!active || mapOnly) close()
-  }, [active, mapOnly, close])
+    if (!active || mapOnly || onWatershedPick) close()
+    if (mapReady && mapRef.current) mapRef.current.getCanvas().style.cursor = onWatershedPick ? 'crosshair' : ''
+  }, [active, mapOnly, close, mapReady, onWatershedPick])
   // Another record was selected, in a list for example, or none.
   const shown = useRef(null)
   shown.current = mode === 'full' ? items : null

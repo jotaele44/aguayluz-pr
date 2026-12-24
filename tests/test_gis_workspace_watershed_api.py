@@ -74,6 +74,7 @@ def test_list_invalid_identity_and_exact_source_ledger_all_29(client, monkeypatc
         assert result["watershed"]["id"] == shed["id"]
         assert result["source_count"] == 22
         assert result["source_totals_are_not_additive"]
+        assert result["class_registry"]["byte_sha256"] == sha256((ROOT / "config/gis_workspace_watershed_classes.json").read_bytes()).hexdigest()
         assert result["boundary_check"]["current"] is True
         assert result["boundary_check"]["total_verdicts"]["DIFFERS_UNRESOLVED"] >= 0
         for source in result["sources"]:
@@ -91,8 +92,11 @@ def test_list_invalid_identity_and_exact_source_ledger_all_29(client, monkeypatc
                 inside = source["inside"]
                 assert inside["count"] == len(inside["records"])
                 assert sum(inside["source_categories"].values()) == inside["count"]
+                assert inside["class_status"] == "ready"
+                assert sum(sum(values.values()) for values in inside["class_counts"].values()) == inside["count"]
                 for row in inside["records"]:
-                    assert set(row) <= {"record_id", "record_type", "layer_id", "class_input", "source_category", "also_in", "boundary_state"}
+                    assert set(row) <= {"record_id", "record_type", "layer_id", "class_input", "source_category", "also_in", "boundary_state", "class_id"}
+                    assert row["class_id"] in inside["class_counts"][row["layer_id"]]
                     assert row.get("boundary_state") not in ("DIFFERS_UNRESOLVED", "FULL_ONLY", "NOT_CHECKED")
                     assert row["layer_id"] not in {"tanks", "pump_stations", "wells", "intakes", "treatment_plants", "wastewater_plants"}
                     if row["record_type"] == "asset":
@@ -134,3 +138,11 @@ def test_stale_boundary_answer_has_no_stored_inside(client, monkeypatch):
         if row["method"] == "stored_huc10":
             assert row["inside"] is None
             assert row["status"] in ("unresolved", "withheld", "unavailable")
+
+
+def test_missing_or_malformed_shared_class_artifact_is_unavailable(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "CONFIG_PATH", tmp_path / "gis_workspace_layers.json")
+    assert api._watershed_classes() == (None, None)
+    path = tmp_path / "gis_workspace_watershed_classes.json"
+    path.write_text('{"contract_version":"aguayluz.gis-workspace-classes/1.0","sets":{},"layer_sets":{}}')
+    assert api._watershed_classes() == (None, None)

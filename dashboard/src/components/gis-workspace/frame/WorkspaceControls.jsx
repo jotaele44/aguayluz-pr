@@ -147,11 +147,11 @@ function SavedControls() {
 }
 
 /** The dialog and the real non-modal overlay dock share one component per registered panel. */
-export function WorkspacePanelContents({ panel }) {
+export function WorkspacePanelContents({ panel, docked = false }) {
   if (panel === 'layers') return <LayerManager />
   if (panel === 'timeline') return <TimelinePanel />
   if (panel === 'analytics') return <AnalysisPanel />
-  if (panel === 'tools') return <WatershedPanel />
+  if (panel === 'tools') return <WatershedPanel docked={docked} />
   if (panel === 'sources') return <SourcePanel />
   if (panel === 'views') return <><ModeControls /><SavedControls /></>
   return null

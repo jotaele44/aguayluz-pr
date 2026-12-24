@@ -1,6 +1,8 @@
 """Point-based watershed scope, exact receipts, and fail-closed access/identity."""
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from types import SimpleNamespace
 
 from aguayluz import gis_workspace_watershed as ws
@@ -93,3 +95,19 @@ def test_access_inheritance_never_treats_blocked_or_unknown_as_public():
         {"layer_id": "blocked", "status": "blocked", "access_default": "PUBLIC"},
     ]}
     assert ws.public_layers(config, catalog) == {"active", "local"}
+
+
+def test_shared_class_artifact_is_the_only_definition_and_unknown_is_not_zero():
+    document = json.loads((Path(__file__).resolve().parents[1] / "config/gis_workspace_watershed_classes.json").read_text())
+    ws.validate_classes(document)
+    for layer, definition_id in document["layer_sets"].items():
+        definition = document["sets"][definition_id]
+        for item in definition["items"]:
+            properties = {definition["field"]: item.get("value")} if definition["field"] else {}
+            assert ws.class_id_of(document, layer, properties) == item["id"]
+        if definition["fallback"]:
+            assert ws.class_id_of(document, layer, {}) == definition["fallback"]["id"]
+    source = summarize([sample()], [(0.5, 1)])
+    assert ws.answer_for([source], A, document)[0]["inside"]["class_counts"] == {"streams_canals": {"canal": 1}}
+    assert ws.answer_for([source], A)[0]["inside"]["class_counts"] is None
+    assert ws.answer_for([source], B, document)[0]["inside"]["class_counts"] == {}

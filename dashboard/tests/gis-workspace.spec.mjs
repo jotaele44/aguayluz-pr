@@ -635,6 +635,8 @@ test("real touch long-press opens map context actions, while ordinary tap does n
 });
 
 test("watershed answer uses the real 29 HUC10 list and scoped source ledgers, never sensitive locations", async ({ page }) => {
+  // Both explicit source queries use committed corpora and the full boundary check.
+  test.setTimeout(240_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openMap(page);
   await button(page, "Workspace modes and views").click();
@@ -674,8 +676,41 @@ test("watershed answer uses the real 29 HUC10 list and scoped source ledgers, ne
   const fit = dialog.getByRole("button", { name: "Show watershed on map" });
   await expect(fit).toBeEnabled({ timeout: 15_000 });
   await fit.click();
+  await atRest(page);
   await dialog.getByRole("button", { name: "Dock this panel" }).click();
-  await expect(page.getByRole("region", { name: "Spatial tools", exact: true })).toBeVisible();
+  const dock = page.getByRole("region", { name: "Spatial tools", exact: true });
+  await expect(dock).toBeVisible();
+  const pick = dock.getByRole("button", { name: "Pick watershed on map" });
+  await expect(pick).toBeEnabled({ timeout: 30_000 });
+  await pick.click();
+  await expect(pick).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".maplibregl-canvas")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(pick).toHaveAttribute("aria-pressed", "false");
+  await expect(pick).toBeFocused();
+  await pick.click();
+  const target = async () => page.evaluate(() => {
+    const map = window.__gisWorkspace.map;
+    const rect = map.getCanvas().getBoundingClientRect();
+    const panel = document.querySelector('[role="region"][aria-label="Spatial tools"]');
+    const bounds = panel?.getBoundingClientRect();
+    for (let y = 100; y < rect.height - 100; y += 20) for (let x = 300; x < rect.width - 100; x += 20) {
+      if (bounds && x + rect.left >= bounds.left && x + rect.left <= bounds.right && y + rect.top >= bounds.top && y + rect.top <= bounds.bottom) continue;
+      if (document.elementFromPoint(x + rect.left, y + rect.top) !== map.getCanvas()) continue;
+      const ids = [...new Set(map.queryRenderedFeatures([x, y], { layers: ["watersheds-hit"] })
+        .filter(f => f.properties.level === "huc10").map(f => f.properties.id))];
+      if (ids.length === 1) return { x: x + rect.left, y: y + rect.top, id: ids[0] };
+    }
+    return null;
+  });
+  await expect.poll(target, { timeout: 30_000 }).not.toBeNull();
+  const point = await target();
+  const picked = page.waitForResponse(response => decodeURIComponent(response.url()).endsWith("/gis-workspace/watersheds/" + point.id), { timeout: 60_000 });
+  await page.mouse.click(point.x, point.y);
+  expect((await picked).ok()).toBe(true);
+  await expect(dock.getByLabel("Choose HUC10 watershed")).toHaveValue(point.id);
+  await expect(dock.getByRole("button", { name: "Pick watershed on map" })).toHaveAttribute("aria-pressed", "false");
+  await expect(dock.getByLabel("Watershed source ledger")).toBeVisible();
 });
 
 test("overview legend counts actual filtered classes and reflects supported registry styles without changing map tools", async ({ page }) => {

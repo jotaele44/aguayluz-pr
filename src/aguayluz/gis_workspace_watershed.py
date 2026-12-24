@@ -15,6 +15,7 @@ from aguayluz import hydro_inventory as hi
 from aguayluz import hydro_watershed as hw
 
 CONTRACT = "gis-workspace-watershed/1.0"
+CLASS_CONTRACT = "aguayluz.gis-workspace-classes/1.0"
 STATEMENT = ("Records are assigned by point, not by clipped area. A HUC10 is not a flow path, "
              "and being in the same watershed is never exposure.")
 METHODS = {
@@ -254,15 +255,90 @@ def summarize(
     }
 
 
-def answer_for(sources: Iterable[dict[str, Any]], watershed_id: str) -> list[dict[str, Any]]:
-    """Return only the requested HUC's scoped result; no unapproved record identities."""
+def _class_string(value: Any) -> str:
+    """The string comparison used by the JS registry's static match/prefix sets."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return str(value).lower()
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value)
+
+
+def validate_classes(document: Mapping[str, Any]) -> None:
+    """Only the existing static match/prefix/single sets are used for this answer."""
+    if document.get("contract_version") != CLASS_CONTRACT:
+        raise ValueError("Unexpected watershed class registry version.")
+    sets, layer_sets = document["sets"], document["layer_sets"]
+    if not isinstance(sets, dict) or not isinstance(layer_sets, dict) or not sets or not layer_sets:
+        raise ValueError("Missing static class definitions.")
+    if set(layer_sets.values()) != set(sets):
+        raise ValueError("Layer class references do not reconcile.")
+    for definition in sets.values():
+        kind, field, items = definition["type"], definition["field"], definition["items"]
+        fallback = definition.get("fallback")
+        if kind not in ("single", "match", "prefix") or not isinstance(items, list) or not items:
+            raise ValueError("Unsupported or empty watershed class set.")
+        ids = [item["id"] for item in items]
+        if not all(isinstance(key, str) and key for key in ids) or len(set(ids)) != len(ids):
+            raise ValueError("Invalid or duplicate class identity.")
+        if kind == "single":
+            if len(items) != 1 or field is not None or fallback is not None:
+                raise ValueError("Invalid single class.")
+        else:
+            if (not isinstance(field, str) or not field or not isinstance(fallback, dict)
+                    or not isinstance(fallback.get("id"), str) or not fallback["id"] or fallback["id"] in ids):
+                raise ValueError("Missing class field or fallback.")
+            values = [item["value"] for item in items]
+            if any(not isinstance(v, (str, int, float)) or isinstance(v, bool) for v in values):
+                raise ValueError("Unsupported class input.")
+            if len({_class_string(v) for v in values}) != len(values):
+                raise ValueError("Duplicate class values.")
+
+
+def class_id_of(document: Mapping[str, Any], layer_id: str, properties: Mapping[str, Any]) -> str | None:
+    """No second class table: map and API read the same source definitions."""
+    key = document["layer_sets"].get(layer_id)
+    definition = document["sets"].get(key)
+    if definition is None:
+        return None
+    items, kind = definition["items"], definition["type"]
+    if kind == "single":
+        return items[0]["id"]
+    value = properties.get(definition["field"])
+    if kind == "match":
+        found = next((item["id"] for item in items if _class_string(item["value"]) == _class_string(value)), None)
+    else:
+        text = "" if value is None else _class_string(value)
+        found = next((item["id"] for item in items if text.startswith(_class_string(item["value"]))), None)
+    return found or definition["fallback"]["id"]
+
+
+def _classified(records: list[dict[str, Any]], classes: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Count scoped source-record classes; a missing registry is never a class zero."""
+    rows = [{**row, "class_id": class_id_of(classes, row["layer_id"], row["class_input"]) if classes else None}
+            for row in records]
+    known = classes is not None and all(row["class_id"] is not None for row in rows)
+    counts: dict[str, Counter] = defaultdict(Counter)
+    if known:
+        for row in rows:
+            counts[row["layer_id"]][row["class_id"]] += 1
+    return {
+        "count": len(rows), "source_categories": dict(Counter(r["source_category"] for r in rows)),
+        "class_status": "ready" if known else "unavailable",
+        "class_counts": {layer: dict(values) for layer, values in counts.items()} if known else None,
+        "records": rows,
+    }
+
+
+def answer_for(sources: Iterable[dict[str, Any]], watershed_id: str,
+               classes: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Return only the requested HUC's scoped result; no unapproved identities."""
     out = []
     for source in sources:
         records = source["by_watershed"].get(watershed_id, [])
         status = source["status"]
-        inside = None if status in ("unavailable", "withheld", "not_assigned", "unresolved") else {
-            "count": len(records), "source_categories": dict(Counter(r["source_category"] for r in records)),
-            "records": records,
-        }
+        inside = None if status in ("unavailable", "withheld", "not_assigned", "unresolved") else _classified(records, classes)
         out.append({**{k: v for k, v in source.items() if k != "by_watershed"}, "inside": inside})
     return out

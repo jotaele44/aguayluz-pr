@@ -4,6 +4,8 @@
 // Colours are the ones the maps already used. Asset kinds had one colour per type; here each kind gets a shade of it,
 // with the old colour on the most common kind.
 
+import sharedClasses from '../../../../../config/gis_workspace_watershed_classes.json'
+
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value)
 
 function classSet({ field, type, items, fallback = null }) {
@@ -22,10 +24,13 @@ function classSet({ field, type, items, fallback = null }) {
 
 const match = (field, items, fallback) => classSet({ field, type: 'match', items, fallback: { id: 'other', ...fallback } })
 const step = (field, items, fallback) => classSet({ field, type: 'step', items, fallback })
-// The value of a class is what the text of the field begins with.
-const prefix = (field, items, fallback) => classSet({ field, type: 'prefix', items, fallback: { id: 'other', ...fallback } })
 // A layer drawn in one colour still has one class, so that legend and counts need no special case for it.
 const single = (labelKey, color) => classSet({ field: null, type: 'single', items: [{ id: 'all', labelKey, color }] })
+
+// Both the server watershed class count and the renderer read the exact same static definitions.
+const shared = (id) => classSet(sharedClasses.sets[id])
+export const WATERSHED_CLASSES_VERSION = sharedClasses.contract_version
+export const WATERSHED_CLASS_LAYERS = Object.freeze(sharedClasses.layer_sets)
 
 const NO_DATA = { id: 'other', labelKey: 'class.no_data', color: '#0f172a', opacity: 0.08 }
 
@@ -72,61 +77,22 @@ function status(subject) {
 }
 
 export const CLASSES = {
-  power_assets: match('asset_subtype', [
-    { id: 'substation', value: 'Substation', labelKey: 'class.power.substation', color: '#f59e0b' },
-    { id: 'transmission', value: 'Transmission Corridor', labelKey: 'class.power.transmission', color: '#ffedd5' },
-    { id: 'hydro', value: 'Generation (Water)', labelKey: 'class.power.hydro', color: '#facc15' },
-    { id: 'natural_gas', value: 'Generation (Natural Gas)', labelKey: 'class.power.natural_gas', color: '#f97316' },
-    { id: 'fuel_oil', value: 'Generation (Fuel Oil)', labelKey: 'class.power.fuel_oil', color: '#b45309' },
-    { id: 'coal', value: 'Generation (Coal)', labelKey: 'class.power.coal', color: '#ca8a04' },
-    { id: 'solar', value: 'Generation (Solar PV)', labelKey: 'class.power.solar', color: '#fef08a' },
-  ], { labelKey: 'class.power.other', color: '#64748b' }),
+  power_assets: shared('power_assets'),
 
-  water_infrastructure: match('asset_subtype', [
-    { id: 'waterworks', value: 'waterworks', labelKey: 'class.water.waterworks', color: '#38bdf8' },
-    { id: 'reservoir', value: 'reservoir', labelKey: 'class.water.reservoir', color: '#2563eb' },
-    { id: 'treatment', value: 'treatment', labelKey: 'class.water.treatment', color: '#e0f2fe' },
-    { id: 'pumping_station', value: 'pumping_station', labelKey: 'class.water.pumping_station', color: '#818cf8' },
-    { id: 'irrigation_canal', value: 'irrigation_canal', labelKey: 'class.water.irrigation_canal', color: '#0284c7' },
-    { id: 'canal_feature', value: 'canal_feature', labelKey: 'class.water.canal_feature', color: '#0369a1' },
-    { id: 'historic_aqueduct', value: 'historic_aqueduct', labelKey: 'class.water.historic_aqueduct', color: '#a5b4fc' },
-    { id: 'historic_waterworks', value: 'historic_waterworks', labelKey: 'class.water.historic_waterworks', color: '#c7d2fe' },
-  ], { labelKey: 'class.water.other', color: '#64748b' }),
+  water_infrastructure: shared('water_infrastructure'),
 
-  water_monitoring_sites: match('asset_subtype', [
-    { id: 'water_quality', value: 'water_quality_monitoring_location', labelKey: 'class.monitoring.water_quality', color: '#0891b2' },
-    { id: 'stream_gage', value: 'stream_gage', labelKey: 'class.monitoring.stream_gage', color: '#a5f3fc' },
-    { id: 'groundwater_well', value: 'groundwater_well', labelKey: 'class.monitoring.groundwater_well', color: '#5eead4' },
-    { id: 'drought_area', value: 'drought_monitoring_area', labelKey: 'class.monitoring.drought_area', color: '#14b8a6' },
-    { id: 'lake', value: 'lake', labelKey: 'class.monitoring.lake', color: '#22d3ee' },
-    { id: 'rain_gauge', value: 'precipitation_gauge', labelKey: 'class.monitoring.rain_gauge', color: '#06b6d4' },
-    { id: 'tide_gauge', value: 'tide_gauge', labelKey: 'class.monitoring.tide_gauge', color: '#0f766e' },
-  ], { labelKey: 'class.monitoring.other', color: '#64748b' }),
+  water_monitoring_sites: shared('water_monitoring_sites'),
 
-  wastewater_assets: match('asset_subtype', [
-    { id: 'wastewater_treatment', value: 'wastewater_treatment', labelKey: 'class.wastewater.treatment', color: '#10b981' },
-  ], { labelKey: 'class.wastewater.other', color: '#64748b' }),
+  wastewater_assets: shared('wastewater_assets'),
 
-  other_assets: match('asset_type', [
-    { id: 'telecom', value: 'telecom', labelKey: 'class.other_assets.telecom', color: '#a78bfa' },
-    { id: 'fuel', value: 'fuel', labelKey: 'class.other_assets.fuel', color: '#fb7185' },
-  ], { labelKey: 'class.other_assets.other', color: '#64748b' }),
+  other_assets: shared('other_assets'),
 
   // The producer has no event type for an earthquake: the feed of the USGS is stored as "service_interruption". Nobody
   // may read that at an epicentre, so the source decides here. The record itself stays as it is.
-  service_events: prefix('source_ref', [
-    { id: 'earthquake', value: 'USGS-EQ:', labelKey: 'class.event.earthquake', color: '#c084fc' },
-  ], { labelKey: 'class.event.other', color: '#ef4444' }),
+  service_events: shared('service_events'),
 
   // Same words and colours as `alertSeverityMeta()` in lib/format.js, so the map and the alerts list read alike.
-  alerts: match('severity', [
-    { id: 'severity_5', value: 5, labelKey: 'class.severity.5', color: '#dc2626' },
-    { id: 'severity_4', value: 4, labelKey: 'class.severity.4', color: '#ef4444' },
-    { id: 'severity_3', value: 3, labelKey: 'class.severity.3', color: '#fb923c' },
-    { id: 'severity_2', value: 2, labelKey: 'class.severity.2', color: '#f59e0b' },
-    { id: 'severity_1', value: 1, labelKey: 'class.severity.1', color: '#94a3b8' },
-    { id: 'severity_0', value: 0, labelKey: 'class.severity.0', color: '#64748b' },
-  ], { labelKey: 'class.severity.none', color: '#64748b' }),
+  alerts: shared('alerts'),
 
   // Flood categories of the National Weather Service, in its colours.
   river_gauges: match('flood_category', [
@@ -159,22 +125,14 @@ export const CLASSES = {
     { id: 'rock', value: '908', labelKey: 'class.aquifer.rock', color: '#a78bfa' },
   ], { labelKey: 'class.aquifer.other', color: '#334155' }),
 
-  waterbodies: match('kind', [
-    { id: 'reservoir', value: 'reservoir', labelKey: 'class.waterbody.reservoir', color: '#2563eb' },
-  ], { labelKey: 'class.waterbody.other', color: '#0ea5e9' }),
+  waterbodies: shared('waterbodies'),
 
-  streams_canals: match('flow_type', [
-    { id: 'canal', value: 'canal/ditch', labelKey: 'class.stream.canal', color: '#94a3b8' },
-  ], { labelKey: 'class.stream.other', color: '#38bdf8' }),
+  streams_canals: shared('streams_canals'),
 
-  ponds_lakes: single('layer.ponds_lakes', '#0ea5e9'),
+  ponds_lakes: shared('ponds_lakes'),
 
   // The older map had one green for all wetlands; it stays with the wooded ones.
-  wetlands: match('wetland_type', [
-    { id: 'estuarine', value: 'Estuarine and Marine Wetland', labelKey: 'class.wetland.estuarine', color: '#0d9488' },
-    { id: 'emergent', value: 'Freshwater Emergent Wetland', labelKey: 'class.wetland.emergent', color: '#84cc16' },
-    { id: 'forested', value: 'Freshwater Forested/Shrub Wetland', labelKey: 'class.wetland.forested', color: '#4d7c0f' },
-  ], { labelKey: 'class.wetland.other', color: '#a3a3a3' }),
+  wetlands: shared('wetlands'),
 
   // Readings that are not on this server say nothing about the well: that is its own class, not "no readings".
   wells: match('state', [
@@ -184,9 +142,9 @@ export const CLASSES = {
     { id: 'readings_absent', value: 'READINGS_ABSENT_ON_SERVER', labelKey: 'class.well.readings_absent', color: '#94a3b8' },
   ], { labelKey: 'class.well.other', color: '#94a3b8' }),
 
-  springs: single('layer.springs', '#06b6d4'),
-  inventory_gauges: single('layer.inventory_gauges', '#e879f9'),
-  dams: single('layer.dams', '#f43f5e'),
+  springs: shared('springs'),
+  inventory_gauges: shared('inventory_gauges'),
+  dams: shared('dams'),
   treatment_plants: single('layer.treatment_plants', '#facc15'),
   wastewater_plants: single('layer.wastewater_plants', '#a16207'),
   pump_stations: single('layer.pump_stations', '#fb923c'),

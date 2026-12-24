@@ -1,11 +1,12 @@
 // Read-only local watershed query. The server verifies source rows and returns only
 // approved identities; all classes and map selection use the existing workspace registry.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { getGisWorkspaceWatersheds, getGisWorkspaceWatershed } from '@/lib/api'
-import { useLayer, useLayers, useMapApi } from '../data/WorkspaceData'
+import { useLayer, useLayers, useMapApi, useWatershedTool } from '../data/WorkspaceData'
 import { useWorkspaceMessages } from '../messages'
 import { REGISTRY, classesFor } from '../registry'
 import { listClasses } from '../registry/classes'
+import { verifiedClassBuckets } from '../data/watershedScope'
 import { recordIdOf, sameSelection, selectionOf } from '../state/selection'
 import { useWorkspace, useWorkspaceActions } from '../state/WorkspaceProvider'
 
@@ -15,25 +16,7 @@ const SELECTION = (state) => state.selection
 const CONTRACT = 'gis-workspace-watershed/1.0'
 const COUNTS = ['in_one', 'in_two', 'in_none', 'undetermined', 'no_location', 'unresolved', 'withheld']
 
-/** The source record's permitted classification inputs are not a new class table. */
-function classBuckets(records) {
-  const buckets = new Map()
-  for (const row of records) {
-    const layer = REGISTRY.layerById[row.layer_id]
-    if (!layer) continue
-    const classes = classesFor(layer)
-    const id = classes?.classOf(row.class_input)
-    const item = listClasses(classes).find((entry) => entry.id === id)
-    if (!item) continue
-    const key = layer.id + ':' + id
-    const bucket = buckets.get(key) ?? { key, layer, item, count: 0 }
-    bucket.count++
-    buckets.set(key, bucket)
-  }
-  return [...buckets.values()]
-}
-
-function SourceAnswer({ source }) {
+function SourceAnswer({ source, classVersion }) {
   const { t } = useWorkspaceMessages()
   const layers = useLayers()
   const map = useMapApi()
@@ -41,7 +24,7 @@ function SourceAnswer({ source }) {
   const { select } = useWorkspaceActions()
   const [page, setPage] = useState(0)
   const records = source.inside?.records ?? []
-  const classes = useMemo(() => classBuckets(records), [records])
+  const classes = useMemo(() => verifiedClassBuckets(source.inside, classVersion), [source.inside, classVersion])
   const last = Math.max(0, Math.ceil(records.length / PAGE) - 1)
   const actual = Math.min(page, last)
   const layerById = new Map(layers.map((entry) => [entry.id, entry]))
@@ -71,7 +54,7 @@ function SourceAnswer({ source }) {
           <>
             <h4 className="font-medium">{t('workspace.ws_classes')}</h4>
             <p className="text-xs text-slate-400">{t('workspace.ws_class_note')}</p>
-            {classes.length ? <ul className="space-y-1">
+            {classes === null ? <p role="status" className="text-xs text-amber-200">{t('workspace.ws_classes_unverified')}</p> : classes.length ? <ul className="space-y-1">
               {classes.map(({ key, layer, item, count }) => <li key={key} className="flex items-start gap-2 text-xs">
                 <span aria-hidden="true" className="mt-1 h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: layerById.get(layer.id)?.style.color ?? item.color }} />
                 <span className="flex-1">{t(layer.titleKey)} · {t(item.labelKey)}</span><span>{count}</span>
@@ -84,11 +67,13 @@ function SourceAnswer({ source }) {
                 const entry = layerById.get(row.layer_id)
                 // Only select a real visible map record that the existing canonical
                 // identity resolver matches. Do not re-create shapes or invent a location.
-                const found = entry?.visible && entry.features.find(({ properties }) =>
-                  recordIdOf(entry.layer, properties, entry.manifest?.shape_records) === row.record_id)
+                const found = classes !== null && entry?.visible && entry.features.find(({ properties }) =>
+                  recordIdOf(entry.layer, properties, entry.manifest?.shape_records) === row.record_id &&
+                  classesFor(entry.layer)?.classOf(properties) === row.class_id)
                 const selection = found && selectionOf(entry.layer, found, { shapeRecords: entry.manifest?.shape_records })
                 return <li key={row.layer_id + ':' + row.record_id} className="space-y-1 rounded border border-slate-700 p-2 text-xs">
                   <div className="break-all">{row.record_id}</div>
+                  {classes !== null && <p className="text-slate-400">{t(listClasses(classesFor(REGISTRY.layerById[row.layer_id])).find(item => item.id === row.class_id)?.labelKey)}</p>}
                   {row.boundary_state && <div className="text-slate-400">{row.boundary_state}</div>}
                   {row.also_in.length > 0 && <div className="break-all text-slate-400">{t('workspace.ws_also_in')}: {row.also_in.join(', ')}</div>}
                   <button type="button" className={BUTTON + ' w-full'} disabled={!selection || !map}
@@ -117,9 +102,12 @@ function SourceAnswer({ source }) {
   )
 }
 
-export default function WatershedPanel() {
+export default function WatershedPanel({ docked = false }) {
   const { t } = useWorkspaceMessages()
-  const { raw } = useLayer('watersheds', { load: true })
+  const { raw, status } = useLayer('watersheds', { load: true })
+  const tool = useWatershedTool()
+  const chooseRef = useRef(null)
+  const [candidates, setCandidates] = useState([])
   const api = useMapApi()
   const { setLayerVisible } = useWorkspaceActions()
   const [listing, setListing] = useState(null)
@@ -130,6 +118,20 @@ export default function WatershedPanel() {
   const [answer, setAnswer] = useState(null)
   const [answerError, setAnswerError] = useState(false)
   const [sourceId, setSourceId] = useState('')
+  useEffect(() => docked ? tool.cancel : undefined, [docked, tool.cancel])
+  useEffect(() => {
+    if (!docked || !listing || !tool.result?.length) return
+    const choices = tool.result.filter(id => listing.watersheds.some(shed => shed.id === id))
+    tool.cancel()
+    if (choices.length === 1) {
+      const id = choices[0]
+      setChosen(id); setAnswer(null); setAnswerError(false); setRequest({ id })
+      requestAnimationFrame(() => chooseRef.current?.focus())
+    } else {
+      setCandidates(choices)
+      requestAnimationFrame(() => chooseRef.current?.focus())
+    }
+  }, [docked, listing, tool.result, tool.cancel])
   useEffect(() => {
     let active = true
     getGisWorkspaceWatersheds().then((doc) => {
@@ -155,7 +157,7 @@ export default function WatershedPanel() {
   }, [request])
   const chosenFeature = raw?.find((feature) => feature.properties?.id === chosen)
   const selectedSource = answer?.sources.find((source) => source.source === sourceId)
-  const change = (id) => { setChosen(id); setRequest(null); setAnswer(null); setAnswerError(false) }
+  const change = (id) => { tool.cancel(); setCandidates([]); setChosen(id); setRequest(null); setAnswer(null); setAnswerError(false) }
   const run = () => { setAnswer(null); setAnswerError(false); setRequest({ id: chosen }) }
   return (
     <section className="space-y-3">
@@ -170,11 +172,27 @@ export default function WatershedPanel() {
       </div> : <>
         <label className="block space-y-1 text-sm">
           <span>{t('workspace.ws_choose')}</span>
-          <select className={BUTTON + ' w-full'} value={chosen} onChange={(event) => change(event.target.value)}>
+          <select ref={chooseRef} className={BUTTON + ' w-full'} value={chosen} onChange={(event) => change(event.target.value)}>
             {listing.watersheds.map((shed) => <option key={shed.id} value={shed.id}>{shed.name} · {shed.id.slice(6)}</option>)}
           </select>
         </label>
         <p className="text-xs text-slate-400">{t('workspace.ws_simplified', { version: listing.layer_version })}</p>
+        {docked ? <>
+          <button data-gw-watershed-pick type="button" className={BUTTON + ' w-full'}
+            disabled={!api?.watershedsAt || status !== 'ready'} aria-pressed={tool.active}
+            onClick={() => {
+              setCandidates([])
+              if (tool.active) tool.cancel()
+              else { setLayerVisible('watersheds', true); tool.begin() }
+            }}>{t(tool.active ? 'workspace.ws_pick_cancel' : 'workspace.ws_pick')}</button>
+          {tool.active && <p role="status" className="text-xs text-sky-200">{t(tool.result?.length === 0 ? 'workspace.ws_pick_none' : 'workspace.ws_pick_help')}</p>}
+          {candidates.length > 1 && <div role="group" aria-label={t('workspace.ws_pick_multiple')} className="space-y-1">
+            <p className="text-xs">{t('workspace.ws_pick_multiple')}</p>
+            {candidates.map(id => <button key={id} type="button" className={BUTTON + ' w-full'} onClick={() => {
+              change(id); setRequest({ id }); chooseRef.current?.focus()
+            }}>{listing.watersheds.find(shed => shed.id === id).name}</button>)}
+          </div>}
+        </> : <p className="text-xs text-slate-400">{t('workspace.ws_pick_dock')}</p>}
         <div className="flex flex-wrap gap-2">
           <button type="button" className={BUTTON} onClick={run} disabled={!chosen || (request && !answer && !answerError)}>{t('workspace.ws_run')}</button>
           <button type="button" className={BUTTON} disabled={!chosenFeature || !api} onClick={() => {
@@ -198,7 +216,7 @@ export default function WatershedPanel() {
               </option>)}
             </select>
           </label>
-          {selectedSource && <SourceAnswer key={answer.watershed.id + ':' + selectedSource.source} source={selectedSource} />}
+          {selectedSource && <SourceAnswer key={answer.watershed.id + ':' + selectedSource.source} source={selectedSource} classVersion={answer.class_registry?.contract_version} />}
         </>}
       </>}
     </section>

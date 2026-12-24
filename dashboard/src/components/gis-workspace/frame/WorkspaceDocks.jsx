@@ -210,7 +210,7 @@ export default function WorkspaceDocks({ active, frameRef, onInsets }) {
                   {SIDES.map((dockId) => <option key={dockId} value={dockId}>{t(`dock.${dockId}`)}</option>)}
                 </select>
               </label>}
-              <WorkspacePanelContents panel={id} />
+              <WorkspacePanelContents panel={id} docked />
             </OverlayPanel>
             {!mobile && <DockResize side={side} size={dock.size} limits={limits} onResize={(size) => actions.resizeDock(side, size)} />}
           </div>

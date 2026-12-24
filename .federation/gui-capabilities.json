@@ -3305,13 +3305,14 @@
       "classification": "analysis",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "The map workspace: one registry of layers, modes and tools, one state, and one map that stays mounted behind the other pages from the first visit to /map. Every layer says whether its data was read, is empty or is not available and why; an unread file is never shown as a zero. GET /gis-workspace/manifest names each layer's files, counts, dates and gaps. The workspace header exposes registered mode and basemap choices, mode presets, saved views, layer presets and share links. The registry layer manager exposes each registered layer, search, favourites, group actions, style, scale, source status and class/text/field filters. All modes read registered class and filtered feature counts; the overview retains its compact sections with actual counts, per-layer stand-in counts, shared swatches and extra visible registry layers. Timeline controls apply date windows and report read-record date tallies. The analytical panel reads the same filtered features, selects a chart class, pages records and inspects canonical selection; it does not open a second renderer. The source panel reads the canonical workspace manifest. A non-modal overlay rail mounts the same controls into persisted side/bottom docks using the room decision and real keyboard/pointer resize controls; on a phone it shows a single sheet. Map context actions use existing hit resolution, including a named-municipio area filter, and scoped map-only/keyboard/touch controls; no new geometry authority. The read-only watershed answer lists 29 HUC10 outlines and 22 fixed source denominators, uses the existing source loaders, simplified point index and current boundary check, withholds protected and unresolved records, and uses the same workspace record identities and class registry in the UI.",
+      "rationale": "The map workspace: one registry of layers, modes and tools, one state, and one map that stays mounted behind the other pages from the first visit to /map. Every layer says whether its data was read, is empty or is not available and why; an unread file is never shown as a zero. GET /gis-workspace/manifest names each layer's files, counts, dates and gaps. The workspace header exposes registered mode and basemap choices, mode presets, saved views, layer presets and share links. The registry layer manager exposes each registered layer, search, favourites, group actions, style, scale, source status and class/text/field filters. All modes read registered class and filtered feature counts; the overview retains its compact sections with actual counts, per-layer stand-in counts, shared swatches and extra visible registry layers. Timeline controls apply date windows and report read-record date tallies. The analytical panel reads the same filtered features, selects a chart class, pages records and inspects canonical selection; it does not open a second renderer. The source panel reads the canonical workspace manifest. A non-modal overlay rail mounts the same controls into persisted side/bottom docks using the room decision and real keyboard/pointer resize controls; on a phone it shows a single sheet. Map context actions use existing hit resolution, including a named-municipio area filter, and scoped map-only/keyboard/touch controls; no new geometry authority. The read-only watershed answer lists 29 HUC10 outlines and 22 fixed source denominators, uses the existing source loaders, simplified point index and current boundary check, withholds protected and unresolved records, and uses the same workspace record identities and class registry in the UI. The scoped watershed answer and renderer import the same static class definitions; the client reconciles per-layer class identities/counts before enabling matching visible record selection.",
       "backend": {
         "files": [
           "server/backend/gis_workspace_api.py",
           "src/aguayluz/gis_workspace.py",
           "src/aguayluz/gis_workspace_watershed.py",
-          "config/gis_workspace_layers.json"
+          "config/gis_workspace_layers.json",
+          "config/gis_workspace_watershed_classes.json"
         ],
         "endpoints": [
           "GET /gis-workspace/manifest",
@@ -3344,7 +3345,9 @@
           "src/aguayluz/gis_workspace.py:point_of",
           "src/aguayluz/gis_workspace.py:shape_extent",
           "src/aguayluz/gis_workspace.py:shape_record_id",
-          "src/aguayluz/gis_workspace.py:time_range"
+          "src/aguayluz/gis_workspace.py:time_range",
+          "src/aguayluz/gis_workspace_watershed.py:validate_classes",
+          "src/aguayluz/gis_workspace_watershed.py:class_id_of"
         ]
       },
       "frontend": {
@@ -3410,7 +3413,8 @@
           "dashboard/src/components/AssetMap.jsx",
           "dashboard/src/components/MapCards.jsx",
           "dashboard/src/pages/MapPage.jsx",
-          "dashboard/src/lib/read-failures.js"
+          "dashboard/src/lib/read-failures.js",
+          "dashboard/src/components/gis-workspace/data/watershedScope.js"
         ],
         "discoverability": [
           "dashboard/src/components/layout/Sidebar.jsx"
@@ -3466,7 +3470,8 @@
           "dashboard/src/components/gis-workspace/state/workspaceStore.test.js",
           "dashboard/src/components/MapCards.test.jsx",
           "dashboard/src/pages/MapPage.test.jsx",
-          "dashboard/src/lib/read-failures.test.js"
+          "dashboard/src/lib/read-failures.test.js",
+          "dashboard/src/components/gis-workspace/data/watershedScope.test.js"
         ],
         "e2e": [
           "dashboard/tests/gis-workspace.spec.mjs",

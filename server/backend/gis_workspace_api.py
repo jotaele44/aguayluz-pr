@@ -817,6 +817,26 @@ def _watershed_sources(shapes: list[dict[str, Any]], shape_receipt: dict[str, An
     return sources
 
 
+def _watershed_classes() -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """The same static class artifact imported by the frontend registry."""
+    path = CONFIG_PATH.parent / "gis_workspace_watershed_classes.json"
+    try:
+        with path.open("rb") as handle:
+            before = os.fstat(handle.fileno())
+            payload = handle.read()
+            after = os.fstat(handle.fileno())
+        if (before.st_mtime_ns, before.st_size, before.st_ino) != (after.st_mtime_ns, after.st_size, after.st_ino):
+            return None, None
+        document = json.loads(payload, parse_constant=_no_such_number)
+        ws.validate_classes(document)
+        return document, {"contract_version": ws.CLASS_CONTRACT,
+                          "path": "config/gis_workspace_watershed_classes.json",
+                          "byte_sha256": sha256(payload).hexdigest(), "bytes": len(payload),
+                          "file_modified_at": datetime.fromtimestamp(before.st_mtime, timezone.utc).isoformat()}
+    except (_NoData, *_UNREADABLE):
+        return None, None
+
+
 @router.get("/gis-workspace/watersheds")
 def workspace_watersheds() -> JSONResponse:
     """The names, identities and provenance of the 29 simplified HUC10 outlines."""
@@ -842,9 +862,11 @@ def workspace_watershed(huc10: str) -> JSONResponse:
     with _manifest_lock:
         boundary, boundary_info = _watershed_boundary()
         sources = _watershed_sources(shapes, receipt, boundary, boundary_info)
-    document.update(watershed=selected, sources=ws.answer_for(sources, wanted), boundary_check=boundary_info,
+    classes, class_receipt = _watershed_classes()
+    document.update(watershed=selected, sources=ws.answer_for(sources, wanted, classes), boundary_check=boundary_info,
                     source_count=len(sources), source_totals_are_not_additive=True,
-                    class_basis="canonical_frontend_registry_inputs; source_categories_are_not_map_classes",
+                    class_basis="shared_static_map_registry; scoped_source_record_classes_not_current_map_filters",
+                    class_registry=class_receipt,
                     sensitivity_policy="GIS-16 open; protected, unregistered and unresolved facility-linked rows withheld.")
     return JSONResponse(document, headers={"Cache-Control": "no-store"})
 

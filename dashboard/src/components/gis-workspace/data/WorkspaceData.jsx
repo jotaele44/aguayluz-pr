@@ -8,6 +8,7 @@ import { useLayerData } from './useLayerData.js'
 
 const DataContext = createContext(null)
 const MapApiContext = createContext(null)
+const NO_PICK = Object.freeze({ active: false, result: null })
 
 const ALL_LAYERS = (state, select) => select.layers(state)
 const SELECTION = (state) => state.selection
@@ -20,6 +21,13 @@ const SELECTION = (state) => state.selection
 export function WorkspaceDataProvider({ active, areaIndex, children }) {
   // How many panels ask for a layer that is switched off.
   const [requests, setRequests] = useState({})
+  const [pick, setPick] = useState(NO_PICK)
+  const beginWatershedPick = useCallback(() => setPick({ active: true, result: null }), [])
+  const cancelWatershedPick = useCallback(() => setPick(NO_PICK), [])
+  const finishWatershedPick = useCallback((ids) => setPick((before) =>
+    before.active ? { active: ids.length === 0, result: ids } : before), [])
+  const watershedTool = useMemo(() => ({ ...pick, begin: beginWatershedPick, cancel: cancelWatershedPick,
+    finish: finishWatershedPick }), [pick, beginWatershedPick, cancelWatershedPick, finishWatershedPick])
   const request = useCallback((layerId) => {
     const add = (change) => setRequests((counts) => ({ ...counts, [layerId]: (counts[layerId] ?? 0) + change }))
     add(1)
@@ -27,7 +35,7 @@ export function WorkspaceDataProvider({ active, areaIndex, children }) {
   }, [])
   const requested = useMemo(() => new Set(Object.keys(requests).filter((id) => requests[id] > 0)), [requests])
   const { entries, features, time, manifest } = useLayerData({ active, requested, areaIndex })
-  const value = useMemo(() => ({ entries, features, time, manifest, request }), [entries, features, time, manifest, request])
+  const value = useMemo(() => ({ entries, features, time, manifest, request, watershedTool }), [entries, features, time, manifest, request, watershedTool])
   return <DataContext value={value}>{children}</DataContext>
 }
 
@@ -71,6 +79,9 @@ export function useLayers() {
  * or `error` as the status. A manifest from an earlier read stays beside an `error`.
  */
 export const useManifest = () => useData().manifest
+
+/** One transient explicit selection tool, never a persisted preference. */
+export const useWatershedTool = () => useData().watershedTool
 
 /** The time windows in force, `{ hazard, density, rainfall }`: what a person chose, or else the window of the mode. */
 export const useEffectiveTime = () => useData().time

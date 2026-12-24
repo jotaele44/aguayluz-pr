@@ -219,8 +219,15 @@ diagnostic counts only artificial Mayagüez alert points excluded from membershi
 GIS-16 is not cleared: protected inventory categories, unregistered map identities and possible
 facility overlaps or sensitive/unknown asset links are withheld. No response carries raw rows,
 coordinates, names of protected records, or their record IDs. Public record IDs and limited
-class inputs are used by the existing client registry; source-category counts are not map-class counts.
-The UI selects only an already visible matching canonical map record. This is not a release or full
+class inputs are classified by the same static registry artifact used by the existing renderer.
+The answer includes the artifact byte SHA-256 and contract version, per-layer class counts and
+record class identities; missing or invalid class evidence is unavailable, not zero. These are
+scoped source-record classes, not counts after the current map filters or visibility choices.
+The UI independently reconciles the class identities and counts against its registry, and selects
+only an already visible matching canonical map record of the same class. In the dock, an explicit
+map-pick action queries just the pre-existing rendered HUC10 hit fill; an overlapping result
+requires a choice, and no hit is not a watershed answer. This does not establish placement of any
+source record. This is not a release or full
 P-21 qualification. The standalone offline export does not synthesize a missing answer.
 
 ### Saved settings
