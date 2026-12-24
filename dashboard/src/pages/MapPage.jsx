@@ -509,8 +509,10 @@ export default function MapPage({ active = true }) {
   // wait behind megabytes.
   useLayoutEffect(() => {
     const { ready, disconnect } = connectPersistence(store, persistence, { view })
-    ready.then(() => setOpen(true))
+    let connected = true
+    ready.then(() => { if (connected) setOpen(true) })
     return () => {
+      connected = false
       disconnect()
       persistence.destroy()
     }

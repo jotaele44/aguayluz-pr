@@ -247,6 +247,20 @@ describe('MapPage — what is kept between visits', () => {
     expect(screen.queryByTestId('asset-map')).not.toBeInTheDocument()
   })
 
+  it('does not open a disconnected map after its readiness timer or a late preference reply', async () => {
+    vi.useFakeTimers()
+    let arrive
+    server['/gis-workspace/preferences'] = () => new Promise((resolve) => { arrive = resolve })
+    const view = openPage()
+    await act(async () => {})
+    expect(screen.queryByTestId('asset-map')).not.toBeInTheDocument()
+    view.unmount()
+    await act(() => vi.advanceTimersByTimeAsync(1500))
+    await act(async () => arrive(kept({ mode: 'hazards', camera: PONCE })))
+    expect(seen.map).toBeNull()
+    expect(requests.filter(([method]) => method === 'POST')).toEqual([])
+  })
+
   it('asks for the stored state, which the map waits for, before it asks for data', async () => {
     await renderPage()
     expect(requests[0][1]).toBe('/gis-workspace/preferences')
