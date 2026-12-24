@@ -1,0 +1,166 @@
+#!/usr/bin/env node
+// Turns a git ref or a folder into a built copy of the app, outside the checkout.
+//
+// Both kinds of input end as a git tree id. The id names the copy's folder, so a
+// clean folder and the commit it holds share one build, and a build is reused
+// until the measured files or the measurement patch change.
+//
+//   node perf/build.mjs <ref or folder> [work folder]
+
+import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { lstat, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { promisify } from 'node:util'
+import { CONSTRUCT_MARK, probeHash, probePlugin } from './probe-plugin.mjs'
+
+const run = promisify(execFile)
+const SELF = fileURLToPath(import.meta.url)
+
+export const REPO = path.resolve(path.dirname(SELF), '../..')
+export const DEFAULT_WORK = path.join(os.tmpdir(), 'aguayluz-perf')
+
+// `main` is always the branch and `./main` always the folder: guessing from what
+// happens to exist would let a stray folder change what is measured.
+export const isFolder = (spec) => /^\.{0,2}[\\/]|^\.{1,2}$|^[A-Za-z]:[\\/]/.test(spec)
+
+const git = async (cwd, args, env = {}) => (
+  await run('git', ['-C', cwd, ...args], { env: { ...process.env, ...env }, maxBuffer: 1 << 26 })
+).stdout.trim()
+
+// What the folder's own repository would commit: its tracked files, some of which match an
+// ignore rule all the same, and the new ones that no rule excludes.
+async function filesOf(folder) {
+  const { stdout } = await run('git', ['-C', folder, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], { maxBuffer: 1 << 26 })
+  const names = [...new Set(stdout.split('\0').filter(Boolean))]
+  // The index still names a file that was deleted.
+  const present = await Promise.all(names.map((name) => lstat(path.join(folder, name)).then((found) => !found.isDirectory(), () => false)))
+  return names.filter((_, i) => present[i])
+}
+
+// The folder is hashed with an index and an object store of our own: `git add`
+// and `git write-tree` in its own repository would write there.
+async function hashFolder(folder, work, isRepository) {
+  const store = path.join(work, 'folders.git')
+  if (!existsSync(store)) {
+    await mkdir(work, { recursive: true })
+    await run('git', ['init', '--quiet', '--bare', store])
+  }
+  const own = (name) => path.join(work, `folder-${process.pid}.${name}`)
+  const env = { GIT_DIR: store, GIT_WORK_TREE: folder, GIT_INDEX_FILE: own('index') }
+  try {
+    if (isRepository) {
+      await writeFile(own('files'), (await filesOf(folder)).join('\0'))
+      await git(folder, ['--literal-pathspecs', 'add', '--force', `--pathspec-from-file=${own('files')}`, '--pathspec-file-nul'], env)
+    } else await git(folder, ['add', '--all', '.'], env)
+    return { treeId: await git(folder, ['write-tree'], env), store }
+  } finally {
+    for (const name of ['index', 'files']) await rm(own(name), { force: true })
+  }
+}
+
+export async function describeTree(spec, { repo = REPO, work = DEFAULT_WORK } = {}) {
+  if (!isFolder(spec)) {
+    const commit = await git(repo, ['rev-parse', '--verify', '--end-of-options', `${spec}^{commit}`])
+    const treeId = await git(repo, ['rev-parse', '--verify', `${commit}^{tree}`])
+    return { spec, kind: 'commit', commit, treeId, store: await git(repo, ['rev-parse', '--absolute-git-dir']) }
+  }
+  const folder = path.resolve(spec)
+  if (!existsSync(path.join(folder, 'dashboard/vite.config.js'))) {
+    throw new Error(`${folder} is not a checkout of this repository: it has no dashboard/vite.config.js`)
+  }
+  // An unpacked copy can lie inside some repository without belonging to it.
+  const isRepository = await git(folder, ['rev-parse', '--show-cdup']).then((up) => up === '', () => false)
+  const { treeId, store } = await hashFolder(folder, work, isRepository)
+  const [commit, committedTree] = isRepository ? await Promise.all([
+    git(folder, ['rev-parse', '--verify', 'HEAD']),
+    git(folder, ['rev-parse', '--verify', 'HEAD^{tree}']),
+  ]).catch(() => [null, null]) : [null, null]
+  return { spec, kind: 'folder', folder, commit, treeId, store, uncommitted: committedTree !== treeId }
+}
+
+async function unpack({ treeId, store }, dir) {
+  await rm(dir, { recursive: true, force: true })
+  await mkdir(dir, { recursive: true })
+  const archive = `${dir}.tar`
+  try {
+    await run('git', [`--git-dir=${store}`, 'archive', '--format=tar', `--output=${archive}`, treeId])
+    await run('tar', ['-xf', archive, '-C', dir])
+  } finally {
+    await rm(archive, { force: true })
+  }
+}
+
+async function linkOrInstallPackages(dashboard, repo) {
+  const installed = path.join(repo, 'dashboard')
+  const [wanted, present] = await Promise.all([dashboard, installed].map((d) => readFile(path.join(d, 'package-lock.json'))))
+  if (wanted.equals(present) && existsSync(path.join(installed, 'node_modules'))) {
+    await symlink(path.join(installed, 'node_modules'), path.join(dashboard, 'node_modules'), 'junction')
+    return 'linked'
+  }
+  await run('npm', ['ci', '--no-audit', '--no-fund'], { cwd: dashboard, maxBuffer: 1 << 26, shell: process.platform === 'win32' })
+  return 'installed'
+}
+
+// The packaged app is built with VITE_API_BASE="" (.github/workflows/desktop-build.yml).
+// Any other VITE_ setting of the caller's shell would make the build a different one.
+export function buildEnvironment(env = process.env) {
+  const kept = Object.entries(env).filter(([name]) => !name.startsWith('VITE_') && name !== 'NODE_ENV')
+  return { ...Object.fromEntries(kept), VITE_API_BASE: '' }
+}
+
+// Runs in a process of its own, because a Vite config reads the environment and
+// the measured tree may bring another Vite than the one installed here.
+async function buildHere(dashboard) {
+  const require = createRequire(path.join(dashboard, 'package.json'))
+  const vite = await import(pathToFileURL(require.resolve('vite')).href)
+  await vite.build({
+    root: dashboard,
+    configFile: path.join(dashboard, 'vite.config.js'),
+    logLevel: 'warn',
+    plugins: [probePlugin()],
+  })
+}
+
+async function assertProbed(dist) {
+  const assets = path.join(dist, 'assets')
+  for (const name of await readdir(assets)) {
+    if (name.endsWith('.js') && (await readFile(path.join(assets, name), 'utf8')).includes(CONSTRUCT_MARK)) return
+  }
+  throw new Error(`the measurement patch is not in ${dist}: nothing there imports maplibre-gl by its package name`)
+}
+
+// Returns the tree with `dir` (the copy) and `reused`.
+export async function buildTree(spec, { repo = REPO, work = DEFAULT_WORK, log = () => {} } = {}) {
+  const tree = await describeTree(spec, { repo, work })
+  const dir = path.join(work, 'trees', tree.treeId)
+  const marker = path.join(dir, '.perf-build.json')
+  const probe = probeHash()
+  const previous = await readFile(marker, 'utf8').then(JSON.parse, () => null)
+  if (previous?.probe === probe) return { ...tree, dir, reused: true }
+
+  log(`building ${spec} (tree ${tree.treeId.slice(0, 12)})`)
+  await unpack(tree, dir)
+  const dashboard = path.join(dir, 'dashboard')
+  const packages = await linkOrInstallPackages(dashboard, repo)
+  await run(process.execPath, [SELF, '--here', dashboard], { cwd: dashboard, env: buildEnvironment(), maxBuffer: 1 << 26 })
+  await assertProbed(path.join(dashboard, 'dist'))
+  // Written last, so that an interrupted build is never taken for a finished one.
+  await writeFile(marker, `${JSON.stringify({ probe, packages, node: process.version }, null, 2)}\n`)
+  return { ...tree, dir, reused: false }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === SELF) {
+  const [first, second] = process.argv.slice(2)
+  if (first === '--here') await buildHere(second)
+  else if (!first) {
+    console.error('usage: node perf/build.mjs <ref or folder> [work folder]')
+    process.exitCode = 2
+  } else {
+    const tree = await buildTree(first, { work: second && path.resolve(second), log: console.error })
+    console.log(path.join(tree.dir, 'dashboard/dist'))
+  }
+}
