@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { freshMap } from './fresh-map.mjs'
+
+test.beforeEach(freshMap)
 
 const backendUrl = 'http://127.0.0.1:8000'
 
@@ -79,8 +82,9 @@ test('Stage IV rainfall is listed per municipio with its source health and windo
 test('river gauges layer toggles on the map without runtime errors', async ({ page }) => {
   const failures = trackRuntimeFailures(page)
   await page.goto('/map', { waitUntil: 'domcontentloaded' })
-  const toggle = page.getByRole('button', { name: /^River gauges \d+$/ })
-  await expect(toggle).toBeVisible()
+  // Until the gauges have been read the button says "…". It used to say "0" then, which this test took for the number.
+  const toggle = page.getByRole('button', { name: /^River gauges [1-9]\d*$/ })
+  await expect(toggle).toBeVisible({ timeout: 15_000 })
   await toggle.click()
   await expect(page.getByText('River gauges (NWS NWPS)')).toBeVisible()
   expect(failures, failures.join('\n')).toEqual([])
