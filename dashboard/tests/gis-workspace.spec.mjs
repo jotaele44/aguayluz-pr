@@ -626,3 +626,47 @@ test("real touch long-press opens map context actions, while ordinary tap does n
     await context.close();
   }
 });
+
+test("watershed answer uses the real 29 HUC10 list and scoped source ledgers, never sensitive locations", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openMap(page);
+  await button(page, "Workspace modes and views").click();
+  const dialog = page.getByRole("dialog", { name: "Workspace modes and views" });
+  const listed = page.waitForResponse(response => response.url().endsWith("/gis-workspace/watersheds"));
+  await dialog.getByRole("button", { name: "Watershed answer", exact: true }).click();
+  expect((await listed).ok()).toBe(true);
+  const choose = dialog.getByLabel("Choose HUC10 watershed");
+  await expect(choose.locator("option")).toHaveCount(29);
+  await choose.selectOption("HUC10:2101000701");
+  const requested = page.waitForResponse(response => decodeURIComponent(response.url()).endsWith("/gis-workspace/watersheds/HUC10:2101000701"), { timeout: 60_000 });
+  await dialog.getByRole("button", { name: "Analyze watershed" }).click();
+  const response = await requested;
+  expect(response.ok()).toBe(true);
+  const answer = await response.json();
+  expect(answer.source_denominator).toBe(22);
+  expect(answer.boundary_check.current).toBe(true);
+  const source = dialog.getByLabel("Watershed source ledger");
+  await expect(source.locator("option")).toHaveCount(answer.source_count);
+  await source.selectOption("alerts_without_seed");
+  const alerts = answer.sources.find(s => s.source === "alerts_without_seed");
+  await expect(dialog.getByText(new RegExp(`${alerts.mona_monito_approximate_alerts_excluded} approximate Mayagüez alert stand-ins`))).toBeVisible();
+  await source.selectOption("inventory_tank");
+  expect(answer.sources.find(s => s.source === "inventory_tank").inside).toBeNull();
+  await expect(dialog.getByRole("status").filter({ hasText: "Withheld · GIS-16" })).toBeVisible();
+  await expect(dialog.getByText("Not reported", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("list", { name: "Permitted record identities" })).toHaveCount(0);
+
+  await source.selectOption("utility_assets");
+  const assetRecords = dialog.getByRole("list", { name: "Permitted record identities" });
+  await expect(assetRecords).toBeVisible();
+  const locate = assetRecords.getByRole("button", { name: "Select and locate record", exact: true }).first();
+  await expect(locate).toBeEnabled({ timeout: 15_000 });
+  const rid = await locate.locator("..").locator("div").first().innerText();
+  await locate.click();
+  await expect.poll(() => page.evaluate(() => window.__gisWorkspace.store.getState().selection?.recordId)).toBe(rid);
+  const fit = dialog.getByRole("button", { name: "Show watershed on map" });
+  await expect(fit).toBeEnabled({ timeout: 15_000 });
+  await fit.click();
+  await dialog.getByRole("button", { name: "Dock this panel" }).click();
+  await expect(page.getByRole("region", { name: "Spatial tools", exact: true })).toBeVisible();
+});

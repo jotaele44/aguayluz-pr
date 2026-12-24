@@ -12,7 +12,7 @@ import { OverlayPanel, OverlayToggle, NO_INSETS, overlayToggleId, overlayPanelId
 import { ROOM, dockLimits, fitRoom } from './room'
 
 const SIDES = ['left', 'right', 'bottom']
-const SUPPORTED = new Set(['layers', 'timeline', 'analytics', 'views', 'sources'])
+const SUPPORTED = new Set(['layers', 'timeline', 'analytics', 'views', 'sources', 'tools'])
 const PANELS = REGISTRY.panels.filter(({ id }) => SUPPORTED.has(id))
 const DOCKS = (state) => state.docks
 const PANELS_STATE = (state) => state.panels

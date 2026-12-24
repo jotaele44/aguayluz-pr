@@ -138,6 +138,8 @@ export const getSystemStatus = () => getJSON('/system/status', null)
 // What this server knows about each layer of the map workspace. The first answer after a start reads every file, so it
 // gets more time than the other reads.
 export const getGisWorkspaceManifest = () => getRequiredJSON('/gis-workspace/manifest', 30_000)
+export const getGisWorkspaceWatersheds = () => getRequiredJSON('/gis-workspace/watersheds', 30_000)
+export const getGisWorkspaceWatershed = (id) => getRequiredJSON(`/gis-workspace/watersheds/${encodeURIComponent(id)}`, 60_000)
 
 export const getSourceIntelligenceSummary = () => getRequiredJSON('/source-intelligence/summary')
 export const getSourceIntelligenceDomains = () => getRequiredJSON('/source-intelligence/domains')

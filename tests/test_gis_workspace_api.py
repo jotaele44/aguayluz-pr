@@ -1342,7 +1342,8 @@ def test_a_file_that_another_program_holds_open_is_tried_again(client, home, mon
 
 def test_saving_the_settings_is_the_only_write_and_not_for_guests():
     paths = {path: set(item) for path, item in backend.app.openapi()["paths"].items() if path.startswith("/gis-workspace")}
-    assert paths == {MANIFEST: {"get"}, PREFERENCES: {"get", "post"}}
+    assert paths == {MANIFEST: {"get"}, PREFERENCES: {"get", "post"},
+                     "/gis-workspace/watersheds": {"get"}, "/gis-workspace/watersheds/{huc10}": {"get"}}
     assert not any("gis-workspace" in rule for rule in desktop_config.LAUNCHPAD["guest_guard"]["allow"])
 
 

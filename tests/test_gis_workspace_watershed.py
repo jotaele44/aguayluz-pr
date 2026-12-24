@@ -1,0 +1,95 @@
+"""Point-based watershed scope, exact receipts, and fail-closed access/identity."""
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+from aguayluz import gis_workspace_watershed as ws
+from aguayluz import hydro_inventory as hi
+
+
+def polygon(name, west, east):
+    return {"type": "Feature", "properties": {"id": name},
+            "geometry": {"type": "Polygon", "coordinates": [[[west, 0], [east, 0], [east, 3], [west, 3], [west, 0]]]}}
+
+
+IDS = {"HUC10:0000000001", "HUC10:0000000002"}
+A, B = sorted(IDS)
+INDEX = hi.PolygonIndex([polygon(A, 0, 2), polygon(B, 1, 3)])
+
+
+def sample(**overrides):
+    return {"feature_id": "public-a", "huc10": A[6:], "location_source": "usgs_nhd_flowlines", **overrides}
+
+
+def summarize(rows, points, *, method="point_in_polygon", kind="hydro", boundary=None, inventory_kind=None, permit=None):
+    return ws.summarize(
+        source="test", method=method, kind=kind, rows=rows, points=points, index=INDEX, watershed_ids=IDS,
+        inputs=[], boundary=boundary, inventory_kind=inventory_kind,
+        allowed_record=permit or (lambda _: ws.Record("streams_canals", {"flow_type": "canal/ditch"}, "canal")),
+    )
+
+
+def test_overlap_closes_source_ledger_and_records_each_other_huc():
+    result = summarize([sample(), sample(feature_id="public-b"), sample(feature_id="public-c")],
+                       [(1.5, 1), (0.5, 1), (9, 9)])
+    assert result["counts"]["in_two"] == result["counts"]["in_one"] == result["counts"]["in_none"] == 1
+    assert result["ledger"]["source"] == result["ledger"]["accounted"] == 3
+    alpha, beta = ws.answer_for([result], A)[0], ws.answer_for([result], B)[0]
+    assert alpha["inside"]["count"] == 2 and beta["inside"]["count"] == 1
+    assert alpha["inside"]["records"][0]["also_in"] == [B]
+    assert beta["inside"]["records"][0]["also_in"] == [A]
+
+
+def test_duplicate_missing_and_withheld_identities_never_leave_source():
+    result = summarize([sample(feature_id="dupe"), sample(feature_id="dupe"), sample(feature_id=None),
+                        sample(feature_id="blocked"), sample(feature_id="safe")], [(0.5, 1)] * 5,
+                       permit=lambda r: None if r["feature_id"] == "blocked" else ws.Record("dams", {}, "dam"))
+    answer = ws.answer_for([result], A)[0]
+    assert result["counts"]["unresolved"] == 3 and result["counts"]["withheld"] == 1
+    assert answer["inside"]["count"] == 1
+    assert answer["inside"]["records"][0]["record_id"] == "safe"
+    assert result["ledger"]["delta"] == 0
+
+
+def test_stale_or_conflicted_stored_placement_is_never_inside():
+    good = SimpleNamespace(current=True, boundary=lambda _: {"state": "AGREES"})
+    conflict = SimpleNamespace(current=True, boundary=lambda _: {"state": "DIFFERS_UNRESOLVED"})
+    stale = SimpleNamespace(current=False, boundary=lambda _: {"state": "AGREES"})
+    for check in (None, stale, conflict):
+        result = summarize([sample()], [(0.5, 1)], method="stored_huc10", boundary=check)
+        assert result["counts"]["unresolved"] == 1
+        assert not result["by_watershed"]
+    assert ws.answer_for([summarize([sample()], [(0.5, 1)], method="stored_huc10", boundary=stale)], A)[0]["inside"] is None
+    assert summarize([sample(huc10=B[6:])], [(0.5, 1)], method="stored_huc10", boundary=good)["counts"]["unresolved"] == 1
+    assert summarize([sample()], [(0.5, 1)], method="stored_huc10", boundary=good)["counts"]["in_one"] == 1
+
+
+def test_point_on_shape_requires_the_existing_ingest_location_source():
+    rows = [sample(feature_id="verified"), sample(feature_id="unverified", location_source="other")]
+    result = summarize(rows, [(0.5, 1)] * 2, method="point_on_shape", inventory_kind="stream")
+    assert result["counts"]["in_one"] == result["counts"]["unresolved"] == 1
+    assert ws.answer_for([result], A)[0]["inside"]["records"][0]["record_id"] == "verified"
+
+
+def test_approximate_alert_and_event_are_not_inside():
+    alert = {"alert_id": "alert", "coord_confidence": "approximate"}
+    result = summarize([alert], [(0.5, 1)], kind="alert")
+    assert result["counts"]["undetermined"] == 1 and not result["by_watershed"]
+    event = {"event_id": "event"}
+    result = summarize([event], [(0.5, 1)], kind="event")
+    assert result["counts"]["undetermined"] == 1 and not result["by_watershed"]
+
+
+def test_access_inheritance_never_treats_blocked_or_unknown_as_public():
+    config = {"layers": [
+        {"layer_id": "active", "catalog_layer_id": "active", "sensitivity_class": "PUBLIC"},
+        {"layer_id": "blocked", "catalog_layer_id": "blocked", "sensitivity_class": "PUBLIC"},
+        {"layer_id": "missing", "catalog_layer_id": "missing", "sensitivity_class": "PUBLIC"},
+        {"layer_id": "protected", "sensitivity_class": "SENSITIVE", "access_class": "PUBLIC"},
+        {"layer_id": "local", "sensitivity_class": "PUBLIC", "access_class": "PUBLIC"},
+    ]}
+    catalog = {"layers": [
+        {"layer_id": "active", "status": "active", "access_default": "PUBLIC"},
+        {"layer_id": "blocked", "status": "blocked", "access_default": "PUBLIC"},
+    ]}
+    assert ws.public_layers(config, catalog) == {"active", "local"}
