@@ -498,6 +498,28 @@ const TEXTS = {
   'tool.scenario': ['Scenario', 'Escenario'],
   'tool.watershed': ['Watershed summary', 'Resumen de una cuenca'],
 
+  // ── Workspace header and saved arrangements ──
+  'workspace.open': ['Workspace modes and views', 'Modos y vistas del mapa'],
+  'workspace.close': ['Close workspace controls', 'Cerrar controles del mapa'],
+  'workspace.description': ['Choose a mode without moving the map. Keep or restore your own arrangements.', 'Escoge un modo sin mover el mapa. Guarda o restaura tus propios ajustes.'],
+  'workspace.mode': ['Map mode', 'Modo del mapa'],
+  'workspace.basemap': ['Basemap', 'Mapa base'],
+  'workspace.mode_presets': ['Mode presets', 'Ajustes del modo'],
+  'workspace.name': ['Arrangement name', 'Nombre del ajuste'],
+  'workspace.save_view': ['Save current view', 'Guardar vista actual'],
+  'workspace.save_preset': ['Save layer preset', 'Guardar ajuste de capas'],
+  'workspace.saved_presets': ['Saved layer presets', 'Ajustes de capas guardados'],
+  'workspace.no_views': ['No saved views.', 'No hay vistas guardadas.'],
+  'workspace.no_presets': ['No saved layer presets.', 'No hay ajustes de capas guardados.'],
+  'workspace.added': ['Added to this session. Check the saving status above.', 'Añadido a esta sesión. Consulta el estado de guardado arriba.'],
+  'workspace.save_error': ['The arrangement could not be added. Check its name or remove an unused arrangement.', 'No se pudo añadir el ajuste. Verifica su nombre o elimina un ajuste que no uses.'],
+  'workspace.restored': ['Arrangement restored.', 'Se restauró el ajuste.'],
+  'workspace.restore_error': ['The arrangement is unavailable.', 'El ajuste no está disponible.'],
+  'workspace.removed': ['Arrangement removed from this session.', 'Ajuste eliminado de esta sesión.'],
+  'workspace.remove_named': ['Remove {name}', 'Eliminar {name}'],
+  'workspace.share': ['Share link', 'Enlace para compartir'],
+  'workspace.share_scope': ['Includes the map view and visible layers, not private saved arrangements, filters or time windows.', 'Incluye la vista del mapa y las capas visibles, no los ajustes privados guardados, filtros ni periodos.'],
+
   // ── Panels ──
   'panel.layers': ['Layers', 'Capas'],
   'panel.filters': ['Filters', 'Filtros'],

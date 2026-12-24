@@ -3305,7 +3305,7 @@
       "classification": "analysis",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "The map workspace: one registry of layers, modes and tools, one state, and one map that stays mounted behind the other pages from the first visit to /map. Every layer says whether its data was read, is empty or is not available and why; an unread file is never shown as a zero. GET /gis-workspace/manifest names each layer's files, counts, dates and gaps. The cards of the older map (MapCards.jsx) switch the layers for now.",
+      "rationale": "The map workspace: one registry of layers, modes and tools, one state, and one map that stays mounted behind the other pages from the first visit to /map. Every layer says whether its data was read, is empty or is not available and why; an unread file is never shown as a zero. GET /gis-workspace/manifest names each layer's files, counts, dates and gaps. The workspace header exposes registered mode and basemap choices, mode presets, saved views, layer presets and share links. The cards of the older map (MapCards.jsx) still switch individual layers.",
       "backend": {
         "files": [
           "server/backend/gis_workspace_api.py",
@@ -3348,6 +3348,7 @@
           "dashboard/src/components/gis-workspace/data/layerReader.js",
           "dashboard/src/components/gis-workspace/data/recordTarget.js",
           "dashboard/src/components/gis-workspace/data/useLayerData.js",
+          "dashboard/src/components/gis-workspace/frame/WorkspaceControls.jsx",
           "dashboard/src/components/gis-workspace/frame/overlayParts.js",
           "dashboard/src/components/gis-workspace/frame/room.js",
           "dashboard/src/components/gis-workspace/host/WorkspaceHost.jsx",
@@ -3454,7 +3455,7 @@
       "classification": "operator",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "The map keeps the layers, the filters and the view a person chose, in the user workspace when the app has one and in the browser otherwise; a Guest's choices last until the page is closed. It saves by itself, so there is nothing to press. POST /gis-workspace/preferences is the only write of the workspace and needs the API key when one is set.",
+      "rationale": "The map keeps the layers, the filters and the view a person chose, in the user workspace when the app has one and in the browser otherwise; a Guest's choices last until the page is closed. The visible saved-view and preset controls update the canonical store and it saves by itself; the header also reports why storage is unavailable. POST /gis-workspace/preferences is the only write of the workspace and needs the API key when one is set.",
       "backend": {
         "files": [
           "server/backend/gis_workspace_api.py",
@@ -3481,6 +3482,7 @@
           "/map"
         ],
         "components": [
+          "dashboard/src/components/gis-workspace/frame/WorkspaceControls.jsx",
           "dashboard/src/components/gis-workspace/state/persistence.js",
           "dashboard/src/components/gis-workspace/state/session.js",
           "dashboard/src/components/gis-workspace/state/WorkspaceProvider.jsx",

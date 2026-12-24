@@ -11,6 +11,7 @@ import { useToast } from '@/components/ui/use-toast'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { MapApiProvider, WorkspaceDataProvider, useDrawnFeatures } from '@/components/gis-workspace/data/WorkspaceData'
 import { recordTarget } from '@/components/gis-workspace/data/recordTarget'
+import WorkspaceControls from '@/components/gis-workspace/frame/WorkspaceControls'
 import { NO_INSETS, sameInsets } from '@/components/gis-workspace/frame/overlayParts'
 import { cameraOf } from '@/components/gis-workspace/host/camera'
 import { HOME_EXTENT } from '@/components/gis-workspace/host/extent'
@@ -285,6 +286,7 @@ function MapView({ active, isOpen, openingKey }) {
 
   return (
     <MapApiProvider api={api}>
+      <WorkspaceControls active={active && isOpen} />
       <div className="ayl-map-host" data-testid="map-backdrop">
         {/* Not before the stored arrangement is known, or the map would open in one place and jump to another. */}
         {isOpen && (

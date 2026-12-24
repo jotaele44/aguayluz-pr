@@ -312,3 +312,47 @@ test("the outlines and names of the municipios are there without the network", a
   // The one address outside is the street map that is switched on.
   expect([...outside].filter((host) => !host.endsWith("tile.openstreetmap.org"))).toEqual([]);
 });
+
+test("workspace header selects a registered mode without moving the map and restores saved arrangements", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openMap(page);
+  await atRest(page);
+  const camera = await view(page);
+  await page.evaluate(() => { window.originalCanvas = window.__gisWorkspace.map.getCanvas(); });
+
+  const trigger = button(page, "Workspace modes and views");
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Workspace modes and views" });
+  await expect(dialog).toBeVisible();
+  const mode = dialog.getByLabel("Map mode");
+  await expect(mode).toHaveValue("overview");
+  await expect(mode.locator('option[value="land_use"]')).toBeDisabled();
+  await expect(dialog.getByText("Land use: This repository has no land-use data.")).toBeVisible();
+
+  await mode.selectOption("hydrology");
+  await expect(mode).toHaveValue("hydrology");
+  await expect.poll(() => page.evaluate(() => window.__gisWorkspace.store.getState().mode)).toBe("hydrology");
+  await atRest(page);
+  expect(await view(page)).toEqual(camera);
+  expect(await page.evaluate(() => window.__gisWorkspace.map.getCanvas() === window.originalCanvas)).toBe(true);
+  await dialog.getByRole("button", { name: "Surface water", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => {
+    const { store } = window.__gisWorkspace;
+    return store.select.layers(store.getState()).filter((layer) => layer.visible).map((layer) => layer.id).sort();
+  })).toEqual(["ponds_lakes", "river_gauges", "streams_canals", "waterbodies", "watersheds"].sort());
+
+  await dialog.getByLabel("Arrangement name").fill("Hydrology review");
+  await dialog.getByRole("button", { name: "Save current view" }).click();
+  await expect(dialog.getByRole("button", { name: "Hydrology review", exact: true })).toBeVisible();
+  await expect.poll(async () => (await stored(request)).views?.find(({ name }) => name === "Hydrology review")?.mode).toBe("hydrology");
+  await mode.selectOption("overview");
+  await dialog.getByRole("button", { name: "Hydrology review", exact: true }).click();
+  await expect(mode).toHaveValue("hydrology");
+  await dialog.getByRole("button", { name: "Remove Hydrology review" }).click();
+  await expect(dialog.getByRole("button", { name: "Hydrology review", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await go(page, "Assets", "/assets");
+  await expect(trigger).toHaveCount(0);
+});
