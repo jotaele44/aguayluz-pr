@@ -14,6 +14,7 @@ from collections.abc import Callable
 from functools import cache
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import pytest
 import yaml
@@ -329,7 +330,8 @@ def test_outlines_name_the_publisher_of_their_shapes():
     for layer_id in drawn:
         layer = LAYERS[layer_id]
         assert _words(SOURCES[layer["dataset_id"]]["authority"].replace("_", " ")) <= _words(layer["source_authority"]), layer_id
-    assert "census.gov" in _text("scripts/build_pr_geo_boundaries.py")
+    asked = re.findall(r"https://\S+", _text("scripts/build_pr_geo_boundaries.py"))
+    assert {urlsplit(address).hostname for address in asked} == {"www2.census.gov"}
     for layer_id in ("municipios", "barrios", "municipio_status"):
         assert "Census Bureau" in LAYERS[layer_id]["source_authority"], layer_id
     for item_id in ("drought_footprint", "municipio_status/drought"):

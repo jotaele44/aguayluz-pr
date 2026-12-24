@@ -21,7 +21,16 @@ const run = promisify(execFile)
 const SELF = fileURLToPath(import.meta.url)
 
 export const REPO = path.resolve(path.dirname(SELF), '../..')
-export const DEFAULT_WORK = path.join(os.tmpdir(), 'aguayluz-perf')
+
+// Where the system keeps what a program can make again, for this account only. The shared folder for
+// temporary files will not do: finished builds are used again, and another account could put one there.
+export function cacheFolder(platform = process.platform, env = process.env, home = os.homedir()) {
+  if (platform === 'darwin') return path.join(home, 'Library/Caches')
+  const named = platform === 'win32' ? env.LOCALAPPDATA : env.XDG_CACHE_HOME
+  if (named && path.isAbsolute(named)) return named
+  return path.join(home, platform === 'win32' ? 'AppData/Local' : '.cache')
+}
+export const DEFAULT_WORK = path.join(cacheFolder(), 'aguayluz-perf')
 
 // `main` is always the branch and `./main` always the folder: guessing from what
 // happens to exist would let a stray folder change what is measured.
