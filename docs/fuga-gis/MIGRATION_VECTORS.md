@@ -419,7 +419,9 @@ None of these belongs to the pilot. They are listed so that they are not lost. A
 |---|---|
 | One macOS entry in the desktop build, so there is no separate build for Intel Macs | T1 `.github/workflows/desktop-build.yml:33` |
 | The incident ledger is written into the application's own folder, not into the user workspace | T1 `server/backend/monitoring_incident_ledger.py:11` |
-| The package finds `config/` relative to its own source file. In an installed copy that is the wrong place | T1 `src/aguayluz/__init__.py:12-14`, read in the code |
+| The package finds `config/` and `schemas/` relative to its own source file, which is one folder too high in the packaged app. `/cave-karst/summary` answers 500 there, `/hydromet/sources` lists no source, and `/environmental-exposure/*`, `/hydromet/river-rise` and `/water-use/estimates` fail or miss parts. The map's own routes are not affected | T1 `src/aguayluz/__init__.py:12-14`; the first two asked on 2026-12-24 of the Linux app that CI built for pull request 539, the others of a build from this branch |
+| 284 of the monitoring sites belong to an organisation called `DEMOTEST_WQX` in the Water Quality Portal. They repeat sites of the USGS | T1 `data/utility_assets.jsonl`, counted on 2026-12-24 |
+| The positions of the PRASA tanks, pump stations, plants and intakes come from an openly published layer of May 2020. The USGS says of its own 2020 data on the plants and wells of PRASA, positions included, that they "are not publicly available owing to restrictions (sensitivity concern)". The page `/hydro-inventory` shows them today, and the pilot draws them as PUBLIC | T1 `config/hydro_inventory_sources.v1.json:185-189`. T2 `docs/PRASA_PRODUCTION_OSINT_LEDGER_2026-11-14.md:67-71` |
 | Nothing writes the data file of the single-file export, so an export has no data | T1 `dashboard/src/lib/api.js:4-9`; `dashboard/package.json:9`. T2 `docs/MATURITY_AUDIT.md:53`, `:120` |
 | The GIS catalogue has nine layers and none of the hydrologic ones | T1 `config/gis_layer_catalog.yaml:20-120` |
 | No route serves the 991 natural features; only a test reads the file | T1 `tests/test_schemas.py:267-273` |

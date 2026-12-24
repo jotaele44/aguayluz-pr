@@ -142,7 +142,7 @@ Numbers in brackets are lines of the file in the column head. All fields of the 
 | Rule | Fields |
 |---|---|
 | Never missing | `producer_repo dataset_id layer_id layer_version group_id source_authority geometry_types crs bbox feature_count located_count placement_counts data_available access_class sensitivity_class evidence_class identity_semantics applicable_modes certification_state`, and one of `source_url` or `provenance` |
-| Null only when the data could not be read | `bbox feature_count located_count`; then `data_available` is `false` and `unavailable_reason` says why |
+| Null only when the data could not be read | `feature_count located_count`; then `data_available` is `false` and `unavailable_reason` says why. `bbox` is null then too, and also when the data was read and holds nothing that can be drawn |
 | Always the same value | `identity_semantics: CANDIDATE_NOT_IDENTITY`, `certification_state: OPEN` |
 | May be empty, and is then named in the layer's `contract_gaps` | Every other field. For the two alert layers this includes the catalogue's missing `precision_max_zoom` |
 | Never filled, named once in the manifest's own `contract_gaps` | `domain logical_sha256 status source_record_id coverage_scope valid_from valid_to retrieved_at_utc render_style interaction_contract` |
@@ -154,7 +154,7 @@ Numbers in brackets are lines of the file in the column head. All fields of the 
 - A `feature_count` of null would fail the 1.0 layer schema, which asks for a whole number. This is one reason why the manifest does not claim conformity.
 - Values also pass the stricter copy of the layer schema in `spiderweb-pr`: ids and versions are not empty, `last_refresh` is a date-time (T1 `spiderweb-pr/schemas/federation_spatial_layer_v1.schema.json:9`, `:15`).
 - The catalogue's own `data_available` is not enough. The server sets it when a layer has a loader, not when it has data (T1 `server/backend/gis_wiring.py:139-140`). Two inventory routes answer with an empty collection when their file is missing (T1 `server/backend/hydro_inventory_api.py:300-301`, `:339-340`). The manifest checks the data.
-- `gis_workspace_layers.json` stores the window size, the features drawn and the time beside each scale range it sets. The mirrored catalogue keeps its zoom limits at null until they are measured (T1 `config/gis_layer_catalog.yaml:10`).
+- No scale range is set in `gis_workspace_layers.json` today. One that is set has the window size, the features drawn and the time beside it. The mirrored catalogue keeps its zoom limits at null until they are measured (T1 `config/gis_layer_catalog.yaml:10`).
 
 ### 4.2 Which contract each repository can use today
 
@@ -357,7 +357,7 @@ Everything in the store is kept except `selection`, `group`, `mapOnly` and `stat
 | Part of the port | Definition |
 |---|---|
 | Interface | `createPersistence({ session, fetchImpl, storage })` → `{ kind, canWrite, reason, load(), save(snapshot) }`; `kind` is `file` or `browser` |
-| Read | `GET /gis-workspace/preferences` → `enabled`, `reason` (null or `no_user_workspace`), `preferences`, `saved_at` |
+| Read | `GET /gis-workspace/preferences` → `enabled`, `reason` (null, `no_user_workspace` or `stored_file_unusable`), `preferences`, `saved_at` |
 | Write | `POST` on the same address, behind the existing key check: `{ "contract_version": "aguayluz.gis-workspace-preferences/1.0", "preferences": { "version": 1, … } }` |
 | Refused | 413 above 256 KiB; 422 for invalid content, more than 8 levels or an unknown top-level key; 409 without a user workspace |
 | Browser storage key | `aguayluz.gis-workspace.v1` |
@@ -434,6 +434,7 @@ Frozen on 2026-12-23. A later correction keeps the number and gets a date and a 
 
 ### 11.1 Corrections
 
+- 2026-12-24, before any receipt was written. No requirement changed. §4 and §10 now say what the finished server does: when `bbox` is null, that no scale range is set, and the second reason for missing settings.
 - 2026-12-23, before any receipt was written. P-45 to P-48 were added: the approved plan and the handoff ask for them, and the first list left them out. P-02, P-13 and P-43 were made more exact. No requirement was dropped or weakened.
 
 ## 12. The 20 gates
