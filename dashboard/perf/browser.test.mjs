@@ -45,8 +45,9 @@ describe.skipIf(problem)('in a real browser', { timeout: 30_000 }, () => {
   beforeAll(async () => {
     server = createServer((request, response) => {
       asked.push(`${request.method} ${request.url}`)
-      const answer = answers.get(request.url) ?? ((_, other) => other.writeHead(204).end())
-      answer(request, response)
+      const answer = answers.get(request.url)
+      if (typeof answer === 'function') answer(request, response)
+      else response.writeHead(204).end()
     })
     await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve) })
     base = `http://127.0.0.1:${server.address().port}`
