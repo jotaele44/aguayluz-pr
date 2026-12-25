@@ -1,0 +1,88 @@
+# Experimental qualification-only workflow. This trial PR must not be merged.
+name: FUGA Linux native qualification
+on:
+  pull_request:
+    branches: [dot/fuga-gen0-continuation-20261224]
+    paths:
+      - 'desktop/pyinstaller.spec'
+      - 'tests/qualification/**'
+      - '.github/workflows/fuga-linux-native-qualification.yml'
+      - 'tests/test_linux_native_qualification.py'
+permissions:
+  contents: read
+jobs:
+  native-linux:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/fuga-linux-native-qualification-20261225'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '22'
+      - name: Admit isolated Linux native toolchain
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          mkdir -p "$RUNNER_TEMP/fuga-native-receipts"
+          git rev-parse HEAD HEAD^{tree} HEAD:data > "$RUNNER_TEMP/fuga-native-receipts/source-head.txt"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-gi python3-venv gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-soup-3.0 libwebkit2gtk-4.1-0 xvfb xauth x11-utils imagemagick iproute2 util-linux dbus-daemon
+          dpkg-query -W python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-soup-3.0 libwebkit2gtk-4.1-0 xvfb > "$RUNNER_TEMP/fuga-native-receipts/os-deps.txt"
+          /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/fuga-native-venv"
+          "$RUNNER_TEMP/fuga-native-venv/bin/python" -m pip install --no-cache-dir -r server/backend/requirements.txt -r requirements-desktop.txt pyinstaller pytest pillow
+          "$RUNNER_TEMP/fuga-native-venv/bin/python" -m pip freeze > "$RUNNER_TEMP/fuga-native-receipts/pip-freeze.txt"
+          "$RUNNER_TEMP/fuga-native-venv/bin/python" -c 'import gi; gi.require_version("Gtk", "3.0"); gi.require_version("WebKit2", "4.1"); gi.require_version("Soup", "3.0"); import webview.platforms.gtk'
+      - name: Verify native qualification harness
+        run: |
+          "$RUNNER_TEMP/fuga-native-venv/bin/python" -m pytest --noconftest tests/test_linux_native_qualification.py -q
+      - name: Build locked same-origin frontend
+        working-directory: dashboard
+        env:
+          VITE_API_BASE: ''
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Freeze Linux GTK qualification bundle
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          PRII_LINUX_GTK_NATIVE: '1'
+          PRII_GTK_TYPELIB_DIR: /usr/lib/x86_64-linux-gnu/girepository-1.0
+          PRII_CONSOLE: '1'
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/fuga-native-venv/bin/python" - <<'PY'
+          import json, os, pathlib
+          pathlib.Path("config/build-identity.json").write_text(json.dumps({
+              "git_sha": os.environ["EXPECTED_HEAD"],
+              "schema_version": "aguayluz.build-identity/v1",
+              "source": "github-actions",
+          }))
+          PY
+          "$RUNNER_TEMP/fuga-native-venv/bin/python" -m PyInstaller desktop/pyinstaller.spec --distpath "$RUNNER_TEMP/fuga-native-dist" --workpath "$RUNNER_TEMP/fuga-native-build" --noconfirm
+          bundle="$RUNNER_TEMP/fuga-native-dist/PRII-AGUAYLUZ"
+          sha256sum "$bundle/PRII-AGUAYLUZ" "$bundle/_internal/gi_typelibs/"{WebKit2-4.1,JavaScriptCore-4.1,Soup-3.0,WebKit2WebExtension-4.1}.typelib > "$RUNNER_TEMP/fuga-native-receipts/package-sha256.txt"
+      - name: Open actual frozen native Guest window offline
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          # Ephemeral runner only: separate network namespace, loopback up; run
+          # the display and application unprivileged, with no default route.
+          sudo unshare --net -- /bin/bash -c '
+            set -euo pipefail
+            ip link set lo up
+            exec runuser -u "$1" -- dbus-run-session -- xvfb-run -a -s "-screen 0 1440x1000x24 -nolisten tcp" "$2" "$3" --exe "$4" --repo "$5" --out "$6" --expected-head "$7"
+          ' _ "$USER" "$RUNNER_TEMP/fuga-native-venv/bin/python" "$GITHUB_WORKSPACE/tests/qualification/linux_native_window_check.py" "$RUNNER_TEMP/fuga-native-dist/PRII-AGUAYLUZ/PRII-AGUAYLUZ" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/fuga-native-receipts" "$EXPECTED_HEAD"
+      - name: Preserve native qualification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: fuga-linux-native-qualification
+          path: ${{ runner.temp }}/fuga-native-receipts/
+          if-no-files-found: warn
