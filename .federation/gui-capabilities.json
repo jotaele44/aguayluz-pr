@@ -3305,18 +3305,34 @@
       "classification": "analysis",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "The map workspace: one registry of layers, modes and tools, one state, and one map that stays mounted behind the other pages from the first visit to /map. Every layer says whether its data was read, is empty or is not available and why; an unread file is never shown as a zero. GET /gis-workspace/manifest names each layer's files, counts, dates and gaps. The cards of the older map (MapCards.jsx) switch the layers for now.",
+      "rationale": "The map workspace: one registry of layers, modes and tools, one state, and one map that stays mounted behind the other pages from the first visit to /map. Every layer says whether its data was read, is empty or is not available and why; an unread file is never shown as a zero. GET /gis-workspace/manifest names each layer's files, counts, dates and gaps. The workspace header exposes registered mode and basemap choices, mode presets, saved views, layer presets and share links. The registry layer manager exposes each registered layer, search, favourites, group actions, style, scale, source status and class/text/field filters. All modes read registered class and filtered feature counts; the overview retains its compact sections with actual counts, per-layer stand-in counts, shared swatches and extra visible registry layers. Timeline controls apply date windows and report read-record date tallies. The analytical panel reads the same filtered features, selects a chart class, pages records and inspects canonical selection; it does not open a second renderer. The source panel reads the canonical workspace manifest. A non-modal overlay rail mounts the same controls into persisted side/bottom docks using the room decision and real keyboard/pointer resize controls; on a phone it shows a single sheet. Map context actions use existing hit resolution, including a named-municipio area filter, and scoped map-only/keyboard/touch controls; no new geometry authority. The read-only watershed answer lists 29 HUC10 outlines and 22 fixed source denominators, uses the existing source loaders, simplified point index and current boundary check, withholds protected and unresolved records, and uses the same workspace record identities and class registry in the UI. The scoped watershed answer and renderer import the same static class definitions; the client reconciles per-layer class identities/counts before enabling matching visible record selection.",
       "backend": {
         "files": [
           "server/backend/gis_workspace_api.py",
           "src/aguayluz/gis_workspace.py",
-          "config/gis_workspace_layers.json"
+          "src/aguayluz/gis_workspace_watershed.py",
+          "config/gis_workspace_layers.json",
+          "config/gis_workspace_watershed_classes.json"
         ],
         "endpoints": [
-          "GET /gis-workspace/manifest"
+          "GET /gis-workspace/manifest",
+          "GET /gis-workspace/watersheds",
+          "GET /gis-workspace/watersheds/{huc10}"
         ],
         "symbols": [
           "server/backend/gis_workspace_api.py:workspace_manifest",
+          "server/backend/gis_workspace_api.py:workspace_watersheds",
+          "server/backend/gis_workspace_api.py:workspace_watershed",
+          "src/aguayluz/gis_workspace_watershed.py:Record",
+          "src/aguayluz/gis_workspace_watershed.py:public_layers",
+          "src/aguayluz/gis_workspace_watershed.py:asset_records",
+          "src/aguayluz/gis_workspace_watershed.py:linked_records",
+          "src/aguayluz/gis_workspace_watershed.py:inventory_records",
+          "src/aguayluz/gis_workspace_watershed.py:inventory_method",
+          "src/aguayluz/gis_workspace_watershed.py:unavailable",
+          "src/aguayluz/gis_workspace_watershed.py:summarize",
+          "src/aguayluz/gis_workspace_watershed.py:answer_for",
+          "src/aguayluz/gis_workspace_watershed.py:point_binding",
           "src/aguayluz/gis_workspace.py:LayerReading",
           "src/aguayluz/gis_workspace.py:WorkspaceConfigError",
           "src/aguayluz/gis_workspace.py:alert_layer",
@@ -3330,7 +3346,9 @@
           "src/aguayluz/gis_workspace.py:point_of",
           "src/aguayluz/gis_workspace.py:shape_extent",
           "src/aguayluz/gis_workspace.py:shape_record_id",
-          "src/aguayluz/gis_workspace.py:time_range"
+          "src/aguayluz/gis_workspace.py:time_range",
+          "src/aguayluz/gis_workspace_watershed.py:validate_classes",
+          "src/aguayluz/gis_workspace_watershed.py:class_id_of"
         ]
       },
       "frontend": {
@@ -3348,6 +3366,15 @@
           "dashboard/src/components/gis-workspace/data/layerReader.js",
           "dashboard/src/components/gis-workspace/data/recordTarget.js",
           "dashboard/src/components/gis-workspace/data/useLayerData.js",
+          "dashboard/src/components/gis-workspace/frame/WorkspaceControls.jsx",
+          "dashboard/src/components/gis-workspace/frame/WatershedPanel.jsx",
+          "dashboard/src/components/gis-workspace/frame/LayerManager.jsx",
+          "dashboard/src/components/gis-workspace/frame/RegisteredLegend.jsx",
+          "dashboard/src/components/gis-workspace/frame/TimelinePanel.jsx",
+          "dashboard/src/components/gis-workspace/frame/AnalysisPanel.jsx",
+          "dashboard/src/components/gis-workspace/frame/SourcePanel.jsx",
+          "dashboard/src/components/gis-workspace/frame/WorkspaceDocks.jsx",
+          "dashboard/src/components/gis-workspace/frame/MapContextMenu.jsx",
           "dashboard/src/components/gis-workspace/frame/overlayParts.js",
           "dashboard/src/components/gis-workspace/frame/room.js",
           "dashboard/src/components/gis-workspace/host/WorkspaceHost.jsx",
@@ -3387,7 +3414,9 @@
           "dashboard/src/components/AssetMap.jsx",
           "dashboard/src/components/MapCards.jsx",
           "dashboard/src/pages/MapPage.jsx",
-          "dashboard/src/lib/read-failures.js"
+          "dashboard/src/lib/read-failures.js",
+          "dashboard/src/components/gis-workspace/data/watershedScope.js",
+          "dashboard/src/components/gis-workspace/data/watershedArea.js"
         ],
         "discoverability": [
           "dashboard/src/components/layout/Sidebar.jsx"
@@ -3396,7 +3425,9 @@
       "tests": {
         "backend": [
           "tests/test_gis_workspace.py",
-          "tests/test_gis_workspace_api.py"
+          "tests/test_gis_workspace_api.py",
+          "tests/test_gis_workspace_watershed.py",
+          "tests/test_gis_workspace_watershed_api.py"
         ],
         "contract": [
           "tests/test_gui_parity.py"
@@ -3441,7 +3472,9 @@
           "dashboard/src/components/gis-workspace/state/workspaceStore.test.js",
           "dashboard/src/components/MapCards.test.jsx",
           "dashboard/src/pages/MapPage.test.jsx",
-          "dashboard/src/lib/read-failures.test.js"
+          "dashboard/src/lib/read-failures.test.js",
+          "dashboard/src/components/gis-workspace/data/watershedScope.test.js",
+          "dashboard/src/components/gis-workspace/data/watershedArea.test.js"
         ],
         "e2e": [
           "dashboard/tests/gis-workspace.spec.mjs",
@@ -3454,7 +3487,7 @@
       "classification": "operator",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "The map keeps the layers, the filters and the view a person chose, in the user workspace when the app has one and in the browser otherwise; a Guest's choices last until the page is closed. It saves by itself, so there is nothing to press. POST /gis-workspace/preferences is the only write of the workspace and needs the API key when one is set.",
+      "rationale": "The map keeps the layers, the filters and the view a person chose, in the user workspace when the app has one and in the browser otherwise; a Guest's choices last until the page is closed. The visible saved-view and preset controls update the canonical store and it saves by itself; the header also reports why storage is unavailable. POST /gis-workspace/preferences is the only write of the workspace and needs the API key when one is set.",
       "backend": {
         "files": [
           "server/backend/gis_workspace_api.py",
@@ -3481,6 +3514,7 @@
           "/map"
         ],
         "components": [
+          "dashboard/src/components/gis-workspace/frame/WorkspaceControls.jsx",
           "dashboard/src/components/gis-workspace/state/persistence.js",
           "dashboard/src/components/gis-workspace/state/session.js",
           "dashboard/src/components/gis-workspace/state/WorkspaceProvider.jsx",

@@ -150,7 +150,7 @@ describe('a layer that cannot be shown', () => {
     show()
     expect(screen.queryByText('Barrios', { selector: 'span' })).not.toBeInTheDocument()
     fireEvent.click(button('Barrios'))
-    const problem = (await screen.findByText('Barrios', { selector: 'span' })).parentElement
+    const problem = (await screen.findByText('Barrios', { selector: 'span.text-red-300' })).parentElement
     expect(problem).toHaveTextContent('Could not load. The source answered with error 503.')
 
     server['/barrios.geojson'] = SERVER['/barrios.geojson']
@@ -214,12 +214,59 @@ describe('the legend', () => {
   it('lists the kinds that are on the map now', async () => {
     show()
     await screen.findByText('4/4')
-    const kinds = () => within(legend()).getAllByRole('group').map((group) => group.querySelector('summary').textContent)
+    const kinds = () => Array.from(legend().querySelectorAll('[data-legend-title]')).map((title) => title.textContent)
     expect(kinds()).toEqual(['Power assets', 'Water infrastructure', 'Water monitoring sites', 'Service events'])
     fireEvent.click(button('Power 1'))
     expect(kinds()).toEqual(['Water infrastructure', 'Water monitoring sites', 'Service events'])
     // The event is drawn at its asset, which is not its own place.
     expect(within(legend()).getByText('Ring: approximate place')).toBeInTheDocument()
+  })
+
+  it('starts the compact legend folded at phone width and exposes an accessible 44px toggle', async () => {
+    const original = window.innerWidth
+    vi.stubGlobal('innerWidth', 390)
+    try {
+      show()
+      const toggle = within(legend()).getByRole('button', { name: 'Map legend' })
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(document.getElementById(toggle.getAttribute('aria-controls'))).not.toBeVisible()
+      fireEvent.click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      await waitFor(() => expect(within(legend()).getByText('Power assets', { exact: true })).toBeVisible())
+      fireEvent.click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    } finally {
+      vi.stubGlobal('innerWidth', original)
+    }
+  })
+
+  it('counts filtered classes from the real shared data, and reflects registry color and size changes', async () => {
+    show({ on: ['barrios'] })
+    await screen.findByText('4/4')
+    const title = within(legend()).getByText('Power assets', { exact: true })
+    const group = title.closest('details')
+    expect(group.querySelector('summary')).toHaveTextContent('1')
+    fireEvent.click(group.querySelector('summary'))
+    const row = within(group).getByText('Other power assets').parentElement
+    expect(row).toHaveTextContent('1')
+    const municipios = Array.from(legend().querySelectorAll('details')).find((entry) => entry.querySelector('summary')?.textContent.startsWith('Municipios'))
+    await waitFor(() => expect(municipios.querySelector('summary')).toHaveTextContent('2'))
+    fireEvent.click(municipios.querySelector('summary'))
+    act(() => store.actions.setLayerStyle('municipios', { color: '#ff00ff', size: 2 }))
+    const mark = municipios.querySelector('li button [aria-hidden="true"]')
+    expect(mark).toHaveStyle({ backgroundColor: '#ff00ff', width: '20px' })
+    const barrios = Array.from(legend().querySelectorAll('details')).find((entry) => entry.querySelector('summary')?.textContent.startsWith('Barrios'))
+    await waitFor(() => expect(barrios.querySelector('summary')).toHaveTextContent('1'))
+    act(() => store.actions.setLayerFilter('power_assets', { text: 'no matching record' }))
+    expect(within(legend()).getByText('Power assets', { exact: true }).parentElement).toHaveTextContent('0')
+    expect(within(legend()).queryByText('Other power assets')).not.toBeInTheDocument()
+  })
+
+  it('shows a distinct count for approximate records rather than counting a second source', async () => {
+    show()
+    await screen.findByText('4/4')
+    const ring = within(legend()).getByText('Ring: approximate place').parentElement.parentElement
+    expect(within(ring).getByText('Service events').parentElement).toHaveTextContent('1')
   })
 
   it('explains alerts and gauges only while they are shown', async () => {

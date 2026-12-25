@@ -42,7 +42,7 @@ function Inner({ workspace }) {
         data-instant={instant ? 'true' : undefined}
         style={{ paddingLeft }}
       >
-        <div className="ayl-chrome ayl-header flex items-center gap-3 px-3 py-2 border-b border-slate-800 bg-slate-900/80 shrink-0">
+        <header className="ayl-chrome ayl-header flex items-center gap-3 px-3 py-2 border-b border-slate-800 bg-slate-900/80 shrink-0">
           <div className="ayl-brand flex shrink-0 items-center gap-3">
             <button
               type="button"
@@ -61,11 +61,11 @@ function Inner({ workspace }) {
           </div>
           {/* The workspace draws its own controls in here (gis-workspace/shell.js). */}
           {onMap && <div ref={setHeaderSlot} data-testid="gw-header" className="ayl-header-slot flex-1 min-w-0" />}
-        </div>
+        </header>
 
-        <div className="ayl-chrome ayl-strip shrink-0">
+        <section className="ayl-chrome ayl-strip shrink-0" aria-label="System status summary">
           <StatsBar />
-        </div>
+        </section>
         <main {...scrollRegion()} className={`flex-1 min-h-0 ${onMap ? 'overflow-hidden' : 'overflow-auto'}`}>
           <Suspense fallback={<PageFallback />}>
             <Outlet />

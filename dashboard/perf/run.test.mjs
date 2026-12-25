@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, readdirSync } from 'node:fs'
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
@@ -28,6 +28,15 @@ describe('parseOptions', () => {
     const ids = (only) => parseOptions(['--only', only]).measures.map(({ id }) => id)
     expect(ids('pan_zoom')).toEqual(['pan_zoom.median', 'pan_zoom.p95'])
     expect(ids('heap, layer_activation.alerts')).toEqual(['layer_activation.alerts', 'heap'])
+  })
+
+  it('keeps the common registry-workspace default and admits explicit candidate-only measures', () => {
+    const options = parseOptions(['--profile', 'workspace', '--only', 'cold_start,pan_zoom'])
+    expect(options.profile).toBe('workspace')
+    expect(options.measures.map(({ id }) => id)).toEqual(['cold_start', 'pan_zoom.median', 'pan_zoom.p95'])
+    expect(parseOptions(['--profile', 'workspace', '--only', 'mode_switch,time_step,panel_resize']).measures.map(({ id }) => id)).toEqual(['mode_switch', 'time_step', 'panel_resize'])
+    expect(parseOptions(['--profile', 'workspace']).measures.some(({ candidateOnly }) => candidateOnly)).toBe(false)
+    expect(() => parseOptions(['--profile', 'workspace', '--only', 'selection'])).toThrow('no driver')
   })
 
   it('refuses what it does not know', () => {
@@ -192,7 +201,7 @@ describe('a run', () => {
   ], world(changes))
 
   beforeEach(async () => {
-    root = await mkdtemp(path.join(os.tmpdir(), 'perf-run-'))
+    root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'perf-run-')))
     steps = []
     homes = []
     for (const side of ['old', 'new']) {
@@ -217,7 +226,7 @@ describe('a run', () => {
       ...base, ...candidate, ...candidate, ...base,
       'stop all servers', 'close browser',
     ])
-    expect(existsSync(path.join(root, 'work', `run-${process.pid}`))).toBe(false)
+    expect(readdirSync(path.join(root, 'work')).filter((name) => name.startsWith('run-'))).toEqual([])
     expect(process.listenerCount('SIGTERM')).toBe(listeners)
   })
 
@@ -334,7 +343,7 @@ describe('a run', () => {
     const createStage = (options) => ({ ...world().createStage(options), warmUp: async () => { throw new Error('the server ended') } })
     await expect(go({ createStage }, '--runs', '1')).rejects.toThrow(/^the server ended$/)
     expect(steps).toEqual(['stop all servers', 'close browser'])
-    expect(existsSync(path.join(root, 'work', `run-${process.pid}`))).toBe(false)
+    expect(readdirSync(path.join(root, 'work')).filter((name) => name.startsWith('run-'))).toEqual([])
 
     await writeFile(path.join(root, 'old/data/utility_assets.jsonl'), '{"asset_id":"X"}\n')
     await expect(go({}, '--runs', '1')).rejects.toThrow('the data has no position for PWR00008')

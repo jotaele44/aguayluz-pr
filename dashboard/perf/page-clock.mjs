@@ -7,7 +7,13 @@
 //   hidden   { layer, filter }: features that must no longer be returned
 //   tiles    true: every tile in view must have loaded
 //   text     strings that must be readable inside the element `within`
-// Everything about the map is judged at MapLibre's `idle` event, never between two:
+//   sourceFeatures { sourceId: exact count }: GeoJSON sources must hold the timed result and be loaded
+//   control  { selector, attribute, value }: DOM control has the expected value/attribute
+//   frame    { selector, width }: measured uncovered frame geometry, in CSS pixels
+//   startEvent { type, selector?, key? }: capture the specific real change/keypress (default click)
+//   finishAt "frame": layout-only measures finish at two consecutive matching animation frames
+//   retainView true: the original map instance and camera must remain unchanged
+// Everything about drawn map data is judged at MapLibre's `idle` event, never between two:
 // before `idle` some tiles or a fade can still be missing on screen.
 
 export function installPageClock(ready) {
@@ -51,12 +57,22 @@ export function installPageClock(ready) {
 
   // What the map still lacks, in words, for the message of a measure that times out.
   const lacking = (map, condition, features) => {
-    const { hidden, tiles } = condition
+    const { hidden, tiles, control, frame, sourceFeatures } = condition
     const few = Object.entries(leastOf(condition)).filter(([layer, least]) => features[layer] < least)
+    const sourceLacks = Object.entries(sourceFeatures ?? {}).flatMap(([id, expected]) => {
+      const actual = map.getStyle()?.sources?.[id]?.data?.features?.length
+      return actual === expected && map.isSourceLoaded(id) ? [] : [`${id} has ${actual ?? 'unavailable'} of ${expected} source features, or is still loading`]
+    })
+    const element = control && document.querySelector(control.selector)
+    const value = element && (control.attribute ? element.getAttribute(control.attribute) : element.value)
+    const width = frame && document.querySelector(frame.selector)?.getBoundingClientRect().width
     return [
       ...few.map(([layer, least]) => (features[layer] ? `${layer} draws ${features[layer]} of at least ${least} features` : `${layer} is not drawn`)),
       ...(hidden && count(map, hidden.layer, hidden.filter) > 0 ? [`${hidden.layer} still draws what was hidden`] : []),
       ...(tiles && !map.areTilesLoaded() ? ['tiles are still loading'] : []),
+      ...sourceLacks,
+      ...(control && value !== control.value ? ['the timed control did not reach its requested value'] : []),
+      ...(frame && (!Number.isFinite(width) || Math.abs(width - frame.width) > 1) ? ['the uncovered frame did not reach its requested width'] : []),
     ]
   }
 
@@ -93,20 +109,49 @@ export function installPageClock(ready) {
     let features = {}
     let left = ['the map has not been idle']
     let unread = condition.text ?? []
+    let observed = null
+    const originalMap = currentMap()
+    const camera = (map) => {
+      const center = map.getCenter()
+      return [center.lng, center.lat, map.getZoom(), map.getBearing(), map.getPitch()]
+    }
+    const originalCamera = condition.retainView ? camera(originalMap) : null
+    const originalCanvas = condition.retainView ? originalMap.getCanvas() : null
+    const originalSources = condition.sourceFeatures && Object.fromEntries(Object.keys(condition.sourceFeatures).map((id) => [id, originalMap.getStyle()?.sources?.[id]?.data?.features?.length ?? null]))
     const look = () => {
-      features = featuresOf(currentMap(), condition)
-      return lacking(currentMap(), condition, features)
+      const map = currentMap()
+      features = featuresOf(map, condition)
+      const left = lacking(map, condition, features)
+      if (originalCamera && (map !== originalMap || map.getCanvas() !== originalCanvas || camera(map).some((v, i) => Math.abs(v - originalCamera[i]) > 1e-7))) {
+        left.push('the workspace replaced its map or moved its camera')
+      }
+      if (!left.length && (condition.sourceFeatures || condition.frame || originalCamera)) {
+        observed = {
+          ...(condition.sourceFeatures && { sourceFeaturesBefore: originalSources, sourceFeatures: Object.fromEntries(Object.keys(condition.sourceFeatures).map((id) => [id, map.getStyle().sources[id].data.features.length])) }),
+          ...(condition.frame && { frameWidth: document.querySelector(condition.frame.selector).getBoundingClientRect().width }),
+          ...(originalCamera && { retainedMapAndCamera: true, retainedCanvas: true }),
+        }
+      }
+      return left
     }
     const isRead = () => readAt !== null || !condition.text
 
-    perf.begin = () => { start = performance.now() }
+    const { type = 'click', selector, key } = condition.startEvent ?? {}
+    if (!['click', 'change', 'keydown'].includes(type)) throw new Error('unsupported timing start event: ' + type)
+    const begin = (event) => {
+      if (selector && !event.target?.closest?.(selector)) return
+      if (key && event.key !== key) return
+      start ??= event.timeStamp
+      window.removeEventListener(type, begin, true)
+    }
+    perf.begin = () => { start = performance.now(); window.removeEventListener(type, begin, true) }
     if (start === null) {
       // Such a condition would hold at the first `idle` after the click, whatever the
       // click did. Tiles are different: they are always loaded until the map moves.
       if (!condition.tiles && !look().length && !(condition.text && unreadable(condition).length)) {
         throw new Error('what the measure waits for is there before it starts')
       }
-      window.addEventListener('click', (event) => { start ??= event.timeStamp }, { capture: true, once: true })
+      window.addEventListener(type, begin, true)
     }
     perf.status = () => (start === null ? ['the clock was not started'] : [
       ...(drawnAt === null ? left : []),
@@ -115,7 +160,8 @@ export function installPageClock(ready) {
     perf.run = orLost(new Promise((resolve) => {
       const finish = () => {
         if (drawnAt === null || !isRead()) return
-        resolve({ start, stop: Math.max(drawnAt, readAt ?? 0), drawnAt, readAt, features })
+        window.removeEventListener(type, begin, true)
+        resolve({ start, stop: Math.max(drawnAt, readAt ?? 0), drawnAt, readAt, features, ...(observed && { observed }) })
       }
       const check = (at) => {
         if (start === null || at < start) return
@@ -125,7 +171,20 @@ export function installPageClock(ready) {
         onIdle.delete(check)
         finish()
       }
-      onIdle.add(check)
+      if (condition.finishAt === 'frame') {
+        // Dock geometry is a layout change, not a new map source; the full-viewport
+        // canvas may not redraw. Require two consecutive animation frames at target.
+        let matches = 0
+        const frame = () => {
+          if (start === null) return requestAnimationFrame(frame)
+          left = look()
+          matches = left.length ? 0 : matches + 1
+          if (matches < 2) return requestAnimationFrame(frame)
+          drawnAt = performance.now()
+          finish()
+        }
+        requestAnimationFrame(frame)
+      } else onIdle.add(check)
       const read = () => {
         if (start !== null) unread = unreadable(condition)
         if (start === null || unread.length) return requestAnimationFrame(read)

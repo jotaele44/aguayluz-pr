@@ -46,7 +46,7 @@ export function createPointer() {
  * `registry`: the workspace's. `getInsets()`: what covers the map now. `history`: `{ back, forward, canBack,
  * canForward }`. `pointer`: from `createPointer`.
  */
-export function createMapApi({ map, registry, pickAt, getFeatures, getInsets, history, pointer }) {
+export function createMapApi({ map, registry, pickAt, watershedsAt, getFeatures, getInsets, history, pointer }) {
   const show = (extent) => {
     if (!extent) return false
     const [west, south, east, north] = extent
@@ -70,6 +70,7 @@ export function createMapApi({ map, registry, pickAt, getFeatures, getInsets, hi
     canForward: history.canForward,
     /** The records at a point of the map, `[x, y]` in px, topmost first, as `onSelect` of the map gives them. */
     pickAt,
+    watershedsAt,
     /** Where the pointer is, `[lon, lat]` or null. `useMapPointer` follows it. */
     get pointer() {
       return pointer.get()

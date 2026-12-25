@@ -234,3 +234,30 @@ describe('AssetMap — spatial tools', () => {
     expect(opener).toHaveFocus()
   })
 })
+
+describe('AssetMap — one-step Escape handling', () => {
+  it('cancels an active tool before a preview, leaves selection alone when neither is open, and unregisters on unmount', () => {
+    const escapeRef = { current: null }
+    const onContextMenu = vi.fn()
+    const { map, store, unmount } = renderMap({
+      escapeRef, onContextMenu, data: { service_events: [event('EVT_1', 20)] },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Spatial tools' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Measure' }))
+    expect(screen.getByRole('button', { name: 'Measure' })).toHaveAttribute('aria-pressed', 'true')
+    act(() => map.fire('contextmenu', { ...at(20, 10), originalEvent: { preventDefault: vi.fn() } }))
+    expect(onContextMenu).not.toHaveBeenCalled()
+    act(() => expect(escapeRef.current()).toBe(true))
+    expect(screen.getByRole('button', { name: 'Measure' })).toHaveAttribute('aria-pressed', 'false')
+
+    act(() => store.actions.select({ layerId: 'service_events', recordType: 'event', recordId: 'EVT_1', featureId: 'EVT_1' }))
+    move(map, 20)
+    expect(screen.getByRole('complementary')).toBeInTheDocument()
+    act(() => expect(escapeRef.current()).toBe(true))
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+    expect(escapeRef.current()).toBe(false)
+    expect(store.getState().selection?.recordId).toBe('EVT_1')
+    unmount()
+    expect(escapeRef.current).toBeNull()
+  })
+})

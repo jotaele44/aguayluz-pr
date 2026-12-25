@@ -1,13 +1,14 @@
 // The data of every layer, read when it is asked for and kept. Only the provider in WorkspaceData.jsx calls this;
 // panels use the hooks there.
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
-import { getGisWorkspaceManifest } from '../../../lib/api.js'
+import { getGisWorkspaceManifest, getGisWorkspaceWatershed } from '../../../lib/api.js'
 import { reasonOf, readFailure } from '../../../lib/read-failures.js'
 import { REGISTRY } from '../registry/index.js'
 import { useWorkspace } from '../state/WorkspaceProvider.jsx'
 import { READ_NAMES, readOptions, readsOf } from './layerData.js'
 import { createLayerReader } from './layerReader.js'
+import { pointAreaPlan, verifyPointArea } from './watershedArea.js'
 
 const layersOf = (state, select) => select.layers(state)
 
@@ -30,6 +31,37 @@ function outcome({ data, dataUpdatedAt, error, isSuccess }, path) {
   if (error) return { answer: data, reason: reasonOf(error) }
   const reason = isSuccess && path ? readFailure(path, dataUpdatedAt) : null
   return { answer: reason ? undefined : data, reason }
+}
+
+function usePointArea({ active, area, manifest, answers, failures }) {
+  const enabled=active && area?.type==='watershed' && /^HUC10:\d{10}$/.test(area.id)
+  const scope=useQuery({
+    queryKey:['gis-workspace','watershed-point-area',area?.id ?? null],
+    queryFn:()=>getGisWorkspaceWatershed(area.id), enabled, staleTime:0, retry:false,
+  })
+  const doc=scope.isFetching || scope.isError ? null : scope.data
+  const sourceManifest=manifest.error ? null : manifest.manifest
+  const plan=useMemo(()=>enabled ? pointAreaPlan(area,doc,sourceManifest) : null,[enabled,area,doc,sourceManifest])
+  const assets=failures.assets?undefined:answers.assets, alerts=failures.alerts?undefined:answers.alerts
+  const springs=failures['hydro:spring']?undefined:answers['hydro:spring']
+  const dams=failures['hydro:dam']?undefined:answers['hydro:dam']
+  const gauges=failures['hydro:gauge']?undefined:answers['hydro:gauge']
+  const inputs=useMemo(()=>({assets,alerts,'hydro:spring':springs,'hydro:dam':dams,'hydro:gauge':gauges}),[assets,alerts,springs,dams,gauges])
+  const [checked,setChecked]=useState(null)
+  useEffect(()=>{
+    if (!plan) return undefined
+    let current=true
+    verifyPointArea(plan,inputs).then(index=>{if(current)setChecked({plan,inputs,index})},
+      ()=>{if(current)setChecked({plan,inputs,index:{}})})
+    return ()=>{current=false}
+  },[plan,inputs])
+  const matched=plan && checked?.plan===plan && checked.inputs===inputs ? checked.index : null
+  return useMemo(()=>({
+    index:matched ?? undefined, areaVerified:Boolean(plan),
+    status:area?.type!=='watershed'?'inactive':!enabled?'unavailable':scope.isPending||scope.isFetching|| (plan&&!matched)?'checking':
+      matched&&Object.keys(matched).length?'scoped':'unavailable',
+    layerIds:matched?Object.keys(matched):[],
+  }),[matched,plan,area?.type,enabled,scope.isPending,scope.isFetching])
 }
 
 /**
@@ -80,8 +112,10 @@ export function useLayerData({ active, requested, areaIndex }) {
     return retries.current.get(layerId)
   }, [])
 
+  const pointArea=usePointArea({active,area,manifest,answers,failures})
   const { entries, features, time: inForce } = read({
-    layers, mode, time, area, statuses, answers, failures, fetching, manifest, wanted, areaIndex, retryOf,
+    layers, mode, time, area:area?.type==='watershed'&&!areaIndex&&!pointArea.areaVerified?null:area, statuses, answers, failures, fetching, manifest, wanted,
+    areaIndex:areaIndex ?? pointArea.index, retryOf,
   })
-  return { entries, features, time: inForce, manifest }
+  return { entries, features, time: inForce, manifest, pointArea }
 }

@@ -142,6 +142,16 @@ describe('MapPage — the map is the backdrop', () => {
     await waitFor(() => expect(screen.getByTestId('asset-map')).toHaveTextContent('0 of 10 assets mapped · 4 without geometry'))
   })
 
+  it('labels the existing coverage denominator inventory-wide when a watershed is selected', async () => {
+    layOut(DESKTOP)
+    await renderPage()
+    mapIsReady()
+    await act(async () => window.__gisWorkspace.store.actions.setAreaFilter({ type: 'watershed', id: 'HUC10:2101000504', name: 'Loíza' }))
+    await waitFor(() => expect(screen.getByTestId('asset-map')).toHaveTextContent('Inventory-wide · 0 of 10 assets mapped'))
+    await act(async () => window.__gisWorkspace.store.actions.setAreaFilter(null))
+    await waitFor(() => expect(screen.getByTestId('asset-map')).not.toHaveTextContent('Inventory-wide'))
+  })
+
   it('does not call a number 0 before it is known, or when it cannot be read', async () => {
     layOut(DESKTOP)
     let arrive
@@ -245,6 +255,20 @@ describe('MapPage — what is kept between visits', () => {
     const counted = ['/assets.geojson', '/events', '/alerts.geojson', '/hydromet/gauges.geojson']
     await waitFor(() => expect(requests.map(([, path]) => path)).toEqual(expect.arrayContaining(counted)))
     expect(screen.queryByTestId('asset-map')).not.toBeInTheDocument()
+  })
+
+  it('does not open a disconnected map after its readiness timer or a late preference reply', async () => {
+    vi.useFakeTimers()
+    let arrive
+    server['/gis-workspace/preferences'] = () => new Promise((resolve) => { arrive = resolve })
+    const view = openPage()
+    await act(async () => {})
+    expect(screen.queryByTestId('asset-map')).not.toBeInTheDocument()
+    view.unmount()
+    await act(() => vi.advanceTimersByTimeAsync(1500))
+    await act(async () => arrive(kept({ mode: 'hazards', camera: PONCE })))
+    expect(seen.map).toBeNull()
+    expect(requests.filter(([method]) => method === 'POST')).toEqual([])
   })
 
   it('asks for the stored state, which the map waits for, before it asks for data', async () => {

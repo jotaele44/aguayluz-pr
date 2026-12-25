@@ -22,8 +22,9 @@ import time
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
@@ -32,7 +33,9 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from aguayluz import gis_workspace as gw
+from aguayluz import gis_workspace_watershed as ws
 from aguayluz import hydro_inventory as hi
+from aguayluz import hydro_watershed as hw
 from aguayluz.hydromet import store
 from server.backend import drought_ops_api, gis_wiring, hydro_inventory_api, hydromet_api
 from server.backend import main as legacy
@@ -585,6 +588,287 @@ def workspace_manifest() -> JSONResponse:
     with _manifest_lock:
         readings = _readings({layer["layer_id"]: layer for layer in config["layers"]})
     return JSONResponse(gw.build_manifest(config, gis_wiring.gis_catalog(), readings))
+
+
+
+# --- Watershed answers: read-only, fail closed and source-local -------------------------------
+
+
+def _watershed_bytes(root: Path, path: Path, *, jsonl: bool = False) -> tuple[Any, dict[str, Any]]:
+    """Hash exactly the bytes parsed; a changing file is not a verified snapshot."""
+    name = f"data/{path.relative_to(root).as_posix()}"
+    with path.open("rb") as handle:
+        before = os.fstat(handle.fileno())
+        payload = handle.read()
+        after = os.fstat(handle.fileno())
+    if (before.st_mtime_ns, before.st_size, before.st_ino) != (after.st_mtime_ns, after.st_size, after.st_ino):
+        raise _NoData(f"{name} changed while it was being read.")
+    if jsonl:
+        doc = [json.loads(line, parse_constant=_no_such_number) for line in payload.decode("utf-8").splitlines() if line.strip()]
+        if not all(isinstance(row, dict) for row in doc):
+            raise ValueError("not a list of records")
+    else:
+        doc = json.loads(payload, parse_constant=_no_such_number)
+    receipt = {"path": name, "byte_sha256": sha256(payload).hexdigest(), "bytes": len(payload),
+               "file_modified_at": datetime.fromtimestamp(before.st_mtime, timezone.utc).isoformat()}
+    return doc, receipt
+
+
+def _watershed_shapes() -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    root = hydro_inventory_api.DATA_DIR
+    document, receipt = _watershed_bytes(root, root / "geo" / "pr_watersheds.geojson")
+    shapes = [f for f in document["features"] if f["properties"]["level"] == "huc10"]
+    ids = [f["properties"]["id"] for f in shapes]
+    if (len(shapes) != 29 or len(set(ids)) != 29
+            or any(not isinstance(i, str) or not i.startswith("HUC10:") or len(i) != 16 or not i[6:].isdigit() for i in ids)
+            or any(gw.shape_extent(f["geometry"]) is None or f["geometry"]["type"] not in ("Polygon", "MultiPolygon") for f in shapes)):
+        raise _NoData("The simplified HUC10 layer does not contain 29 distinct usable polygons.")
+    # Exercise the existing index on the exact shapes before claiming readiness.
+    hi.PolygonIndex(shapes)
+    return shapes, receipt
+
+
+def _watershed_list(shapes: list[dict[str, Any]], receipt: dict[str, Any]) -> dict[str, Any]:
+    layer = next(entry for entry in _config()["layers"] if entry["layer_id"] == "watersheds")
+    return {
+        "contract_version": ws.CONTRACT, "certification_state": "OPEN",
+        "statement": ws.STATEMENT, "simplified_polygons": True,
+        "layer_version": layer["layer_version"], "watershed_input": receipt,
+        "watersheds": [{"id": f["properties"]["id"], "name": f["properties"]["name"],
+                       "geometry_type": f["geometry"]["type"], "bbox": gw.shape_extent(f["geometry"])[1]}
+                      for f in sorted(shapes, key=lambda f: f["properties"]["id"])],
+        "source_denominator": 4 + len(ws.INVENTORY_TYPES),
+    }
+
+
+def _watershed_corpus(path: Path, served: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    rows, receipt = _watershed_bytes(legacy.DATA, path, jsonl=True)
+    # Never pair stale startup objects with the hash of a newly replaced file.
+    if rows != served:
+        raise _NoData("Server-held records do not match the exact source bytes; reload the data before using this answer.")
+    return rows, receipt
+
+
+def _watershed_boundary() -> tuple[hw.BoundaryCheck | None, dict[str, Any]]:
+    root = hydro_inventory_api.DATA_DIR
+    try:
+        check = hw.load_boundary_check(root / hi.HYDRO_DIR, data_dir=root,
+                                       sha256_of=lambda path: hw.file_sha256(path) if path.resolve().is_relative_to(root.resolve()) else None)
+        if check is None:
+            return None, {"current": False, "reason": "Full-resolution boundary check missing."}
+        document, receipt = _watershed_bytes(root, check.file.path)
+        names = [i["path"] for i in check.inputs]
+        required = {"data/geo/pr_watersheds.geojson", "data/hydro/ingest_surface_receipt.json", "data/hydro/claims_usgs_sites.jsonl"}
+        required.update(f"data/hydro/{hi.FEATURES_FILE.format(kind)}" for kind in ws.INVENTORY_TYPES
+                        if ws.inventory_method(kind) == "stored_huc10")
+        rows = document["rows"]
+        if (not required <= set(names) or len(set(names)) != len(names)
+                or any(not str(name).startswith("data/") for name in names)
+                or len(check.rows) != len(rows)
+                or any(row.get("state") not in hw.BOUNDARY_STATES for row in rows)):
+            raise _NoData("Full-resolution check inputs or identities are incomplete.")
+        if receipt["byte_sha256"] != check.file.byte_sha256:
+            raise _NoData("Boundary check changed during read.")
+        # The full-resolution source already publishes these global totals; never
+        # return its sensitive rows or per-type boundary breakdown from this route.
+        totals = check.header.get("counts", {}).get("total", {})
+        listed = Counter(row["state"] for row in rows)
+        if (totals.get("located") != sum(totals.get(state, 0) for state in hw.BOUNDARY_STATES)
+                or any(totals.get(state, 0) != listed[state] for state in hw.BOUNDARY_STATES if state != "AGREES")):
+            raise _NoData("Boundary verdict totals do not reconcile.")
+        return check, {"current": check.current, "generated_at": check.header.get("generated_at"),
+                       "input": receipt, "total_verdicts": totals,
+                       "inputs_current": check.current,
+                       "inputs": [{"path": i["path"], "byte_sha256": i["byte_sha256"],
+                                   "matches_committed_file": i.get("matches_committed_file")}
+                                  for i in check.inputs if str(i.get("path", "")).startswith("data/")]}
+    except (_NoData, *_UNREADABLE):
+        return None, {"current": False, "reason": "Full-resolution boundary check unavailable."}
+
+
+def _watershed_ambiguous(rows: Iterable[dict[str, Any]], field: str) -> frozenset[str]:
+    counts = Counter(r.get(field) for r in rows if isinstance(r.get(field), str))
+    return frozenset(key for key, n in counts.items() if n > 1)
+
+
+def _watershed_sources(shapes: list[dict[str, Any]], shape_receipt: dict[str, Any],
+                       boundary: hw.BoundaryCheck | None, boundary_info: dict[str, Any]) -> list[dict[str, Any]]:
+    index = hi.PolygonIndex(shapes)
+    ids = {f["properties"]["id"] for f in shapes}
+    config, allowed = _config(), ws.public_layers(_config(), gis_wiring.gis_catalog())
+    sources: list[dict[str, Any]] = []
+    shape_key = shape_receipt["byte_sha256"]
+
+    def compute(source: str, method: str, kind: str, rows: list[dict[str, Any]],
+                inputs: list[dict[str, Any]], point: Callable[[], Iterable[gw.Point | None]],
+                permit: Callable[[dict[str, Any]], ws.Record | None], **extra: Any) -> dict[str, Any]:
+        # Exact source hashes and access inputs are evaluated above the cache.
+        # A live window changes its row identity set even when the file is unchanged.
+        key = (shape_key, tuple((i["path"], i["byte_sha256"], i["file_modified_at"]) for i in inputs),
+               tuple(sorted(allowed)), boundary_info.get("input", {}).get("byte_sha256"),
+               boundary_info.get("current"), extra.get("seed_rows_excluded", 0),
+               extra.get("ambiguous_ids"), tuple(r.get(ws.ID_FIELD[kind]) for r in rows) if source == "live_events" else None)
+        return _remembered("watershed:" + source, key, lambda: ws.summarize(
+            source=source, method=method, kind=kind, rows=rows, points=point(),
+            allowed_record=permit, index=index, watershed_ids=ids, inputs=inputs,
+            boundary=boundary, **extra,
+        ))
+
+    def add(source: str, method: str, kind: str, reader: Callable[[], dict[str, Any]]) -> None:
+        try:
+            sources.append(reader())
+        except (_NoData, *_UNREADABLE) as error:
+            # Do not expose raw filesystem paths or failing record identities.
+            logger.warning("watershed source %s unavailable (%s)", source, type(error).__name__)
+            sources.append(ws.unavailable(source, method, kind, "Source missing, unreadable, stale or not reconciled."))
+
+    assets: list[dict[str, Any]] | None = None
+    assets_input: dict[str, Any] | None = None
+    asset_permit = ws.asset_records(config, allowed)
+
+    def read_assets() -> dict[str, Any]:
+        nonlocal assets, assets_input
+        rows, receipt = _watershed_corpus(legacy.DATA / "utility_assets.jsonl", legacy._assets)
+        result = compute("utility_assets", "point_in_polygon", "asset", rows, [receipt],
+                         lambda: (gw.point_of(r) for r in rows), asset_permit)
+        assets, assets_input = rows, receipt
+        return result
+
+    add("utility_assets", "point_in_polygon", "asset", read_assets)
+    allowed_assets = {r["asset_id"] for r in (assets or []) if isinstance(r.get("asset_id"), str) and asset_permit(r) is not None}
+    allowed_assets.difference_update(_watershed_ambiguous(assets or [], "asset_id"))
+
+    def read_alerts() -> dict[str, Any]:
+        if assets_input is None:
+            raise _NoData("Asset access linkage is not verified.")
+        raw, receipt = _watershed_corpus(legacy.DATA / "alert_events.jsonl", legacy._alerts)
+        rows = [r for r in raw if not gw.is_placeholder_alert(r)]
+        return compute("alerts_without_seed", "point_in_polygon", "alert", rows, [receipt, assets_input],
+                       lambda: (gw.point_of(r, "longitude", "latitude") for r in rows),
+                       ws.linked_records("alert", allowed, allowed_assets), seed_rows_excluded=len(raw) - len(rows))
+
+    add("alerts_without_seed", "point_in_polygon", "alert", read_alerts)
+
+    # Keep the two committed event files distinct. The optional live file has its
+    # same one-hour window as the canonical served event list, but is not in the 22.
+    events: dict[str, tuple[list[dict[str, Any]], dict[str, Any]] | None] = {}
+    paths = list(legacy._EVENT_SOURCE_PATHS)
+    if legacy._live_event_path.is_file():
+        paths.append(legacy._live_event_path)
+    for path in paths:
+        source = "live_events" if path == legacy._live_event_path else path.stem
+        try:
+            rows, receipt = _watershed_corpus(path, legacy._load_jsonl(path))
+            if source == "live_events":
+                cutoff = datetime.now(timezone.utc) - timedelta(hours=1)
+                rows = [r for r in rows if (dt := legacy._parse_dt(r.get("start_time"))) is not None and dt >= cutoff]
+                receipt["window_hours"] = 1
+            events[source] = (rows, receipt)
+        except (_NoData, *_UNREADABLE):
+            events[source] = None
+    ambiguous_events = _watershed_ambiguous((r for part in events.values() if part for r in part[0]), "event_id")
+    for source in ("service_events", "aee_incidents", *(["live_events"] if "live_events" in events else [])):
+        def read_events(source: str = source) -> dict[str, Any]:
+            part = events.get(source)
+            if part is None or assets is None or assets_input is None:
+                raise _NoData("Event or asset access linkage is not verified.")
+            rows, receipt = part
+            return compute(source, "point_in_polygon", "event", rows, [receipt, assets_input],
+                           lambda: gw.event_points(rows, assets), ws.linked_records("event", allowed, allowed_assets),
+                           ambiguous_ids=ambiguous_events)
+        add(source, "point_in_polygon", "event", read_events)
+
+    # Use the canonical inventory loader. Its receipt's upper feature count is
+    # the actual feature-row denominator; a lost stream tile must not look empty.
+    try:
+        inventory = _inventory()
+        root = hydro_inventory_api.DATA_DIR
+        receipt_doc, inventory_input = _watershed_bytes(root, root / hi.HYDRO_DIR / hi.RECEIPT_FILE)
+        if receipt_doc != inventory["receipt"]:
+            raise _NoData("Inventory receipt differs from held data.")
+        ambiguous_hydro = _watershed_ambiguous(inventory["features"], "feature_id")
+    except (_NoData, *_UNREADABLE):
+        inventory = None
+
+    for inventory_kind in ws.INVENTORY_TYPES:
+        source = "inventory_" + inventory_kind
+        method = ws.inventory_method(inventory_kind)
+        def read_inventory(kind: str = inventory_kind, source: str = source, method: str = method) -> dict[str, Any]:
+            if inventory is None:
+                raise _NoData("Canonical inventory unavailable.")
+            folder = root / hi.HYDRO_DIR
+            paths = sorted(folder.glob("features_stream_*.jsonl")) if kind == "stream" else [folder / hi.FEATURES_FILE.format(kind)]
+            if not paths:
+                raise _NoData("Inventory type files missing.")
+            rows: list[dict[str, Any]] = []
+            inputs = [inventory_input]
+            for path in paths:
+                part, receipt = _watershed_bytes(root, path, jsonl=True)
+                rows.extend(part)
+                inputs.append(receipt)
+            served = [r for r in inventory["features"] if r.get("feature_type") == kind]
+            upper = receipt_doc.get("coverage", {}).get(kind, {}).get("features_upper")
+            if rows != served or len(rows) != upper:
+                raise _NoData("Inventory feature rows do not reconcile to the held data and receipt.")
+            return compute(source, method, "hydro", rows, inputs, lambda: (gw.point_of(r) for r in rows),
+                           ws.inventory_records(kind, allowed), inventory_kind=kind, ambiguous_ids=ambiguous_hydro)
+        add(source, method, "hydro", read_inventory)
+
+    return sources
+
+
+def _watershed_classes() -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """The same static class artifact imported by the frontend registry."""
+    path = CONFIG_PATH.parent / "gis_workspace_watershed_classes.json"
+    try:
+        with path.open("rb") as handle:
+            before = os.fstat(handle.fileno())
+            payload = handle.read()
+            after = os.fstat(handle.fileno())
+        if (before.st_mtime_ns, before.st_size, before.st_ino) != (after.st_mtime_ns, after.st_size, after.st_ino):
+            return None, None
+        document = json.loads(payload, parse_constant=_no_such_number)
+        ws.validate_classes(document)
+        return document, {"contract_version": ws.CLASS_CONTRACT,
+                          "path": "config/gis_workspace_watershed_classes.json",
+                          "byte_sha256": sha256(payload).hexdigest(), "bytes": len(payload),
+                          "file_modified_at": datetime.fromtimestamp(before.st_mtime, timezone.utc).isoformat()}
+    except (_NoData, *_UNREADABLE):
+        return None, None
+
+
+@router.get("/gis-workspace/watersheds")
+def workspace_watersheds() -> JSONResponse:
+    """The names, identities and provenance of the 29 simplified HUC10 outlines."""
+    try:
+        return JSONResponse(_watershed_list(*_watershed_shapes()), headers={"Cache-Control": "no-store"})
+    except (_NoData, *_UNREADABLE):
+        raise HTTPException(503, "Simplified HUC10 source unavailable.") from None
+
+
+@router.get("/gis-workspace/watersheds/{huc10}")
+def workspace_watershed(huc10: str) -> JSONResponse:
+    """Per-source, access-scoped watershed evidence; no cross-source total."""
+    try:
+        shapes, receipt = _watershed_shapes()
+        document = _watershed_list(shapes, receipt)
+    except (_NoData, *_UNREADABLE):
+        raise HTTPException(503, "Simplified HUC10 source unavailable.") from None
+    wanted = huc10 if huc10.startswith("HUC10:") else f"HUC10:{huc10}"
+    selected = next((r for r in document.pop("watersheds") if r["id"] == wanted), None)
+    if selected is None:
+        raise HTTPException(404, "Unknown HUC10.")
+    # Serialize with the existing manifest cache; no second source or geometry engine.
+    with _manifest_lock:
+        boundary, boundary_info = _watershed_boundary()
+        sources = _watershed_sources(shapes, receipt, boundary, boundary_info)
+    classes, class_receipt = _watershed_classes()
+    document.update(watershed=selected, sources=ws.answer_for(sources, wanted, classes), boundary_check=boundary_info,
+                    source_count=len(sources), source_totals_are_not_additive=True,
+                    class_basis="shared_static_map_registry; scoped_source_record_classes_not_current_map_filters",
+                    class_registry=class_receipt,
+                    sensitivity_policy="GIS-16 open; protected, unregistered and unresolved facility-linked rows withheld.")
+    return JSONResponse(document, headers={"Cache-Control": "no-store"})
 
 
 # --- Saved view settings -------------------------------------------------------------------------------------

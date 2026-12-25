@@ -80,12 +80,14 @@ Open **Spatial tools** on the Map page:
 
 ## GIS workspace (`/gis-workspace/*`)
 
-Two documents for the map workspace: what each layer holds, and how a person arranged the map.
+Repository-local documents for the map workspace: layer evidence, saved arrangements, and a scoped watershed answer.
 They are this repository's own, not mirrored from spiderweb-pr.
 
 | Endpoint | What it does |
 |---|---|
 | `GET /gis-workspace/manifest` | One record per map layer: what it holds, where it comes from, what is not known about it. |
+| `GET /gis-workspace/watersheds` | Lists the 29 simplified HUC10 outlines by identity, name, extent and exact file SHA-256. |
+| `GET /gis-workspace/watersheds/{huc10}` | Read-only source-separated point-based evidence for one HUC10. An absent or invalid HUC10 is not a zero. |
 | `GET /gis-workspace/preferences` | The saved layout and view choices, or null and why. |
 | `POST /gis-workspace/preferences` | Replaces them. It needs the API key when one is set, and a Guest may not call it. |
 
@@ -198,6 +200,48 @@ field how many layers fill it.
   pump stations, treatment plants, wastewater plants, intakes and wells. Some or all of their positions
   come from a layer of PRASA facilities that HORNE LLP published for everyone in May 2020, while the USGS
   keeps such positions back because of restrictions. The owner of this repository has to decide about them.
+
+### Scoped watershed answer (FUGA GEN0, certification OPEN)
+
+The list and answer carry `gis-workspace-watershed/1.0`, source bytes, modification time and
+simplified watershed-layer version. The answer describes 22 fixed source denominators
+plus the optional canonical recent live-incident source. It never adds source ledgers.
+The answer uses the existing point index, inventory receipt, served-record readers and full-resolution
+boundary check. A stored placement with a missing, stale or contradictory check is unresolved, not inside.
+The committed point-on-shape anchor is used for streams, canals and wetlands; this is not clipped area.
+A HUC10 is not a flow path and being in the same watershed is never exposure.
+
+The source-wide ledger includes withheld and unresolved buckets; the count inside is only
+the permitted, known records in this HUC10. A source with no available or cleared answer has
+`inside: null`, not zero. A stand-in never establishes watershed membership. The Mona/Monito
+diagnostic counts only artificial Mayagüez alert points excluded from membership.
+
+GIS-16 is not cleared: protected inventory categories, unregistered map identities and possible
+facility overlaps or sensitive/unknown asset links are withheld. No response carries raw rows,
+coordinates, names of protected records, or their record IDs. Public record IDs and limited
+class inputs are classified by the same static registry artifact used by the existing renderer.
+The answer includes the artifact byte SHA-256 and contract version, per-layer class counts and
+record class identities; missing or invalid class evidence is unavailable, not zero. These are
+scoped source-record classes, not counts after the current map filters or visibility choices.
+The UI independently reconciles the class identities and counts against its registry, and selects
+only an already visible matching canonical map record of the same class. In the dock, an explicit
+map-pick action queries just the pre-existing rendered HUC10 hit fill; an overlapping result
+requires a choice, and no hit is not a watershed answer. This does not establish placement of any
+source record. The bounded public point filter can be explicitly applied to the chosen HUC10.
+For power assets, water monitoring sites, hazard/other alerts, springs, dams and inventory gauges,
+an admitted row carries an optional `point_sha256`: SHA-256 of its two IEEE-754 binary64 point
+coordinates in big-endian order. It is emitted only after access, identity and point-placement
+admission, never for a stand-in, protected record or source point-on-shape. The client verifies the
+source ledger, class identities/counts, watershed version/hash and matching single-source
+manifest SHA-256 (including the linked asset source for alerts), then verifies each admitted
+record ID, class and point binding against its existing map features. A missing, stale,
+malformed, duplicated or inconsistent layer stays unfiltered, not a known zero. A verified
+empty list is zero admitted IDs, not a claim of full coverage. A persisted area stores only its
+HUC10 identity, not membership; it is revalidated when opened. Facility, event and shape layers
+without this complete point binding remain unchanged, explicitly disclosed in the scope UI.
+The existing coverage denominator is marked inventory-wide, not a watershed count.
+This is not a release or full P-21 qualification. The standalone offline export does not
+synthesize a missing answer.
 
 ### Saved settings
 

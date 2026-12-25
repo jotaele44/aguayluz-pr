@@ -2,6 +2,7 @@
 // alerts, two layers can draw the same municipio, and a shape can lie in several tiles: each record counts once.
 import { featuresAt } from '../../pin-info'
 import { sameSelection, selectionOf } from '../state/selection.js'
+import { REGISTRY } from '../registry/index.js'
 
 /** The kinds of things there are to find, in the order that decides a click: the smallest target comes first. */
 export const PICK_ORDER = ['pin', 'bubble', 'line', 'area', 'municipio']
@@ -30,6 +31,14 @@ export function createPointing({ map, runtime, shapeRecordsOf }) {
   return {
     find,
     hitsOf,
+    /** The registered transparent fill belongs only to this explicit tool. */
+    watershedsAt(point) {
+      const pickLayer = REGISTRY.tools.find(({ id }) => id === 'watershed')?.pickLayer
+      if (!pickLayer) return []
+      return [...new Set(featuresAt(map, point, [pickLayer])
+        .filter(({ properties }) => properties?.level === 'huc10' && /^HUC10:\d{10}$/.test(properties.id))
+        .map(({ properties }) => properties.id))].sort()
+    },
     /** What a click on a point is about, `{ kind, found }`, or null. */
     targetAt(point) {
       for (const kind of PICK_ORDER) {
