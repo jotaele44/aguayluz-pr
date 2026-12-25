@@ -825,3 +825,90 @@ test("1024px desktop legacy assets table is capped by the shared map room floor"
   await expect.poll(() => page.locator(".ayl-map-frame").evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(300);
   await expect(button(page, "Close navigation")).toBeVisible();
 });
+
+test("watershed area filters only verified public point identities and fails closed on missing scope", async ({ page, request }) => {
+  test.setTimeout(240_000);
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/]|localhost[:/])/, route=>route.abort());
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openMap(page);
+  const pointIds = () => page.evaluate(() => {
+    const source = window.__gisWorkspace.map.getStyle()?.sources?.["src-power_assets"];
+    return Array.isArray(source?.data?.features) ? source.data.features.map(f => f.properties.asset_id) : null;
+  });
+  await expect.poll(async () => (await pointIds())?.length ?? 0).toBeGreaterThan(0);
+  const before = await pointIds();
+  const camera = await view(page);
+  await button(page, "Workspace modes and views").click();
+  const dialog = page.getByRole("dialog", { name: "Workspace modes and views" });
+  await dialog.getByRole("button", { name: "Watershed answer", exact: true }).click();
+  const choose = dialog.getByLabel("Choose HUC10 watershed");
+  await expect(choose.locator("option")).toHaveCount(29);
+  const id = "HUC10:2101000504";
+  await choose.selectOption(id);
+  const got = page.waitForResponse(r => decodeURIComponent(r.url()).endsWith("/gis-workspace/watersheds/"+id), { timeout: 60_000 });
+  await dialog.getByRole("button", { name: "Analyze watershed" }).click();
+  const res = await got;
+  expect(res.ok()).toBe(true);
+  const doc = await res.json();
+  const admitted = doc.sources.find(s => s.source === "utility_assets").inside.records
+    .filter(r => r.layer_id === "power_assets").map(r => r.record_id);
+  expect(admitted.length).toBeGreaterThan(0);
+  expect(admitted.length).toBeLessThan(before.length);
+  const apply = dialog.getByRole("button", { name: "Filter verified public points" });
+  await apply.click();
+  const notice = dialog.locator("[data-gw-watershed-scope]");
+  await expect(notice).toContainText("Verified public point layers following this area:", { timeout: 60_000 });
+  const equal = async () => {
+    const actual = await pointIds();
+    return actual !== null && actual.length === admitted.length && new Set(actual).size === actual.length &&
+      actual.every(x => admitted.includes(x));
+  };
+  await expect.poll(equal, { timeout: 60_000 }).toBe(true);
+  await expect(notice).toContainText("Other layers, including unresolved facility and shape layers, are unchanged.");
+  await expect(page.getByText(/Inventory-wide · .*assets mapped/)).toBeVisible();
+  const otherPublic = [
+    ["water_monitoring_sites", "Water monitoring sites", "utility_assets", "asset_id"],
+    ["hazard_alerts", "Hazard alerts", "alerts_without_seed", "alert_id"],
+    ["other_alerts", "Other alerts", "alerts_without_seed", "alert_id"],
+    ["springs", "Springs", "inventory_spring", "id"],
+    ["dams", "Dams", "inventory_dam", "id"],
+    ["inventory_gauges", "Gauges in the hydrologic inventory", "inventory_gauge", "id"],
+  ];
+  await dialog.getByRole("button", { name: "Layer manager", exact: true }).click();
+  const search = dialog.getByLabel("Search layer names");
+  for (const [,label] of otherPublic) {
+    await search.fill(label);
+    const toggle = dialog.getByRole("button", { name: new RegExp("^[○●] "+label+"$") });
+    if (await toggle.getAttribute("aria-pressed")==="false") await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed","true");
+  }
+  await dialog.getByRole("button", { name: "Modes & views", exact: true }).click();
+  for (const [layer,label,source,field] of otherPublic) {
+    const result=doc.sources.find(row=>row.source===source);
+    // On the frozen current corpus each supported source has an admitted answer.
+    expect(result.inside).not.toBeNull();
+    const ids=result.inside.records.filter(row=>row.layer_id===layer).map(row=>row.record_id);
+    await expect(notice).toContainText(label,{timeout:60_000});
+    await expect.poll(()=>page.evaluate(({layer,field,ids})=>{
+      const actual=window.__gisWorkspace.map.getStyle()?.sources?.["src-"+layer]?.data?.features?.map(f=>String(f.properties[field])) ?? [];
+      return actual.length===ids.length && new Set(actual).size===actual.length && actual.every(x=>ids.includes(x));
+    },{layer,field,ids}),{timeout:60_000}).toBe(true);
+  }
+  await expect.poll(async () => (await stored(request)).filters?.area?.id).toBe(id);
+  expect(await view(page)).toEqual(camera);
+  await page.keyboard.press("Escape");
+  // A persisted area is revalidated, not an identity list stored in preferences.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await isReady(page);
+  await expect.poll(equal, { timeout: 60_000 }).toBe(true);
+
+  // Missing answer: not inferred, not shown as zero, no stale identity list.
+  await page.route("**/gis-workspace/watersheds/*", r => r.fulfill({ status: 503, body: "{}" }));
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await isReady(page);
+  await expect.poll(async () => (await pointIds())?.length, { timeout: 30_000 }).toBe(before.length);
+  await button(page, "Workspace modes and views").click();
+  await expect(dialog.locator("[data-gw-watershed-scope]")).toContainText("No point layer has verified scope");
+  await dialog.getByRole("button", { name: "Clear area filter", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.__gisWorkspace.store.getState().filters.area)).toBeNull();
+});

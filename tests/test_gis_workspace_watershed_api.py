@@ -5,6 +5,7 @@ import json
 from collections import Counter
 from hashlib import sha256
 from pathlib import Path
+from struct import pack
 
 import pytest
 
@@ -48,6 +49,15 @@ def test_list_invalid_identity_and_exact_source_ledger_all_29(client, monkeypatc
     raw_alerts = records(DATA / "alert_events.jsonl")
     expected["alerts_without_seed"] = sum(not gw.is_placeholder_alert(r) for r in raw_alerts)
     expected.update({source: len(records(DATA / (source + ".jsonl"))) for source in ("service_events", "aee_incidents")})
+    # Independently compute point bindings from exact source-file records; never
+    # print coordinates, row IDs, or records. Only admitted response rows are checked.
+    source_points = {
+        "utility_assets": {r["asset_id"]: gw.point_of(r) for r in records(DATA / "utility_assets.jsonl")},
+        "alerts_without_seed": {r["alert_id"]: gw.point_of(r, "longitude", "latitude") for r in raw_alerts},
+        **{f"inventory_{kind}": {
+            r["feature_id"]: gw.point_of(r) for r in records(DATA / "hydro" / f"features_{kind}.jsonl")
+        } for kind in ("dam", "spring", "gauge")},
+    }
     for path in (DATA / "hydro").glob("features_*.jsonl"):
         for row in records(path):
             if row.get("feature_type") != "watershed":
@@ -95,8 +105,15 @@ def test_list_invalid_identity_and_exact_source_ledger_all_29(client, monkeypatc
                 assert inside["class_status"] == "ready"
                 assert sum(sum(values.values()) for values in inside["class_counts"].values()) == inside["count"]
                 for row in inside["records"]:
-                    assert set(row) <= {"record_id", "record_type", "layer_id", "class_input", "source_category", "also_in", "boundary_state", "class_id"}
+                    assert set(row) <= {"record_id", "record_type", "layer_id", "class_input", "source_category", "also_in", "boundary_state", "class_id", "point_sha256"}
                     assert row["class_id"] in inside["class_counts"][row["layer_id"]]
+                    if row["layer_id"] in ws.POINT_FILTER_LAYERS:
+                        assert len(row["point_sha256"]) == 64
+                        assert all(c in "0123456789abcdef" for c in row["point_sha256"])
+                        point = source_points[key][row["record_id"]]
+                        assert point is not None and row["point_sha256"] == sha256(pack(">dd", *point)).hexdigest()
+                    else:
+                        assert "point_sha256" not in row
                     assert row.get("boundary_state") not in ("DIFFERS_UNRESOLVED", "FULL_ONLY", "NOT_CHECKED")
                     assert row["layer_id"] not in {"tanks", "pump_stations", "wells", "intakes", "treatment_plants", "wastewater_plants"}
                     if row["record_type"] == "asset":

@@ -13,7 +13,7 @@ import LayerManager from './LayerManager'
 import TimelinePanel from './TimelinePanel'
 import AnalysisPanel from './AnalysisPanel'
 import SourcePanel from './SourcePanel'
-import WatershedPanel from './WatershedPanel'
+import WatershedPanel, { WatershedAreaNotice } from './WatershedPanel'
 
 const MODE = (state) => state.mode
 const BASEMAP = (state, select) => select.basemap(state)
@@ -40,7 +40,7 @@ function ModeControls() {
       {area && (
         <div className="rounded border border-slate-700 p-2 text-xs">
           <p>{t('workspace.area_active', { name: area.name })}</p>
-          <p className="text-slate-400">{t('workspace.municipio_scope')}</p>
+          {area.type === 'watershed' ? <WatershedAreaNotice /> : <p className="text-slate-400">{t('workspace.municipio_scope')}</p>}
           <button type="button" className={BUTTON} onClick={() => setAreaFilter(null)}>{t('workspace.clear_area')}</button>
         </div>
       )}
@@ -161,6 +161,7 @@ function WorkspaceDialog() {
   const { t } = useWorkspaceMessages()
   const modeId = useWorkspace(MODE)
   const mode = REGISTRY.modeById[modeId]
+  const area=useWorkspace(AREA)
   const [page, setPage] = useState('modes')
   const { openPanel, setMapOnly } = useWorkspaceActions()
   const panel = ({ modes: 'views', layers: 'layers', timeline: 'timeline', analysis: 'analytics', sources: 'sources', watershed: 'tools' })[page]
@@ -170,11 +171,12 @@ function WorkspaceDialog() {
         <button type="button"
           data-gw-launcher
           aria-label={t('workspace.open')}
-          title={t(mode.titleKey)}
+          title={area?.type==='watershed'?t('workspace.area_active',{name:area.name})+' · '+t('workspace.ws_filter_scope'):t(mode.titleKey)}
           className={BUTTON + ' flex ml-auto max-w-full items-center gap-2 overflow-hidden'}
         >
           <Compass className="h-5 w-5 shrink-0 text-sky-300" aria-hidden="true" />
           <span className="hidden truncate sm:inline">{t(mode.titleKey)}</span>
+          {area?.type==='watershed' && <span className="text-xs text-sky-300" aria-hidden="true">HUC10</span>}
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>

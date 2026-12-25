@@ -50,6 +50,8 @@ def test_duplicate_missing_and_withheld_identities_never_leave_source():
     assert result["counts"]["unresolved"] == 3 and result["counts"]["withheld"] == 1
     assert answer["inside"]["count"] == 1
     assert answer["inside"]["records"][0]["record_id"] == "safe"
+    assert answer["inside"]["records"][0]["point_sha256"] == ws.point_binding((0.5, 1))
+    assert "blocked" not in str(answer["inside"])
     assert result["ledger"]["delta"] == 0
 
 

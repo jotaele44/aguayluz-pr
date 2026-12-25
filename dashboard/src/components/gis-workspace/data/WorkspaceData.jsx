@@ -34,8 +34,8 @@ export function WorkspaceDataProvider({ active, areaIndex, children }) {
     return () => add(-1)
   }, [])
   const requested = useMemo(() => new Set(Object.keys(requests).filter((id) => requests[id] > 0)), [requests])
-  const { entries, features, time, manifest } = useLayerData({ active, requested, areaIndex })
-  const value = useMemo(() => ({ entries, features, time, manifest, request, watershedTool }), [entries, features, time, manifest, request, watershedTool])
+  const { entries, features, time, manifest, pointArea } = useLayerData({ active, requested, areaIndex })
+  const value = useMemo(() => ({ entries, features, time, manifest, request, watershedTool, pointArea }), [entries, features, time, manifest, request, watershedTool, pointArea])
   return <DataContext value={value}>{children}</DataContext>
 }
 
@@ -82,6 +82,7 @@ export const useManifest = () => useData().manifest
 
 /** One transient explicit selection tool, never a persisted preference. */
 export const useWatershedTool = () => useData().watershedTool
+export const useWatershedAreaScope = () => useData().pointArea
 
 /** The time windows in force, `{ hazard, density, rainfall }`: what a person chose, or else the window of the mode. */
 export const useEffectiveTime = () => useData().time

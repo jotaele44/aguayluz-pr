@@ -8,6 +8,8 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
+from hashlib import sha256
+from struct import pack
 from typing import Any
 
 from aguayluz import gis_workspace as gw
@@ -48,6 +50,15 @@ PROTECTED_INVENTORY = frozenset({"tank", "pump_station", "well", "intake",
 SHAPE_SOURCE = {"stream": "usgs_nhd_flowlines", "canal": "usgs_nhd_flowlines", "wetland": "usfws_nwi"}
 ID_FIELD = {"asset": "asset_id", "alert": "alert_id", "event": "event_id", "hydro": "feature_id"}
 COUNT_KEYS = ("in_one", "in_two", "in_none", "undetermined", "no_location", "unresolved", "withheld")
+# Only these public point layers have a single canonical source manifestation
+# that the existing map manifest can reconcile. No facility or shape scope.
+POINT_FILTER_LAYERS = frozenset({"power_assets", "water_monitoring_sites", "hazard_alerts",
+                                 "other_alerts", "springs", "dams", "inventory_gauges"})
+
+
+def point_binding(point: gw.Point) -> str:
+    """Exact two binary64 coordinates, big endian; never send raw coordinates."""
+    return sha256(pack(">dd", *point)).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -227,6 +238,10 @@ def summarize(
                     "also_in": [other for other in hits if other != hit]}
             if state is not None:
                 item["boundary_state"] = state
+            # Scope bindings are emitted only after identity, sensitivity and
+            # location admission. A source point-on-shape is NOT a map point.
+            if record.layer_id in POINT_FILTER_LAYERS and method in ("point_in_polygon", "stored_huc10"):
+                item["point_sha256"] = point_binding(point)
             by_watershed[hit].append(item)
     ledger = hi.close_ledger(
         source_rows=len(rows), retained=counts["in_one"] + counts["in_two"],

@@ -208,7 +208,8 @@ function useInsets({ frameRef, panelRef, listOpen, isMobile, dockInsets }) {
 
 // State the denominator: 43% of the corpus (canal segments, historic aqueduct
 // alignments) has no geometry, so a bare "N mapped assets" reads as "N assets".
-function CoverageNote({ active, assets }) {
+function CoverageNote({ active, assets, watershedScope }) {
+  const { t } = useWorkspaceMessages()
   const { data: coverage } = useCoverage({ active })
   const municipio = useSelectedMunicipio()
   const mapped = countOf(useAssetLayers(), located)
@@ -216,11 +217,12 @@ function CoverageNote({ active, assets }) {
   const unmapped = coverage?.assets?.unmapped ?? 0
   return (
     <div className="pointer-events-none absolute bottom-9 left-2 max-w-[calc(100%-1rem)] rounded bg-slate-900/80 px-2 py-1 text-[11px] text-slate-400">
+      {watershedScope && <>{t('workspace.ws_inventory_wide')} · </>}
       {mapped === 'unavailable'
         ? <>Mapped assets unavailable{total !== null && ` · ${total} in the list`}</>
         : <>{mapped} of {total ?? '…'} assets mapped</>}
       {unmapped > 0 && <span className="text-slate-400"> · {unmapped} without geometry</span>}
-      {' · '}{municipio ? `${municipio} selected` : 'colored by type'}
+      {!watershedScope && <> · {municipio ? `${municipio} selected` : 'colored by type'}</>}
     </div>
   )
 }
@@ -435,7 +437,7 @@ function MapView({ active, isOpen, openingKey }) {
             onCamera={onCamera}
             onStatus={setStatus}
           >
-            {!mapOnly && <CoverageNote active={active} assets={assets} />}
+            {!mapOnly && <CoverageNote active={active} assets={assets} watershedScope={area?.type === 'watershed'} />}
             {mapOnly && <button type="button" className="pointer-events-auto absolute left-3 top-3 min-h-11 rounded-lg border border-slate-600 bg-slate-950 px-3 text-sm text-slate-100" onClick={toggleMapOnly}>{t('workspace.exit_map_only')}</button>}
           </AssetMap>
         )}

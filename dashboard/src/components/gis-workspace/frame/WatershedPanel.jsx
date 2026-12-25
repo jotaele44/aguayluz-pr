@@ -2,7 +2,7 @@
 // approved identities; all classes and map selection use the existing workspace registry.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getGisWorkspaceWatersheds, getGisWorkspaceWatershed } from '@/lib/api'
-import { useLayer, useLayers, useMapApi, useWatershedTool } from '../data/WorkspaceData'
+import { useLayer, useLayers, useMapApi, useWatershedAreaScope, useWatershedTool } from '../data/WorkspaceData'
 import { useWorkspaceMessages } from '../messages'
 import { REGISTRY, classesFor } from '../registry'
 import { listClasses } from '../registry/classes'
@@ -13,6 +13,7 @@ import { useWorkspace, useWorkspaceActions } from '../state/WorkspaceProvider'
 const BUTTON = 'min-h-11 min-w-11 rounded-md border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 disabled:opacity-50'
 const PAGE = 20
 const SELECTION = (state) => state.selection
+const AREA = (state) => state.filters.area
 const CONTRACT = 'gis-workspace-watershed/1.0'
 const COUNTS = ['in_one', 'in_two', 'in_none', 'undetermined', 'no_location', 'unresolved', 'withheld']
 
@@ -102,6 +103,19 @@ function SourceAnswer({ source, classVersion }) {
   )
 }
 
+/** Unfiltered and unresolved layers must never be labeled as inside the HUC10. */
+export function WatershedAreaNotice() {
+  const {t}=useWorkspaceMessages()
+  const scope=useWatershedAreaScope()
+  return <div className="rounded border border-sky-800 p-2 text-xs space-y-1" role="status" data-gw-watershed-scope>
+    <p>{scope.status==='checking'?t('workspace.ws_filter_checking'):
+      scope.status==='scoped'?t('workspace.ws_filter_scoped'):
+      scope.status==='inactive'?t('workspace.ws_filter_inactive'):t('workspace.ws_filter_unavailable')}</p>
+    {scope.layerIds.length>0 && <p>{scope.layerIds.map(id=>t(REGISTRY.layerById[id].titleKey)).join(' · ')}</p>}
+    <p className="text-slate-400">{t('workspace.ws_filter_scope')}</p>
+  </div>
+}
+
 export default function WatershedPanel({ docked = false }) {
   const { t } = useWorkspaceMessages()
   const { raw, status } = useLayer('watersheds', { load: true })
@@ -109,11 +123,13 @@ export default function WatershedPanel({ docked = false }) {
   const chooseRef = useRef(null)
   const [candidates, setCandidates] = useState([])
   const api = useMapApi()
-  const { setLayerVisible } = useWorkspaceActions()
+  const { setLayerVisible, setAreaFilter } = useWorkspaceActions()
+  const area = useWorkspace(AREA)
   const [listing, setListing] = useState(null)
   const [retry, setRetry] = useState(0)
   const [listError, setListError] = useState(false)
   const [chosen, setChosen] = useState('')
+  const areaActive = area?.type === 'watershed' && area.id === chosen
   const [request, setRequest] = useState(null)
   const [answer, setAnswer] = useState(null)
   const [answerError, setAnswerError] = useState(false)
@@ -203,6 +219,12 @@ export default function WatershedPanel({ docked = false }) {
         {request && !answer && <p role="status" className="text-sm">{answerError ? t('workspace.ws_unavailable') : t('workspace.ws_loading')}</p>}
         {answer && <>
           <p className="text-sm font-medium">{answer.watershed.name}</p>
+          <button data-gw-watershed-filter type="button" className={BUTTON + ' w-full'}
+            aria-pressed={areaActive} onClick={()=>{
+              if(areaActive) setAreaFilter(null)
+              else {setLayerVisible('watersheds',true);setAreaFilter({type:'watershed',id:answer.watershed.id,name:answer.watershed.name})}
+            }}>{t(areaActive?'workspace.clear_area':'workspace.ws_filter_apply')}</button>
+          {areaActive && <WatershedAreaNotice />}
           <p className="text-xs text-slate-300">{t('workspace.ws_denominator', { count: answer.source_denominator, actual: answer.source_count })}</p>
           <p className="rounded border border-slate-700 p-2 text-xs" role="status">
             {answer.boundary_check.current ? t('workspace.ws_boundary_current', { count: answer.boundary_check.total_verdicts?.DIFFERS_UNRESOLVED ?? '?' })

@@ -227,8 +227,21 @@ The UI independently reconciles the class identities and counts against its regi
 only an already visible matching canonical map record of the same class. In the dock, an explicit
 map-pick action queries just the pre-existing rendered HUC10 hit fill; an overlapping result
 requires a choice, and no hit is not a watershed answer. This does not establish placement of any
-source record. This is not a release or full
-P-21 qualification. The standalone offline export does not synthesize a missing answer.
+source record. The bounded public point filter can be explicitly applied to the chosen HUC10.
+For power assets, water monitoring sites, hazard/other alerts, springs, dams and inventory gauges,
+an admitted row carries an optional `point_sha256`: SHA-256 of its two IEEE-754 binary64 point
+coordinates in big-endian order. It is emitted only after access, identity and point-placement
+admission, never for a stand-in, protected record or source point-on-shape. The client verifies the
+source ledger, class identities/counts, watershed version/hash and matching single-source
+manifest SHA-256 (including the linked asset source for alerts), then verifies each admitted
+record ID, class and point binding against its existing map features. A missing, stale,
+malformed, duplicated or inconsistent layer stays unfiltered, not a known zero. A verified
+empty list is zero admitted IDs, not a claim of full coverage. A persisted area stores only its
+HUC10 identity, not membership; it is revalidated when opened. Facility, event and shape layers
+without this complete point binding remain unchanged, explicitly disclosed in the scope UI.
+The existing coverage denominator is marked inventory-wide, not a watershed count.
+This is not a release or full P-21 qualification. The standalone offline export does not
+synthesize a missing answer.
 
 ### Saved settings
 

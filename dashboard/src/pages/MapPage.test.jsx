@@ -142,6 +142,16 @@ describe('MapPage — the map is the backdrop', () => {
     await waitFor(() => expect(screen.getByTestId('asset-map')).toHaveTextContent('0 of 10 assets mapped · 4 without geometry'))
   })
 
+  it('labels the existing coverage denominator inventory-wide when a watershed is selected', async () => {
+    layOut(DESKTOP)
+    await renderPage()
+    mapIsReady()
+    await act(async () => window.__gisWorkspace.store.actions.setAreaFilter({ type: 'watershed', id: 'HUC10:2101000504', name: 'Loíza' }))
+    await waitFor(() => expect(screen.getByTestId('asset-map')).toHaveTextContent('Inventory-wide · 0 of 10 assets mapped'))
+    await act(async () => window.__gisWorkspace.store.actions.setAreaFilter(null))
+    await waitFor(() => expect(screen.getByTestId('asset-map')).not.toHaveTextContent('Inventory-wide'))
+  })
+
   it('does not call a number 0 before it is known, or when it cannot be read', async () => {
     layOut(DESKTOP)
     let arrive

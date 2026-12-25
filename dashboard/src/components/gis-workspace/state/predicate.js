@@ -114,7 +114,7 @@ function areaTest(layer, area, { areaIndex, shapeRecords }) {
   switch (areaBasis(layer, area, areaIndex)) {
     case 'records': {
       const inside = new Set(areaIndex[layer.id])
-      return (properties) => inside.has(recordId(properties)) || inside.has(featureIdOf(layer, properties))
+      return (properties) => inside.has(recordId(properties)) || (area.type !== 'watershed' && inside.has(featureIdOf(layer, properties)))
     }
     case 'self':
       // The area may be named by its code, its shape id or its record id: each is the end of the next.
