@@ -7,6 +7,7 @@ class StandInMap {
     this.shown = shown
     this.heard = {}
     this.tilesLoaded = true
+    this.canvas = {}
   }
   on(type, listener) { (this.heard[type] ??= new Set()).add(listener) }
   once(type, listener) {
@@ -21,7 +22,13 @@ class StandInMap {
   }
   areTilesLoaded() { return this.tilesLoaded }
   getContainer() { return { getBoundingClientRect: () => ({ left: 100, top: 50, width: 800, height: 600 }) } }
-  getStyle() { return { sources: { a: {}, b: {} }, layers: [{}, {}, {}] } }
+  getStyle() { return { sources: this.sources ?? { a: {}, b: {} }, layers: [{}, {}, {}] } }
+  isSourceLoaded() { return this.sourceLoaded ?? true }
+  getCanvas() { return this.canvas }
+  getCenter() { return { lng: this.lng ?? -66, lat: 18 } }
+  getZoom() { return 8 }
+  getBearing() { return 0 }
+  getPitch() { return 0 }
 }
 
 let now
@@ -184,6 +191,67 @@ describe('the page clock', () => {
     onTop = document.querySelector('[role="dialog"]')
     at(130)
     expect(await window.__perf.run).toEqual({ start: 10, stop: 130, drawnAt: 60, readAt: 130, features: { 'selected-ring': 1 } })
+  })
+
+  it('times the actual change event, requiring the precise loaded renderer data and unchanged camera', async () => {
+    const map = open()
+    document.body.innerHTML = '<select><option>old</option><option>new</option></select>'
+    const select = document.querySelector('select')
+    map.sources = { chosen: { data: { features: [{}, {}, {}] } } }
+    window.__perf.arm({ startEvent: { type: 'change', selector: 'select' }, drawn: ['target'], sourceFeatures: { chosen: 2 }, retainView: true })
+    click(10)
+    at(20);map.fire('idle')
+    expect(window.__perf.status()).toEqual(['the clock was not started'])
+    const event = new Event('change', { bubbles: true })
+    Object.defineProperty(event, 'timeStamp', { value: 30 })
+    select.dispatchEvent(event)
+    map.shown.target = ['one']
+    at(40);map.fire('idle')
+    expect(await settled()).toBeUndefined()
+    expect(window.__perf.status()[0]).toContain('chosen has 3 of 2')
+    map.sources.chosen.data.features.pop()
+    map.sourceLoaded = false
+    at(50);map.fire('idle')
+    expect(await settled()).toBeUndefined()
+    map.sourceLoaded = true
+    map.lng = -65
+    at(60);map.fire('idle')
+    expect(window.__perf.status()).toContain('the workspace replaced its map or moved its camera')
+    map.lng = -66
+    at(70);map.fire('idle')
+    expect(await settled()).toMatchObject({ start: 30, stop: 70, observed: { sourceFeaturesBefore: { chosen: 3 }, sourceFeatures: { chosen: 2 }, retainedMapAndCamera: true, retainedCanvas: true } })
+  })
+
+  it('times a keyboard dock resize only after two matching layout frames, not an unrelated idle', async () => {
+    const map = open()
+    document.body.innerHTML = '<div id="frame"></div><div role="separator" aria-valuenow="320"></div>'
+    const box = document.getElementById('frame')
+    const handle = document.querySelector('[role="separator"]')
+    let width = 516
+    box.getBoundingClientRect = () => ({ width })
+    const frame = animationFrames()
+    window.__perf.arm({ startEvent: { type: 'keydown', key: 'ArrowRight', selector: '[role="separator"]' },
+      control: { selector: '[role="separator"]', attribute: 'aria-valuenow', value: '336' },
+      frame: { selector: '#frame', width: 500 }, finishAt: 'frame', drawn: ['clusters'], retainView: true })
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+    await frame(10)
+    expect(window.__perf.status()).toEqual(['the clock was not started'])
+    const event = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
+    Object.defineProperty(event, 'timeStamp', { value: 20 })
+    handle.dispatchEvent(event)
+    handle.setAttribute('aria-valuenow', '336')
+    at(25);map.fire('idle')
+    expect(await settled()).toBeUndefined()
+    width = 500
+    await frame(30)
+    expect(await settled()).toBeUndefined()
+    width = 507
+    await frame(40)
+    width = 500
+    await frame(50)
+    expect(await settled()).toBeUndefined()
+    await frame(60)
+    expect(await settled()).toMatchObject({ start: 20, stop: 60, observed: { frameWidth: 500, retainedMapAndCamera: true } })
   })
 
   it('reads the start-up times and the size of the style', () => {

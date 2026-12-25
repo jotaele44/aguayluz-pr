@@ -27,14 +27,13 @@ takes about six minutes on a machine with four cores, so ten take an hour.
 | `--only` | Some measures, for example `--only selection,pan_zoom` |
 | `--out` | Where the results go. Default: a new folder in `perf-results` |
 | `--work` | Where builds and temporary files go. Default: `aguayluz-perf` in your account's cache folder. Use a canonical private path owned by this POSIX account, not a symlink/shared folder. A missing cache is created privately; an existing unsafe path is refused, never chmodded. Windows symlinks/junctions are refused but native ACL qualification remains separate. Do not remove the cache during another run. |
-| `--profile` | Default `legacy`; `workspace` explicitly compares two registry-based map trees using only common readiness, initial map and camera-clock measures. Unsupported controls/measures are refused. |
+| `--profile` | Default `legacy`; `workspace` explicitly compares two registry-based map trees using common readiness, initial map and camera-clock measures by default. Explicit candidate-only workspace measures are supported too; unsupported controls/measures are refused. |
 
 For the unfinished registry-based Claude pilot versus its continuation, use
 `--profile workspace --base <exact-claude-sha> --candidate <exact-candidate-sha>`.
 Choose `--only cold_start,offline_cold_start,map_init,sources_at_start,layers_at_start`
 for a bounded comparison; the unused minute-long idle window is skipped without
-changing initial measurement events. Do not substitute a legacy driver or claim
-candidate-only mode/time/resize measurements. The locked Chromium is the default;
+changing initial measurement events. Do not substitute a legacy driver. Use `--profile workspace --only mode_switch,time_step,panel_resize` for continuation-only measures; the base does not execute them and the owner has not set a limit. The locked Chromium is the default;
 if the qualification environment requires explicit
 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`, the observed browser version and override
 are in the receipt and native equivalence must not be inferred.
@@ -100,12 +99,11 @@ that the map has drawn, seen by its `render` event.
 | `sources_at_start` | count | The map page is opened | The default layers are drawn. The value is the number of sources in the map's style |
 | `layers_at_start` | count | The same | The same, for the layers in the style |
 | `large_vector_layer` | ms | Click on Stream reaches and canals, with the default water layers on and the whole island in view | Every part of the layer is drawn |
-| `mode_switch` | ms | No driver yet | No driver yet |
-| `time_step` | ms | No driver yet | No driver yet |
-| `panel_resize` | ms | No driver yet | No driver yet |
+| `mode_switch` | ms | Select Hydrology from the unmodified overview | First idle with watershed/stream lines, canonical watershed census and power clusters gone, same map/camera |
+| `time_step` | ms | Apply Dec 1–7, 2026 from all-dates hazard view | First idle with calibrated nonempty reduced alert source and actual alert pins drawn, same map/camera |
+| `panel_resize` | ms | ArrowRight on the left dock separator | Two consecutive frames with 16px larger dock and correspondingly reduced uncovered frame, same map/camera |
 
-The last three belong to the new interface only. They will be judged against a limit
-instead of the base; no limit has been set.
+The last three belong to the new interface only. The samples are descriptive and only on the candidate; no owner limit has been set, so the verdict cannot be PASS. Mode/time stop at MapLibre idle; dock resizing measures the layout, not an artificial GPU redraw. Preparation and date-window source-count calibration are excluded. The dated example must reduce a nonempty rendered source; stale, missing or empty data fails closed.
 
 The three layers are switched on one after the other on one page, and each one stays on.
 So the gauges are timed with the barrios on the map, and the alerts with both.

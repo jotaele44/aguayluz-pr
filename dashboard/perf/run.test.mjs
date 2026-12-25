@@ -30,11 +30,13 @@ describe('parseOptions', () => {
     expect(ids('heap, layer_activation.alerts')).toEqual(['layer_activation.alerts', 'heap'])
   })
 
-  it('admits only common registry-workspace measures under explicit profile', () => {
+  it('keeps the common registry-workspace default and admits explicit candidate-only measures', () => {
     const options = parseOptions(['--profile', 'workspace', '--only', 'cold_start,pan_zoom'])
     expect(options.profile).toBe('workspace')
     expect(options.measures.map(({ id }) => id)).toEqual(['cold_start', 'pan_zoom.median', 'pan_zoom.p95'])
-    expect(() => parseOptions(['--profile', 'workspace', '--only', 'mode_switch'])).toThrow('no shared driver')
+    expect(parseOptions(['--profile', 'workspace', '--only', 'mode_switch,time_step,panel_resize']).measures.map(({ id }) => id)).toEqual(['mode_switch', 'time_step', 'panel_resize'])
+    expect(parseOptions(['--profile', 'workspace']).measures.some(({ candidateOnly }) => candidateOnly)).toBe(false)
+    expect(() => parseOptions(['--profile', 'workspace', '--only', 'selection'])).toThrow('no driver')
   })
 
   it('refuses what it does not know', () => {

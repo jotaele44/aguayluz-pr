@@ -14,7 +14,7 @@ import { DEFAULT_WORK, REPO, buildTree } from './build.mjs'
 import { privateWorkRoot } from './work-root.mjs'
 import baseDriver from './drivers/base.mjs'
 import candidateDriver from './drivers/candidate.mjs'
-import workspaceDriver, { WORKSPACE_MEASURES } from './drivers/workspace.mjs'
+import workspaceDriver, { WORKSPACE_MEASURES, WORKSPACE_CANDIDATE_MEASURES, workspaceCandidateDriver } from './drivers/workspace.mjs'
 import { MEASURES, selectMeasures } from './measures.mjs'
 import { probeHash } from './probe-plugin.mjs'
 import { judge, listed, toMarkdown } from './report.mjs'
@@ -49,8 +49,8 @@ export function parseOptions(argv) {
   const measures = selectMeasures(values.only?.split(',').map((id) => id.trim()).filter(Boolean) ??
     (profile === 'workspace' ? WORKSPACE_MEASURES : undefined))
   if (profile === 'workspace') {
-    const unsupported = measures.filter(({ id }) => !WORKSPACE_MEASURES.includes(id))
-    if (unsupported.length) throw new Error('workspace profile has no shared driver for: ' + unsupported.map(({ id }) => id).join(', '))
+    const unsupported = measures.filter(({ id }) => ![...WORKSPACE_MEASURES, ...WORKSPACE_CANDIDATE_MEASURES].includes(id))
+    if (unsupported.length) throw new Error('workspace profile has no driver for: ' + unsupported.map(({ id }) => id).join(', '))
   }
   const folder = (value) => value && path.resolve(value)
   return {
@@ -165,7 +165,7 @@ const WORLD = { requireDesktopRuntime, buildTree, openBrowser, prepareHome, crea
 export async function main(argv, world = {}) {
   const { drivers: defaults, scenarios, ...outside } = { ...WORLD, ...world }
   const options = parseOptions(argv)
-  const drivers = world.drivers ?? (options.profile === 'workspace' ? { base: workspaceDriver, candidate: workspaceDriver } : defaults)
+  const drivers = world.drivers ?? (options.profile === 'workspace' ? { base: workspaceDriver, candidate: workspaceCandidateDriver } : defaults)
   // One line is enough to read along. results.json has the whole message of a failed run.
   const log = (text) => console.error(`${new Date().toISOString().slice(11, 19)} ${text.split('\n')[0]}`)
   await outside.requireDesktopRuntime(options.python)

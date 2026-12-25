@@ -164,8 +164,8 @@ export function createStage({ build, browser, asset, log = () => {} }) {
     await settle(tab)
     await tab.call('arm', await measures[id].stop(ctx))
     await measures[id].start(ctx)
-    const { start, stop, drawnAt, readAt, features } = await tab.finished()
-    return { total: stop - start, drawn: drawnAt - start, read: readAt === null ? undefined : readAt - start, features }
+    const { start, stop, drawnAt, readAt, features, observed } = await tab.finished()
+    return { total: stop - start, drawn: drawnAt - start, read: readAt === null ? undefined : readAt - start, features, ...(observed && { observed }) }
   }
 
   const actRepeatedly = async (tab, id, times) => {
@@ -183,8 +183,8 @@ export function createStage({ build, browser, asset, log = () => {} }) {
 const single = (id, route = 'map') => ({
   ids: [id],
   take: ({ visit, act }, record) => visit(route, async (tab) => {
-    const { total, features } = await act(tab, id)
-    record(id, total, { features })
+    const { total, features, observed } = await act(tab, id)
+    record(id, total, { features, ...(observed && { observed }) })
   }),
 })
 const ACTIVATIONS = ['layer_activation.barrios', 'layer_activation.gauges', 'layer_activation.alerts']
