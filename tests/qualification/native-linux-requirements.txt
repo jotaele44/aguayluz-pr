@@ -1,0 +1,20 @@
+# Qualification-only Linux native tools not represented in uv.lock.
+# Pins are from the actual successful e95df450 native Guest artifact
+# (run 51842914545, artifact 17871340816, pip-freeze.txt).
+# General/project/backend dependencies continue to use ci_locked_install.sh
+# and uv.lock. Shared runtime direct references remain in requirements-desktop.txt.
+# Ubuntu GI, WebKitGTK and GTK ABI packages remain runner-owned apt packages,
+# with their exact installed versions separately recorded.
+altgraph==0.17.5
+bottle==0.13.5
+httptools==0.9.0
+pillow==13.0.0
+proxy-tools==0.1.0
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.11
+python-dotenv==1.2.4
+pywebview==6.2.1
+uvicorn[standard]==0.58.0
+uvloop==0.24.0
+watchfiles==1.3.0
+websockets==17.4

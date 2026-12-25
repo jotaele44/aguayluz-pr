@@ -12,6 +12,7 @@ vi.mock('maplibre-gl', async () => ({
 vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url', () => ({ default: 'worker.js' }))
 
 import { readLink } from '../state/urlState.js'
+import { installUnavailableStorageBinding } from './viewerStorage.js'
 import { REGISTRY } from '../registry/index.js'
 import { callsOf, renderMap } from '../../../test/renderMap.jsx'
 
@@ -131,6 +132,63 @@ describe('bookmarks', () => {
 
     fireEvent.click(button('Delete bookmark Alerts'))
     expect(JSON.parse(localStorage.getItem('spiderweb_gis_bookmarks'))).toEqual([])
+  })
+})
+
+describe('native optional storage through the actual map viewer entry', () => {
+  it('a missing native/Guest binding admits only null and the map and URL link remain usable', () => {
+    vi.stubGlobal('__PRII_SESSION__', { mode: 'guest' })
+    vi.stubGlobal('localStorage', undefined)
+    expect(installUnavailableStorageBinding()).toBe(true)
+    expect(globalThis.localStorage).toBeNull()
+    const { map } = openControls()
+    expect(screen.getByText('Bookmarks cannot be saved or deleted in Guest mode.')).toBeInTheDocument()
+    expect(screen.getByText('Bookmarks cannot be saved or deleted in Guest mode.').parentElement).toHaveAttribute('data-gw-bookmarks-unavailable')
+    act(() => map.jumpTo(PONCE))
+    fireEvent.click(button('Save view to URL'))
+    expect(readLink(window.location, REGISTRY).view.camera).toMatchObject({ center: [-66.6, 18], zoom: 12 })
+    fireEvent.change(screen.getByPlaceholderText('Bookmark name'), { target: { value: 'Refused' } })
+    fireEvent.click(button('Save bookmark'))
+    expect(globalThis.localStorage).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Refused' })).not.toBeInTheDocument()
+  })
+  it('a denied accessor is admitted fail-closed and real map controls stay active', () => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get: () => { throw Error('denied') } })
+    try {
+      expect(installUnavailableStorageBinding()).toBe(true)
+      const { map } = openControls()
+      expect(screen.getByText('Bookmarks cannot be saved or deleted: browser storage is unavailable.')).toBeInTheDocument()
+      fireEvent.click(button('Home'))
+      expect(callsOf(map, 'fitBounds')).toHaveLength(1)
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', descriptor)
+    }
+  })
+  it('write refusal preserves the stored list and makes the actual control unavailable', () => {
+    const stored = JSON.stringify([{ name: 'Prior', savedAt: '2026-01-01T00:00:00Z', state: { ...PONCE, layers: { power_assets: 1 } } }])
+    const storage = { getItem: vi.fn(() => stored), setItem: vi.fn(() => { throw Error('denied') }) }
+    vi.stubGlobal('localStorage', storage)
+    openControls()
+    expect(button('Prior')).toBeInTheDocument()
+    fireEvent.change(screen.getByPlaceholderText('Bookmark name'), { target: { value: 'Denied' } })
+    fireEvent.click(button('Save bookmark'))
+    expect(storage.setItem).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Bookmarks cannot be saved or deleted: browser storage is unavailable.')).toBeInTheDocument()
+    expect(button('Prior')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Denied' })).not.toBeInTheDocument()
+    fireEvent.click(button('Delete bookmark Prior'))
+    expect(storage.setItem).toHaveBeenCalledTimes(1)
+  })
+  it('Guest never exposes or changes existing stored bookmarks even if browser Storage works', () => {
+    const stored = JSON.stringify([{ name: 'Operator bookmark', savedAt: '2026-01-01T00:00:00Z', state: { ...PONCE, layers: {} } }])
+    localStorage.setItem('spiderweb_gis_bookmarks', stored)
+    vi.stubGlobal('__PRII_SESSION__', { mode: 'guest' })
+    openControls()
+    expect(screen.queryByRole('button', { name: 'Operator bookmark' })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByPlaceholderText('Bookmark name'), { target: { value: 'Denied' } })
+    fireEvent.click(button('Save bookmark'))
+    expect(localStorage.getItem('spiderweb_gis_bookmarks')).toBe(stored)
   })
 })
 

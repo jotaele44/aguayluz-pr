@@ -55,6 +55,29 @@ datas += [
 ]
 GRID_V2_SPATIAL = str(REPO_ROOT / "federation" / "spatial")
 
+# Qualification-only opt-in. The default production build is unchanged.
+# The target runner must provide matching OS GTK/WebKitGTK libraries and a
+# Python interpreter with a working GI binding. PyInstaller has no standard
+# WebKit2 typelib hook; the additional inputs must be explicit and complete.
+native_gtk_trial = os.environ.get("PRII_LINUX_GTK_NATIVE") == "1"
+if native_gtk_trial:
+    if sys.platform != "linux":
+        raise RuntimeError("the GTK native qualification build is Linux only")
+    from gi import require_version
+    require_version("Gtk", "3.0")
+    require_version("WebKit2", "4.1")
+    require_version("Soup", "3.0")
+    from gi.repository import Gtk, WebKit2, Soup
+    # This import proves the actual pywebview adapter resolves, without opening a window.
+    import webview.platforms.gtk
+    typelib_dir = Path(os.environ["PRII_GTK_TYPELIB_DIR"]).resolve(strict=True)
+    for typelib in ("WebKit2-4.1.typelib", "JavaScriptCore-4.1.typelib",
+                    "Soup-3.0.typelib", "WebKit2WebExtension-4.1.typelib"):
+        resolved = typelib_dir / typelib
+        if not resolved.is_file():
+            raise RuntimeError(f"Linux GTK qualification requires {typelib}")
+        datas.append((str(resolved), "gi_typelibs"))
+
 # src/ must be on both pathex and datas: pathex makes aguayluz importable as a module
 # (required for server.backend.app's module-scope imports), while datas ensures the
 # bundled scripts (federation-export) can find src/ files at runtime.
@@ -95,6 +118,7 @@ a = Analysis(
         "jsonschema",
         "yaml",
     ],
+    excludes=["PyQt5", "PyQt6", "PySide2", "PySide6", "qtpy"] if native_gtk_trial else [],
     noarchive=False,
 )
 pyz = PYZ(a.pure)
