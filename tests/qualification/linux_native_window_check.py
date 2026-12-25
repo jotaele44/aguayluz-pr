@@ -6,17 +6,18 @@ No native OS permission overrides or browser/renderer substitutions are permitte
 from __future__ import annotations
 
 import argparse
-from collections.abc import Mapping
-from datetime import datetime, timezone
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
 import time
+from collections import Counter
+from collections.abc import Mapping
+from datetime import datetime, timezone
+from pathlib import Path
 from urllib import error, request
 
 
@@ -73,6 +74,79 @@ def local_request(base: str, path: str, payload: Mapping | None = None) -> tuple
         return exc.code, exc.read()
 
 
+def screenshot_words(text: str) -> dict:
+    """Positive mode/legend and explicit map failure from the actual window OCR.
+
+    Keep booleans only: the receipt never contains source or record text.
+    """
+    normalized = re.sub(r"\s+", " ", text.casefold())
+    return {
+        "map_error": any(marker in normalized for marker in
+                         ("map unavailable", "mapa no disponible", "can't find variable", "cannot find variable")),
+        "hydrology_mode": "hydrology" in normalized or "hidrología" in normalized,
+        "legend": any(marker in normalized for marker in
+                      ("visible layers", "mapped features", "watersheds", "capas visibles", "cuencas huc10")),
+    }
+
+
+def map_palette(image) -> dict:
+    """Conservative visual evidence of actual local land and hydro paint.
+
+    Inspect only the unobstructed central/right map region, not the top bar,
+    sidebar, legend, or assistant button. Local land and known hydro class
+    colors come from this exact map registry; this is not feature-count proof.
+    """
+    width, height = image.size
+    region = image.crop((int(width * .45), int(height * .27), int(width * .95), int(height * .80)))
+    colors = Counter(region.convert("RGB").getdata())
+
+    def near(targets, tolerance):
+        return sum(count for color, count in colors.items()
+                   if any(max(abs(a - b) for a, b in zip(color, target, strict=True)) <= tolerance for target in targets))
+
+    land = near([(23, 35, 58)], 5)  # localBasemap.js local-land #17233a
+    hydro = near([(56, 189, 248), (14, 165, 233), (37, 99, 235),
+                  (49, 158, 210), (50, 165, 224)], 22)  # class colors / blended lines
+    return {"local_land_pixels": land, "hydrology_paint_pixels": hydro,
+            "region_pixels": region.width * region.height, "land_and_hydrology": land >= 300 and hydro >= 50}
+
+
+def screenshot_semantics(screenshot: Path) -> tuple[dict, dict]:
+    from PIL import Image
+
+    with Image.open(screenshot) as image:
+        im = image.convert("RGB")
+        colors = len(im.getcolors(maxcolors=im.width * im.height) or [])
+        if im.width < 760 or im.height < 560 or colors < 100:
+            raise RuntimeError("native screenshot is undersized or blank")
+        palette = map_palette(im)
+        capture = {"width": im.width, "height": im.height, "colors": colors,
+                   "sha256": hashlib.sha256(screenshot.read_bytes()).hexdigest()}
+    # Tesseract reads the genuine X11 capture; no synthetic image or raw OCR text
+    # is saved. The prior real native error was visible and OCR-positive.
+    ocr = subprocess.run(["tesseract", str(screenshot), "stdout", "--psm", "11"],
+                         capture_output=True, text=True, check=True, timeout=15).stdout
+    return capture, {**screenshot_words(ocr), **palette}
+
+
+def accessible_canvas(pid: int) -> dict:
+    try:
+        probe = subprocess.run([sys.executable, str(Path(__file__).with_name("native_atspi_probe.py")), str(pid)],
+                               capture_output=True, text=True, timeout=8)
+        answer = json.loads(probe.stdout)
+        if not isinstance(answer, dict):
+            raise ValueError("unexpected accessibility receipt")
+        return answer
+    except (subprocess.TimeoutExpired, OSError, ValueError) as exc:
+        return {"owned_application": False, "interactive_canvas": False, "error_type": type(exc).__name__}
+
+
+def semantic_pass(visual: dict, accessible: dict) -> bool:
+    return (not visual["map_error"] and visual["hydrology_mode"] and visual["legend"]
+            and visual["land_and_hydrology"] and accessible.get("owned_application") is True
+            and accessible.get("interactive_canvas") is True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--exe", type=Path, required=True)
@@ -127,8 +201,9 @@ def main() -> int:
             sys.path[:0] = [str(repo), str(repo / "src")]
             from desktop import config as dc
             from prii_desktop import DesktopConfig
-            from prii_desktop.setup_center import application_support_dir, configure
             from prii_desktop.launchpad import build_session, launchpad_spec, save_prefs
+            from prii_desktop.setup_center import application_support_dir, configure
+
             from aguayluz.gis_workspace import preferences_document
             conf = DesktopConfig.from_module(dc)
             state = application_support_dir(conf).resolve()
@@ -177,8 +252,8 @@ def main() -> int:
                             raise RuntimeError("map page does not identify Guest mode")
                         if route.endswith("watersheds"):
                             doc = json.loads(body)
-                            if len(doc["watersheds"]) != len({r["id"] for r in doc["watersheds"]}):
-                                raise RuntimeError("duplicate watershed identities")
+                            if len(doc["watersheds"]) != 29 or len({r["id"] for r in doc["watersheds"]}) != 29 or doc["source_denominator"] != 22:
+                                raise RuntimeError("native watershed identity/source denominator mismatch")
                             receipt.update(watersheds=len(doc["watersheds"]), source_denominator=doc["source_denominator"])
                         if route.endswith("preferences"):
                             settings = json.loads(body)["preferences"]
@@ -192,25 +267,35 @@ def main() -> int:
                     if status != 403 or preferences.read_bytes() != prior:
                         raise RuntimeError("native Guest preference boundary failed")
                     receipt["guest_write_status"] = status
-                    # Actual X11 window capture, after backend health and time for the real route to render.
-                    # A person must still inspect the visual evidence; nonblank is not semantic map qualification.
-                    time.sleep(10)
-                    final = own_window(proc.pid)
-                    if not final or final["id"] != window["id"] or marker.exists():
-                        raise RuntimeError("native window did not persist")
+                    # Genuine native capture, bounded positive semantic readiness.
+                    # The process-owned accessibility canvas gets its label only
+                    # when the actual map is ready. The screenshot also must show
+                    # the selected mode, legend and real local/hydro paint, and
+                    # must not show the previous map-error surface. No green
+                    # result is a substitute for inspection of the original PNG.
                     screenshot = out / "native-hydrology.png"
-                    subprocess.run(["import", "-window", final["id"], str(screenshot)], check=True, timeout=20)
-                    from PIL import Image
-                    with Image.open(screenshot) as im:
-                        im = im.convert("RGB")
-                        colors = len(im.getcolors(maxcolors=im.width * im.height) or [])
-                        if im.width < 760 or im.height < 560 or colors < 100:
-                            raise RuntimeError("native screenshot is undersized or blank")
-                        receipt["screenshot"] = {"width": im.width, "height": im.height, "colors": colors,
-                                                 "sha256": hashlib.sha256(screenshot.read_bytes()).hexdigest()}
+                    deadline = time.monotonic() + 60
+                    passed = False
+                    while time.monotonic() < deadline:
+                        final = own_window(proc.pid)
+                        if not final or final["id"] != window["id"] or marker.exists():
+                            raise RuntimeError("native window did not persist")
+                        subprocess.run(["import", "-window", final["id"], str(screenshot)], check=True, timeout=20)
+                        capture, visual = screenshot_semantics(screenshot)
+                        receipt["screenshot"] = capture
+                        accessible = accessible_canvas(proc.pid)
+                        receipt["semantic"] = {"visual": visual, "accessibility": accessible}
+                        if visual["map_error"]:
+                            break
+                        if semantic_pass(visual, accessible):
+                            passed = True
+                            break
+                        time.sleep(2)
                     receipt["data_unchanged"] = before == fingerprints(workspace / "data") == fingerprints(bundle / "data") == fingerprints(repo / "data")
                     if not receipt["data_unchanged"]:
                         raise RuntimeError("qualification data changed")
+                    if not passed:
+                        raise RuntimeError("actual native map semantic readiness not proven; inspect preserved screenshot and receipt")
                     receipt["status"] = "PASS_BOUNDED_PENDING_VISUAL_REVIEW"
                 finally:
                     if proc.poll() is None:

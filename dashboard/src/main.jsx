@@ -5,6 +5,7 @@ import * as Sentry from '@sentry/react'
 import '@fontsource-variable/inter'
 import '@fontsource/jetbrains-mono'
 import App from '@/App.jsx'
+import { installUnavailableStorageBinding } from '@/components/gis-workspace/host/viewerStorage.js'
 import '@/index.css'
 import '@pr-federation/react/styles.css'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -26,6 +27,10 @@ if (SENTRY_DSN) {
     environment: import.meta.env.MODE,
   })
 }
+
+// Native/private WebKit may not define localStorage. Never invent storage or
+// turn a denied write into success: the temporary shared-viewer seam is null.
+installUnavailableStorageBinding()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <App />

@@ -1,8 +1,8 @@
 """Tests for the qualification-only fail-closed native window harness."""
-from importlib.util import module_from_spec, spec_from_file_location
-from pathlib import Path
 import json
 import subprocess
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
 
 import pytest
 
@@ -54,3 +54,36 @@ def test_dataset_hashes_are_relative_and_content_bound(tmp_path):
     assert list(first) == ["data/a.json"]
     f.write_text("[]")
     assert mod.fingerprints(tmp_path) != first
+
+
+
+def test_actual_native_error_text_cannot_pass_even_with_nonblank_colors():
+    visual = {**mod.screenshot_words("Hydrology Visible layers Map unavailable: Can't find variable: localStorage"),
+              "land_and_hydrology": True}
+    assert visual["map_error"]
+    assert not mod.semantic_pass(visual, {"owned_application": True, "interactive_canvas": True})
+
+
+def test_semantic_requires_owned_canvas_positive_mode_legend_and_real_palette():
+    # Unit fixture for the predicate, not a native screenshot or runtime proof.
+    good = {**mod.screenshot_words("Hydrology Visible layers and mapped features"), "land_and_hydrology": True}
+    accessible = {"owned_application": True, "interactive_canvas": True}
+    assert mod.semantic_pass(good, accessible)
+    for key in ("hydrology_mode", "legend", "land_and_hydrology"):
+        assert not mod.semantic_pass({**good, key: False}, accessible)
+    for key in ("owned_application", "interactive_canvas"):
+        assert not mod.semantic_pass(good, {**accessible, key: False})
+
+
+def test_palette_central_region_rejects_blank_even_if_other_ui_is_colored():
+    from PIL import Image, ImageDraw
+    image = Image.new("RGB", (1280, 860), (2, 6, 23))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((0, 0, 300, 800), fill=(23, 35, 58))
+    draw.rectangle((0, 0, 300, 100), fill=(56, 189, 248))
+    assert not mod.map_palette(image)["land_and_hydrology"]
+    # Bounded detector unit exercise only; actual candidate evidence is the
+    # unaltered hosted X11 window, not this image.
+    draw.rectangle((650, 400, 1000, 540), fill=(23, 35, 58))
+    draw.line((660, 410, 990, 530), fill=(56, 189, 248), width=3)
+    assert mod.map_palette(image)["land_and_hydrology"]

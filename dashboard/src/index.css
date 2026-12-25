@@ -179,3 +179,10 @@
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
+
+/* Local host adapter: the protected shared viewer has no capability prop yet.
+   Unavailable bookmark writes must not present usable save/delete affordances. */
+[data-gw-bookmarks-unavailable] .tools-panel .row:has(> input[aria-label="Bookmark name"]),
+[data-gw-bookmarks-unavailable] .tools-panel button[aria-label^="Delete bookmark "] {
+  display: none;
+}

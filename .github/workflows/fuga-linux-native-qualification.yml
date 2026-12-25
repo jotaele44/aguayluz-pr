@@ -32,8 +32,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/fuga-native-receipts"
           git rev-parse HEAD HEAD^{tree} HEAD:data > "$RUNNER_TEMP/fuga-native-receipts/source-head.txt"
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends python3-gi python3-venv gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-soup-3.0 libwebkit2gtk-4.1-0 xvfb xauth x11-utils imagemagick iproute2 util-linux dbus-daemon
-          dpkg-query -W python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-soup-3.0 libwebkit2gtk-4.1-0 xvfb > "$RUNNER_TEMP/fuga-native-receipts/os-deps.txt"
+          sudo apt-get install -y --no-install-recommends python3-gi python3-venv gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-soup-3.0 libwebkit2gtk-4.1-0 xvfb xauth x11-utils imagemagick iproute2 util-linux dbus-daemon at-spi2-core gir1.2-atspi-2.0 tesseract-ocr
+          dpkg-query -W python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-soup-3.0 libwebkit2gtk-4.1-0 xvfb at-spi2-core gir1.2-atspi-2.0 tesseract-ocr > "$RUNNER_TEMP/fuga-native-receipts/os-deps.txt"
           /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/fuga-native-venv"
           "$RUNNER_TEMP/fuga-native-venv/bin/python" -m pip install --no-cache-dir -r server/backend/requirements.txt -r requirements-desktop.txt pyinstaller pytest pillow
           "$RUNNER_TEMP/fuga-native-venv/bin/python" -m pip freeze > "$RUNNER_TEMP/fuga-native-receipts/pip-freeze.txt"
