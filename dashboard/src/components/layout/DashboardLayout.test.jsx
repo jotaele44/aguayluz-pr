@@ -34,6 +34,20 @@ afterEach(() => {
 
 // On /map the map is a fixed full-window backdrop (MapPage); the header and the
 // KPI strip float over it (index.css, "Full-window map"). Other pages scroll.
+describe('DashboardLayout landmarks', () => {
+  it.each(['/map', '/assets'])('labels header, status and main on %s without nesting landmarks', (route) => {
+    renderAt(route)
+    const banner = screen.getByRole('banner')
+    const status = screen.getByRole('region', { name: 'System status summary' })
+    const main = screen.getByRole('main')
+    expect(banner).toContainElement(screen.getByText('AguaYLuz-PR'))
+    expect(banner).toContainElement(screen.getByRole('button', { name: 'Close navigation' }))
+    expect(status).toContainElement(screen.getByTestId('stats-bar'))
+    expect(main).not.toContainElement(banner)
+    expect(main).not.toContainElement(status)
+  })
+})
+
 describe('DashboardLayout over the map', () => {
   it('marks the shell as a map backdrop on /map and stops the page from scrolling', () => {
     const { container } = renderAt('/map')
