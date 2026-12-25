@@ -89,16 +89,19 @@ def screenshot_words(text: str) -> dict:
     }
 
 
-def map_palette(image) -> dict:
-    """Conservative visual evidence of actual local land and hydro paint.
+def map_region_bounds(width: int, height: int) -> tuple[int, int, int, int]:
+    """The central/right map region, excluding the top bar and sidebar."""
+    return int(width * .45), int(height * .27), int(width * .95), int(height * .80)
 
-    Inspect only the unobstructed central/right map region, not the top bar,
-    sidebar, legend, or assistant button. Local land and known hydro class
-    colors come from this exact map registry; this is not feature-count proof.
+
+def map_palette_counts(colors: Mapping[tuple[int, int, int], int], region_pixels: int) -> dict:
+    """Pure palette predicate, independent of native-only Pillow.
+
+    Local land and known hydro class colors come from the exact map registry;
+    this is conservative visual evidence, not feature-count proof.
     """
-    width, height = image.size
-    region = image.crop((int(width * .45), int(height * .27), int(width * .95), int(height * .80)))
-    colors = Counter(region.convert("RGB").getdata())
+    if region_pixels <= 0 or any(count < 0 for count in colors.values()) or sum(colors.values()) != region_pixels:
+        raise ValueError("native palette region pixel denominator mismatch")
 
     def near(targets, tolerance):
         return sum(count for color, count in colors.items()
@@ -108,7 +111,14 @@ def map_palette(image) -> dict:
     hydro = near([(56, 189, 248), (14, 165, 233), (37, 99, 235),
                   (49, 158, 210), (50, 165, 224)], 22)  # class colors / blended lines
     return {"local_land_pixels": land, "hydrology_paint_pixels": hydro,
-            "region_pixels": region.width * region.height, "land_and_hydrology": land >= 300 and hydro >= 50}
+            "region_pixels": region_pixels, "land_and_hydrology": land >= 300 and hydro >= 50}
+
+
+def map_palette(image) -> dict:
+    """Adapt the genuine native Pillow image to the same pure predicate."""
+    region = image.crop(map_region_bounds(*image.size))
+    colors = Counter(region.convert("RGB").getdata())
+    return map_palette_counts(colors, region.width * region.height)
 
 
 def screenshot_semantics(screenshot: Path) -> tuple[dict, dict]:

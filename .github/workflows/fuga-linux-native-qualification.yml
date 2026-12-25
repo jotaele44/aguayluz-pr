@@ -35,8 +35,18 @@ jobs:
           sudo apt-get install -y --no-install-recommends python3-gi python3-venv gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-soup-3.0 libwebkit2gtk-4.1-0 xvfb xauth x11-utils imagemagick iproute2 util-linux dbus-daemon at-spi2-core gir1.2-atspi-2.0 tesseract-ocr
           dpkg-query -W python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-soup-3.0 libwebkit2gtk-4.1-0 xvfb at-spi2-core gir1.2-atspi-2.0 tesseract-ocr > "$RUNNER_TEMP/fuga-native-receipts/os-deps.txt"
           /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/fuga-native-venv"
-          "$RUNNER_TEMP/fuga-native-venv/bin/python" -m pip install --no-cache-dir -r server/backend/requirements.txt -r requirements-desktop.txt pyinstaller pytest pillow
-          "$RUNNER_TEMP/fuga-native-venv/bin/python" -m pip freeze > "$RUNNER_TEMP/fuga-native-receipts/pip-freeze.txt"
+          # Bootstrap only the installer. The actual backend + desktop install
+          # runs in one lock-constrained transaction in the explicit private venv.
+          native_venv="$RUNNER_TEMP/fuga-native-venv"
+          "$native_venv/bin/python" -c 'import pathlib, sys; assert sys.prefix != sys.base_prefix and pathlib.Path(sys.prefix).resolve() == pathlib.Path(sys.argv[1]).resolve()' "$native_venv"
+          "$native_venv/bin/python" -m pip install --no-cache-dir uv==0.13.15
+          PATH="$native_venv/bin:$PATH" UV_CACHE_DIR="$RUNNER_TEMP/fuga-native-uv-cache" \
+            scripts/ci_locked_install.sh --python "$native_venv/bin/python" \
+              -r server/backend/requirements.txt -r requirements-desktop.txt \
+              -r tests/qualification/native-linux-requirements.txt pytest
+          "$native_venv/bin/uv" --version > "$RUNNER_TEMP/fuga-native-receipts/uv-version.txt"
+          sha256sum uv.lock requirements-desktop.txt tests/qualification/native-linux-requirements.txt > "$RUNNER_TEMP/fuga-native-receipts/python-dependency-pins.sha256"
+          "$native_venv/bin/python" -m pip freeze > "$RUNNER_TEMP/fuga-native-receipts/pip-freeze.txt"
           "$RUNNER_TEMP/fuga-native-venv/bin/python" -c 'import gi; gi.require_version("Gtk", "3.0"); gi.require_version("WebKit2", "4.1"); gi.require_version("Soup", "3.0"); import webview.platforms.gtk'
       - name: Verify native qualification harness
         run: |

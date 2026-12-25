@@ -76,14 +76,56 @@ def test_semantic_requires_owned_canvas_positive_mode_legend_and_real_palette():
 
 
 def test_palette_central_region_rejects_blank_even_if_other_ui_is_colored():
-    from PIL import Image, ImageDraw
-    image = Image.new("RGB", (1280, 860), (2, 6, 23))
-    draw = ImageDraw.Draw(image)
-    draw.rectangle((0, 0, 300, 800), fill=(23, 35, 58))
-    draw.rectangle((0, 0, 300, 100), fill=(56, 189, 248))
-    assert not mod.map_palette(image)["land_and_hydrology"]
-    # Bounded detector unit exercise only; actual candidate evidence is the
-    # unaltered hosted X11 window, not this image.
-    draw.rectangle((650, 400, 1000, 540), fill=(23, 35, 58))
-    draw.line((660, 410, 990, 530), fill=(56, 189, 248), width=3)
-    assert mod.map_palette(image)["land_and_hydrology"]
+    # Exercise the exact production region and RGB predicate in ordinary CI,
+    # independent of native-only Pillow. Colors outside the map region cannot
+    # enter its denominator. This is a pure unit test, never screenshot proof.
+    left, top, right, bottom = mod.map_region_bounds(1280, 860)
+    assert (left, top, right, bottom) == (576, 232, 1216, 688)
+    assert left > 300 and top > 100  # colored sidebar/top bar excluded
+    area = (right - left) * (bottom - top)
+    sea, land, hydro = (2, 6, 23), (23, 35, 58), (56, 189, 248)
+    assert not mod.map_palette_counts({sea: area}, area)["land_and_hydrology"]
+    # Existing visual thresholds remain exactly 300 and 50, respectively.
+    for land_n, hydro_n, expected in [(299, 50, False), (300, 49, False), (300, 50, True)]:
+        colors = {sea: area - land_n - hydro_n, land: land_n, hydro: hydro_n}
+        receipt = mod.map_palette_counts(colors, area)
+        assert receipt["local_land_pixels"] == land_n
+        assert receipt["hydrology_paint_pixels"] == hydro_n
+        assert receipt["land_and_hydrology"] is expected
+    with pytest.raises(ValueError, match="denominator mismatch"):
+        mod.map_palette_counts({sea: area - 1}, area)
+
+
+def test_native_image_adapter_crops_actual_region_before_counting():
+    # A dependency-free image interface double verifies the runtime adapter
+    # uses the production crop rather than counting unrelated UI pixels.
+    width, height = 640, 456
+
+    class Region:
+        size = (640, 456)
+
+        @property
+        def width(self):
+            return self.size[0]
+
+        @property
+        def height(self):
+            return self.size[1]
+
+        def convert(self, mode):
+            assert mode == "RGB"
+            return self
+
+        def getdata(self):
+            return [(2, 6, 23)] * (width * height)
+
+    class Image:
+        size = (1280, 860)
+
+        def crop(self, bounds):
+            assert bounds == (576, 232, 1216, 688)
+            return Region()
+
+    receipt = mod.map_palette(Image())
+    assert receipt["region_pixels"] == width * height
+    assert not receipt["land_and_hydrology"]
