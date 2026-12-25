@@ -680,15 +680,22 @@ test("watershed answer uses the real 29 HUC10 list and scoped source ledgers, ne
   await dialog.getByRole("button", { name: "Dock this panel" }).click();
   const dock = page.getByRole("region", { name: "Spatial tools", exact: true });
   await expect(dock).toBeVisible();
-  const pick = dock.getByRole("button", { name: "Pick watershed on map" });
-  await expect(pick).toBeEnabled({ timeout: 30_000 });
-  await pick.click();
+  const pick = dock.locator("button[data-gw-watershed-pick]");
+  const pickIdle = dock.getByRole("button", { name: "Pick watershed on map", exact: true });
+  const pickActive = dock.getByRole("button", { name: "Cancel map pick", exact: true });
+  await expect(pickIdle).toBeEnabled({ timeout: 30_000 });
+  await expect(pick).toHaveAttribute("aria-pressed", "false");
+  await pickIdle.click();
+  await expect(pickActive).toBeVisible();
   await expect(pick).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".maplibregl-canvas")).toBeFocused();
   await page.keyboard.press("Escape");
+  await expect(pickIdle).toBeVisible();
   await expect(pick).toHaveAttribute("aria-pressed", "false");
   await expect(pick).toBeFocused();
-  await pick.click();
+  await pickIdle.click();
+  await expect(pickActive).toBeVisible();
+  await expect(pick).toHaveAttribute("aria-pressed", "true");
   const target = async () => page.evaluate(() => {
     const map = window.__gisWorkspace.map;
     const rect = map.getCanvas().getBoundingClientRect();
