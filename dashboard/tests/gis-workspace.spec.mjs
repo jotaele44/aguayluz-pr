@@ -155,26 +155,89 @@ test("a visit to another page changes nothing on the map, and its keys do nothin
 });
 
 test("a shared link shows somebody else the same map, and stores nothing for them", async ({ page, browser, request }) => {
+  const preferencePost = (req) => new URL(req.url()).pathname === PREFERENCES && req.method() === "POST";
+  const senderPending = new Set();
+  const senderPosts = [];
+  page.on("request", (req) => {
+    if (preferencePost(req)) { senderPending.add(req); senderPosts.push(req); }
+  });
+  page.on("requestfinished", req => senderPending.delete(req));
+  page.on("requestfailed", req => senderPending.delete(req));
   await openMap(page);
   await button(page, GAUGES).click();
   await button(page, "Rainfall").click();
   const shared = await zoomIn(page);
-  const link = await page.evaluate(async () => {
+  const { link, senderSnapshot } = await page.evaluate(async () => {
     const { shareLink } = await import("/src/components/gis-workspace/state/urlState.js");
+    const { persistedState } = await import("/src/components/gis-workspace/state/sanitize.js");
     const { REGISTRY } = await import("/src/components/gis-workspace/registry/index.js");
-    return shareLink(window.__gisWorkspace.store.getState(), REGISTRY);
+    const state = window.__gisWorkspace.store.getState();
+    return { link: shareLink(state, REGISTRY), senderSnapshot: JSON.parse(JSON.stringify(persistedState(state))) };
   });
+  // The sender's debounce/pagehide keepalive can otherwise arrive after the
+  // recipient's reset. Reconcile the complete sender snapshot with the real
+  // server and wait for its observed POST requests to settle before closing.
+  await expect.poll(() => stored(request), { timeout: 30_000 }).toEqual(senderSnapshot);
+  expect(senderPosts.length).toBeGreaterThan(0);
+  await expect.poll(() => senderPending.size, { timeout: 30_000 }).toBe(0);
+  const senderCount = senderPosts.length;
   await page.close();
+  expect(senderPosts).toHaveLength(senderCount);
   await expect(await forget(request)).toBeOK();
+  expect(await stored(request)).toEqual({ version: 1 });
 
   const other = await browser.newPage();
-  await openMap(other, link);
-  await isOn(other, GAUGES);
-  await isOn(other, "Rainfall");
-  expect(await view(other)).toEqual(shared);
-  await other.waitForTimeout(1500);
+  const otherPosts = [];
+  other.on("request", req => { if (preferencePost(req)) otherPosts.push(req); });
+  try {
+    await openMap(other, link);
+    await isOn(other, GAUGES);
+    await isOn(other, "Rainfall");
+    expect(await view(other)).toEqual(shared);
+    // This is the existing observation window, not a substitute for sender
+    // readiness: no recipient write may be initiated and storage stays empty.
+    await other.waitForTimeout(1500);
+    expect(otherPosts).toHaveLength(0);
+    expect(await stored(request)).toEqual({ version: 1 });
+  } finally {
+    await other.close();
+  }
+  expect(otherPosts).toHaveLength(0);
+});
+
+test("a denied native-like Storage binding keeps the actual map and Guest tools usable without bookmark writes", async ({ page, request }) => {
+  await page.addInitScript(() => {
+    // Controlled host-capability fault, not native evidence. The browser entry
+    // point must admit only null when access to the property itself is denied.
+    Object.defineProperty(window, "localStorage", { configurable: true, get() { throw new DOMException("denied", "SecurityError"); } });
+    window.__PRII_SESSION__ = { mode: "guest" };
+  });
+  await page.route("**/*", route => {
+    const host = new URL(route.request().url()).hostname;
+    return ["127.0.0.1", "localhost"].includes(host) ? route.continue() : route.abort();
+  });
+  const pageErrors = [];
+  const posts = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("request", req => { if (req.method() === "POST" && new URL(req.url()).pathname === PREFERENCES) posts.push(req); });
+  await openMap(page);
+  await expect(page.getByText(/Map unavailable:/)).toHaveCount(0);
+  expect(await page.evaluate(() => window.localStorage)).toBeNull();
+  await expect.poll(() => page.evaluate(() => {
+    const map = window.__gisWorkspace?.map;
+    const ids = ["local-land", "local-municipios"].filter(id => map?.getLayer(id));
+    return ids.length === 2 && map.queryRenderedFeatures({ layers: ids }).length > 0;
+  }), { timeout: 30_000 }).toBe(true);
+  await button(page, "Spatial tools").click();
+  await expect(page.getByText("Bookmarks cannot be saved or deleted in Guest mode. Share views by URL instead.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save bookmark" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save view to URL" })).toBeEnabled();
+  await button(page, "Save view to URL").click();
+  await expect(page).toHaveURL(/\/map\?/);
+  expect(await page.evaluate(() => window.localStorage)).toBeNull();
+  expect(posts).toHaveLength(0);
   expect(await stored(request)).toEqual({ version: 1 });
-  await other.close();
+  expect(pageErrors).toEqual([]);
 });
 
 test("a link to one place is followed once, also while the map is already open", async ({ page }) => {

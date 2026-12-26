@@ -3280,7 +3280,8 @@
           "dashboard/src/components/SpatialToolsPanel.gis.test.jsx",
           "dashboard/src/components/gis-workspace/host/viewerBridge.test.jsx",
           "dashboard/src/components/gis-workspace/host/mapApi.test.js",
-          "dashboard/src/components/gis-workspace/host/printView.test.js"
+          "dashboard/src/components/gis-workspace/host/printView.test.js",
+          "dashboard/src/components/GisViewerControls.storage.test.jsx"
         ],
         "e2e": [
           "dashboard/tests/gui-parity.spec.mjs"
@@ -3305,7 +3306,7 @@
       "classification": "analysis",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "The map workspace: one registry of layers, modes and tools, one state, and one map that stays mounted behind the other pages from the first visit to /map. Every layer says whether its data was read, is empty or is not available and why; an unread file is never shown as a zero. GET /gis-workspace/manifest names each layer's files, counts, dates and gaps. The workspace header exposes registered mode and basemap choices, mode presets, saved views, layer presets and share links. The registry layer manager exposes each registered layer, search, favourites, group actions, style, scale, source status and class/text/field filters. All modes read registered class and filtered feature counts; the overview retains its compact sections with actual counts, per-layer stand-in counts, shared swatches and extra visible registry layers. Timeline controls apply date windows and report read-record date tallies. The analytical panel reads the same filtered features, selects a chart class, pages records and inspects canonical selection; it does not open a second renderer. The source panel reads the canonical workspace manifest. A non-modal overlay rail mounts the same controls into persisted side/bottom docks using the room decision and real keyboard/pointer resize controls; on a phone it shows a single sheet. Map context actions use existing hit resolution, including a named-municipio area filter, and scoped map-only/keyboard/touch controls; no new geometry authority. The read-only watershed answer lists 29 HUC10 outlines and 22 fixed source denominators, uses the existing source loaders, simplified point index and current boundary check, withholds protected and unresolved records, and uses the same workspace record identities and class registry in the UI. The scoped watershed answer and renderer import the same static class definitions; the client reconciles per-layer class identities/counts before enabling matching visible record selection.",
+      "rationale": "The map workspace: one registry of layers, modes and tools, one state, and one map that stays mounted behind the other pages from the first visit to /map. Every layer says whether its data was read, is empty or is not available and why; an unread file is never shown as a zero. GET /gis-workspace/manifest names each layer's files, counts, dates and gaps. The workspace header exposes registered mode and basemap choices, mode presets, saved views, layer presets and share links. The registry layer manager exposes each registered layer, search, favourites, group actions, style, scale, source status and class/text/field filters. All modes read registered class and filtered feature counts; the overview retains its compact sections with actual counts, per-layer stand-in counts, shared swatches and extra visible registry layers. Timeline controls apply date windows and report read-record date tallies. The analytical panel reads the same filtered features, selects a chart class, pages records and inspects canonical selection; it does not open a second renderer. The source panel reads the canonical workspace manifest. A non-modal overlay rail mounts the same controls into persisted side/bottom docks using the room decision and real keyboard/pointer resize controls; on a phone it shows a single sheet. Map context actions use existing hit resolution, including a named-municipio area filter, and scoped map-only/keyboard/touch controls; no new geometry authority. The read-only watershed answer lists 29 HUC10 outlines and 22 fixed source denominators, uses the existing source loaders, simplified point index and current boundary check, withholds protected and unresolved records, and uses the same workspace record identities and class registry in the UI. The scoped watershed answer and renderer import the same static class definitions; the client reconciles per-layer class identities/counts before enabling matching visible record selection. Qualification-only native host capability seam leaves canonical mirrored viewer unchanged, admits explicit null binding when Storage is denied and refuses local Guest/unavailable bookmark writes.",
       "backend": {
         "files": [
           "server/backend/gis_workspace_api.py",
@@ -3416,7 +3417,8 @@
           "dashboard/src/pages/MapPage.jsx",
           "dashboard/src/lib/read-failures.js",
           "dashboard/src/components/gis-workspace/data/watershedScope.js",
-          "dashboard/src/components/gis-workspace/data/watershedArea.js"
+          "dashboard/src/components/gis-workspace/data/watershedArea.js",
+          "dashboard/src/components/gis-workspace/host/viewerStorage.js"
         ],
         "discoverability": [
           "dashboard/src/components/layout/Sidebar.jsx"
@@ -3474,7 +3476,8 @@
           "dashboard/src/pages/MapPage.test.jsx",
           "dashboard/src/lib/read-failures.test.js",
           "dashboard/src/components/gis-workspace/data/watershedScope.test.js",
-          "dashboard/src/components/gis-workspace/data/watershedArea.test.js"
+          "dashboard/src/components/gis-workspace/data/watershedArea.test.js",
+          "dashboard/src/components/gis-workspace/host/viewerStorage.test.js"
         ],
         "e2e": [
           "dashboard/tests/gis-workspace.spec.mjs",

@@ -179,3 +179,10 @@
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
+
+/* Local qualification: the canonical viewer now disables mutation itself.
+   Keep the localized host/Guest reason above the tools instead of duplicating
+   its generic status, while all canonical disabled controls remain visible. */
+[data-gw-bookmarks-unavailable] .tools-panel > p[role="status"] {
+  display: none;
+}
