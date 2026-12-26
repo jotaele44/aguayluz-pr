@@ -180,9 +180,9 @@
   backdrop-filter: blur(12px);
 }
 
-/* Local host adapter: the protected shared viewer has no capability prop yet.
-   Unavailable bookmark writes must not present usable save/delete affordances. */
-[data-gw-bookmarks-unavailable] .tools-panel .row:has(> input[aria-label="Bookmark name"]),
-[data-gw-bookmarks-unavailable] .tools-panel button[aria-label^="Delete bookmark "] {
+/* Local qualification: the canonical viewer now disables mutation itself.
+   Keep the localized host/Guest reason above the tools instead of duplicating
+   its generic status, while all canonical disabled controls remain visible. */
+[data-gw-bookmarks-unavailable] .tools-panel > p[role="status"] {
   display: none;
 }

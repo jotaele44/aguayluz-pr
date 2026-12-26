@@ -229,8 +229,8 @@ test("a denied native-like Storage binding keeps the actual map and Guest tools 
     return ids.length === 2 && map.queryRenderedFeatures({ layers: ids }).length > 0;
   }), { timeout: 30_000 }).toBe(true);
   await button(page, "Spatial tools").click();
-  await expect(page.getByText("Bookmarks cannot be saved or deleted in Guest mode.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save bookmark" })).toHaveCount(0);
+  await expect(page.getByText("Bookmarks cannot be saved or deleted in Guest mode. Share views by URL instead.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save bookmark" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Save view to URL" })).toBeEnabled();
   await button(page, "Save view to URL").click();
   await expect(page).toHaveURL(/\/map\?/);
