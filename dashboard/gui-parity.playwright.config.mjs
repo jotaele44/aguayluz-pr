@@ -36,12 +36,15 @@ if (!parityWorkspace) {
   process.env.AGUAYLUZ_GUI_PARITY_WORKSPACE = parityWorkspace;
   // The copy is about 90 MB. Only the process that created this mkdtemp workspace
   // removes it, on exit, after globalTeardown has dealt with the seeded fixture.
-  // It removes the data/ copy, then exports/ and the workspace only if they are
-  // empty: when gui_parity_teardown.py refuses cleanup it leaves the fixture and
-  // its ownership marker in exports/ as evidence, and those must survive.
+  // It removes the data/ copy and what the map saved (preferences/), then exports/
+  // and the workspace only if they are empty: when gui_parity_teardown.py refuses
+  // cleanup it leaves the fixture and its ownership marker in exports/ as evidence,
+  // and those must survive.
   const createdWorkspace = parityWorkspace;
   process.on("exit", () => {
-    fs.rmSync(path.join(createdWorkspace, "data"), { recursive: true, force: true });
+    for (const directory of ["data", "preferences"]) {
+      fs.rmSync(path.join(createdWorkspace, directory), { recursive: true, force: true });
+    }
     for (const directory of [path.join(createdWorkspace, "exports"), createdWorkspace]) {
       try {
         fs.rmdirSync(directory);
@@ -64,7 +67,7 @@ export default defineConfig({
   // Removes the seeded review-queue fixture, and only ever a fixture — the
   // teardown refuses to delete anything that seed_demo.py did not create.
   globalTeardown: path.join(repositoryRoot, "server", "ingestion", "playwright.teardown.mjs"),
-  testMatch: ["gui-parity.spec.mjs", "mobile-navigation.spec.mjs", "hazard-advisory.spec.mjs", "solid-waste-registry.spec.mjs", "solid-waste-closure.spec.mjs", "nws-hydromet.spec.mjs", "electricity.spec.mjs", "drought-operations.spec.mjs", "aquifer-bands.spec.mjs", "water-use.spec.mjs", "hydro-inventory.spec.mjs", "pr-iom.spec.mjs", "hydro-intelligence.spec.mjs", "ionosphere.spec.mjs", "map-webgl-fallback.spec.mjs", "map-pin-panel.spec.mjs"],
+  testMatch: ["gui-parity.spec.mjs", "mobile-navigation.spec.mjs", "hazard-advisory.spec.mjs", "solid-waste-registry.spec.mjs", "solid-waste-closure.spec.mjs", "nws-hydromet.spec.mjs", "electricity.spec.mjs", "drought-operations.spec.mjs", "aquifer-bands.spec.mjs", "water-use.spec.mjs", "hydro-inventory.spec.mjs", "pr-iom.spec.mjs", "hydro-intelligence.spec.mjs", "ionosphere.spec.mjs", "map-webgl-fallback.spec.mjs", "map-pin-panel.spec.mjs", "gis-workspace.spec.mjs"],
   fullyParallel: false,
   retries: process.env.CI ? 1 : 0,
   workers: 1,

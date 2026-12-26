@@ -1,6 +1,7 @@
 // REST client for the AguaYLuz-PR FastAPI backend.
 // Backend: server/backend/main.py  (uvicorn server.backend.main:app --port 8000)
 // Reads the module's REAL canonical JSONL + GeoJSON + outputs.
+import { noteRead } from './read-failures'
 import snapshot from './snapshot.json' // {} in normal builds; populated for VITE_OFFLINE exports
 export const API_BASE = import.meta.env.VITE_API_BASE ?? 'http://localhost:8000'
 
@@ -16,7 +17,7 @@ const OFFLINE = import.meta.env.VITE_OFFLINE === '1'
 // build:export` inlines the whole app into one distributable HTML file, so a
 // build-time secret would travel with every exported report. sessionStorage also
 // clears when the tab closes, which is the right lifetime for a shared key typed
-// into a diagnostic tool.
+// into an application on the same computer.
 const API_KEY_STORAGE_KEY = 'aguayluz_api_key'
 
 export const getApiKey = () => {
@@ -55,21 +56,29 @@ const authFailureMessage = () =>
     ? 'Rejected: the API key set in System & Tools is not accepted by this backend.'
     : 'Refused: API key auth is enabled on the backend. Set the key in System & Tools.'
 
+// A failed read answers with `fallback`, so that the page goes on; `readFailure(path)` says that it failed.
 async function getJSON(path, fallback = null) {
   if (OFFLINE) {
     const key = path.split('?')[0] // server-side filters degrade to the unfiltered snapshot
+    noteRead(path, key in snapshot ? null : 'offline')
     return key in snapshot ? snapshot[key] : fallback
   }
   try {
     const res = await fetch(`${API_BASE}${path}`, { signal: AbortSignal.timeout(8000) })
-    if (!res.ok) return fallback
-    return await res.json()
+    if (!res.ok) {
+      noteRead(path, `http_${res.status}`)
+      return fallback
+    }
+    const data = await res.json()
+    noteRead(path)
+    return data
   } catch {
+    noteRead(path, 'network')
     return fallback
   }
 }
 
-async function getRequiredJSON(path) {
+async function getRequiredJSON(path, timeout = 8000) {
   const key = path.split('?')[0]
   if (OFFLINE) {
     if (key in snapshot) return snapshot[key]
@@ -78,7 +87,7 @@ async function getRequiredJSON(path) {
 
   let res
   try {
-    res = await fetch(`${API_BASE}${path}`, { signal: AbortSignal.timeout(8000) })
+    res = await fetch(`${API_BASE}${path}`, { signal: AbortSignal.timeout(timeout) })
   } catch (error) {
     throw new Error(`GET ${path} failed: ${error instanceof Error ? error.message : String(error)}`)
   }
@@ -126,6 +135,11 @@ export const getSummary = () => getJSON('/summary', {})
 export const getSummarySectors = () => getJSON('/summary/sectors', {})
 export const getCoverage = () => getJSON('/summary/coverage', null)
 export const getSystemStatus = () => getJSON('/system/status', null)
+// What this server knows about each layer of the map workspace. The first answer after a start reads every file, so it
+// gets more time than the other reads.
+export const getGisWorkspaceManifest = () => getRequiredJSON('/gis-workspace/manifest', 30_000)
+export const getGisWorkspaceWatersheds = () => getRequiredJSON('/gis-workspace/watersheds', 30_000)
+export const getGisWorkspaceWatershed = (id) => getRequiredJSON(`/gis-workspace/watersheds/${encodeURIComponent(id)}`, 60_000)
 
 export const getSourceIntelligenceSummary = () => getRequiredJSON('/source-intelligence/summary')
 export const getSourceIntelligenceDomains = () => getRequiredJSON('/source-intelligence/domains')

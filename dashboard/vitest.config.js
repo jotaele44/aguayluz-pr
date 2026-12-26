@@ -37,7 +37,7 @@ export default defineConfig({
     globals: true,
     setupFiles: './src/test/setup.js',
     css: false,
-    // scripts/ holds Node tools; their tests opt into the node environment.
-    include: ['src/**/*.test.{js,jsx}', 'scripts/**/*.test.mjs'],
+    // scripts/ and perf/ hold Node tools; their tests opt into the node environment.
+    include: ['src/**/*.test.{js,jsx}', 'scripts/**/*.test.mjs', 'perf/**/*.test.mjs'],
   },
 });

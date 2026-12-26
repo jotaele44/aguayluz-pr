@@ -12,11 +12,11 @@ proposed in [`docs/adr/ADR-0004-solid-waste-registry-ownership.md`](docs/adr/ADR
 The registry is populated from EPA sources (see *Real-data status*); its source denominator is
 still **OPEN**.
 
-> **Diagnostic-only surface (ADR 0001, Phase 2).** This repo's dashboard is a
-> development and diagnostic tool for this producer only. The supported product
-> surface for the PRII federation is the hub app
-> (`thehub-pr/server/frontend`), which renders this producer's data alongside
-> the other engines. See `thehub-pr/docs/adr/0001-federated-engines-single-hub.md`.
+> **Complete application for its own domain (ADR 0014).** This repo's dashboard is
+> the supported application for water, wastewater, power and outage monitoring, and
+> it works without the hub. Views that combine several producers live in the hub app
+> (`thehub-pr/server/frontend`). See
+> `thehub-pr/docs/adr/0014-spoke-guis-are-complete-domain-apps.md`.
 
 ## Federation role
 
@@ -234,7 +234,7 @@ or JSX attributes, code after a `return`, or a leftover conflict marker. The
 
 ## Native electricity evidence workspace
 
-The diagnostic app includes a discoverable **Electricity Intelligence** workspace
+The dashboard includes a discoverable **Electricity Intelligence** workspace
 at `/electricity`, served by `server.backend.app:app`. It exposes separate
 observed/reconstructed/forecast/source-candidate views, source receipts, generator
 claims, contradiction inspection, guarded EIA workbook acquisition and offline
@@ -291,6 +291,10 @@ The Map page's GIS tools (layer catalog, identify, search, polygon query and exp
 views, print, dependency tracing and outage scenarios) are served by `/gis/*`. See
 [`docs/GIS_VIEWER_API.md`](docs/GIS_VIEWER_API.md). Dependency results that use
 proximity-inferred links are labelled as proxies, and scenarios are always `HYPOTHESIS`.
+
+[`docs/fuga-gis/`](docs/fuga-gis/README.md) holds a proposal for one map workspace across the
+federation, with an audit of what each repository's maps do today. The federation has not
+accepted it; the Map page of this repository is its pilot.
 
 ## Federation contract
 

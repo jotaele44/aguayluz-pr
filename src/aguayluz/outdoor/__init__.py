@@ -21,8 +21,8 @@ source_id                   what it carries                                  wri
 :mod:`aguayluz.outdoor.compose` folds these, plus conditions the corpus already holds
 (DRNA beach advisories, NWPS flood stage, Stage IV rainfall, NHC storms, El Yunque
 closures), into ``data/outdoor_conditions.jsonl``: one row per municipio. That file is
-what the federation export carries to the hub; this repository's dashboard is
-diagnostic only (ADR 0001).
+what the federation export carries to the hub, which shows the rows; this
+repository's dashboard shows how fresh the six sources above are.
 
 Conditions are context, not safety advice. A component the corpus has no data for says
 why (``NOT_COVERED``, ``NOT_INGESTED``, ``STALE``, ``SOURCE_FAILED``,
