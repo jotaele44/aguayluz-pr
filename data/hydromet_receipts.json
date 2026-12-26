@@ -120,7 +120,7 @@
       "source_id": "epa_uv"
     },
     "ndbc_buoys": {
-      "last_attempt_utc": "2026-12-26T06:23:39Z",
+      "last_attempt_utc": "2026-12-26T06:38:54Z",
       "last_error": null,
       "last_status": "PASS",
       "last_success": {
@@ -136,7 +136,7 @@
         "byte_sha256": "cde782cb3552f5a6fd693c7e0572d71d1439f6cd5fc80e68a73329044de0dcd5",
         "events_pruned": 0,
         "integrity": "PASS",
-        "manifestations_added": 1,
+        "manifestations_added": 0,
         "manifestations_pruned": 0,
         "records_added": 0,
         "relationships_added": 0,
@@ -162,14 +162,14 @@
           "41121"
         ]
       },
-      "last_success_utc": "2026-12-26T06:23:39Z",
+      "last_success_utc": "2026-12-26T06:38:54Z",
       "referenced_manifestation_ids": [
         "HYDROMET:ndbc_buoys:cde782cb3552f5a6fd693c7e0572d71d"
       ],
       "source_id": "ndbc_buoys"
     },
     "nwps_gauges": {
-      "last_attempt_utc": "2026-12-26T06:23:05.883706Z",
+      "last_attempt_utc": "2026-12-26T06:38:21.018526Z",
       "last_error": null,
       "last_status": "PASS",
       "last_success": {
@@ -188,40 +188,41 @@
           "POINT_IN_POLYGON_WITH_ALIAS": 102,
           "UNRESOLVED": 12
         },
-        "bulk_manifestation_id": "HYDROMET:nwps_gauges:6710f8b4b47a85dde090df95396b813c",
-        "byte_sha256": "6710f8b4b47a85dde090df95396b813c2a7aef9d54199eacc2e1ef17e4b78513",
+        "bulk_manifestation_id": "HYDROMET:nwps_gauges:0a1be78239188109a74467393a22adc5",
+        "byte_sha256": "0a1be78239188109a74467393a22adc52e247c1ce5e2e60aaf509aac4b1d456f",
         "detail_failures": [
           "GRPP4"
         ],
         "details_fetched": 0,
         "events_pruned": 0,
         "flood_categories": {
-          "action": 2,
+          "action": 3,
           "low_threshold": 1,
-          "major": 1,
-          "no_flooding": 78,
+          "minor": 1,
+          "no_flooding": 77,
           "not_defined": 34,
           "obs_not_current": 2
         },
         "integrity": "PASS",
         "manifestations_added": 1,
         "manifestations_pruned": 1,
-        "new_revisions": 1,
+        "new_revisions": 3,
         "outcomes": {
           "retained": 118
         },
-        "records_added": 1,
-        "relationships_added": 2,
+        "records_added": 3,
+        "relationships_added": 4,
         "retrieval_query": "bbox.xmin=-67.95&bbox.ymin=17.85&bbox.xmax=-65.2&bbox.ymax=18.55&srid=EPSG_4326",
         "source_url": "https://api.water.noaa.gov/nwps/v1/gauges",
         "usgs_matched": 108,
         "usgs_unmatched": 0
       },
-      "last_success_utc": "2026-12-26T06:23:05.883706Z",
+      "last_success_utc": "2026-12-26T06:38:21.018526Z",
       "referenced_manifestation_ids": [
         "HYDROMET:nwps_gauges:059d93229ad07321e52a261f34210f03",
         "HYDROMET:nwps_gauges:0663abbc91ee8931e8b5dec5ecec4a65",
         "HYDROMET:nwps_gauges:074f629a887911258913578e2ee8bc4e",
+        "HYDROMET:nwps_gauges:0a1be78239188109a74467393a22adc5",
         "HYDROMET:nwps_gauges:0d8bcc86b28957baa910f9b48a734385",
         "HYDROMET:nwps_gauges:0de063ae8183f4864c8dba5b2b5b4600",
         "HYDROMET:nwps_gauges:0de58a21999b24a98111e40538330e1e",
@@ -262,7 +263,6 @@
         "HYDROMET:nwps_gauges:619d520a963f975b0bc35fd43d963d60",
         "HYDROMET:nwps_gauges:65adb00c60fadcf875f012237d24e7f4",
         "HYDROMET:nwps_gauges:6628f13dab3495bae2e6fa2dec088bc1",
-        "HYDROMET:nwps_gauges:6710f8b4b47a85dde090df95396b813c",
         "HYDROMET:nwps_gauges:67bdcb29d7182547f52b286bab4a2e86",
         "HYDROMET:nwps_gauges:68b5248fd8c5791b7adf20f5d4972046",
         "HYDROMET:nwps_gauges:6be712d57c642bcfa64cd80a359ba847",
@@ -458,49 +458,49 @@
       "source_id": "nws_gridpoint_heat"
     },
     "nws_marine_alerts": {
-      "last_attempt_utc": "2026-12-26T06:23:37Z",
+      "last_attempt_utc": "2026-12-26T06:38:51Z",
       "last_error": null,
       "last_status": "PASS",
       "last_success": {
         "active_pr_marine_events": 2,
         "arithmetic": {
-          "accounted": 13,
+          "accounted": 14,
           "delta": 0,
-          "excluded": 11,
+          "excluded": 12,
           "retained": 2,
-          "source": 13,
+          "source": 14,
           "state": "PASS",
           "unresolved": 0
         },
-        "byte_sha256": "cb5daca3d0f1aee29b9789cb2ddd6f0068128392f90311a3b1aaf742c0eb28f1",
-        "closed": 0,
+        "byte_sha256": "d1b3e4236cf3e0e102aba5b9552ac94ec1e307000afd3272277641c1533b4faf",
+        "closed": 1,
         "events_pruned": 0,
         "integrity": "PASS",
         "manifestations_added": 1,
-        "manifestations_pruned": 1,
-        "new_revisions": 0,
+        "manifestations_pruned": 0,
+        "new_revisions": 2,
         "outcomes": {
-          "excluded:outside_pr_marine_zones": 11,
+          "excluded:outside_pr_marine_zones": 12,
           "retained": 2
         },
-        "records_added": 0,
-        "relationships_added": 0,
+        "records_added": 2,
+        "relationships_added": 45,
         "responses": [
           {
-            "byte_sha256": "cb5daca3d0f1aee29b9789cb2ddd6f0068128392f90311a3b1aaf742c0eb28f1",
+            "byte_sha256": "d1b3e4236cf3e0e102aba5b9552ac94ec1e307000afd3272277641c1533b4faf",
             "key": "nws_marine_alerts.json",
-            "manifestation_id": "HYDROMET:nws_marine_alerts:cb5daca3d0f1aee29b9789cb2ddd6f00"
+            "manifestation_id": "HYDROMET:nws_marine_alerts:d1b3e4236cf3e0e102aba5b9552ac94e"
           }
         ],
         "source_url": "https://api.weather.gov/alerts/active?area=AM",
-        "updated": "2026-12-26T06:23:16+00:00"
+        "updated": "2026-12-26T06:35:45+00:00"
       },
-      "last_success_utc": "2026-12-26T06:23:37Z",
+      "last_success_utc": "2026-12-26T06:38:51Z",
       "referenced_manifestation_ids": [],
       "source_id": "nws_marine_alerts"
     },
     "nws_surf_zone": {
-      "last_attempt_utc": "2026-12-26T06:23:34Z",
+      "last_attempt_utc": "2026-12-26T06:38:49Z",
       "last_error": null,
       "last_status": "PASS",
       "last_success": {
@@ -546,7 +546,7 @@
         },
         "source_url": "https://api.weather.gov/products/c4752097-9587-4595-b376-613c3e5ff8d1"
       },
-      "last_success_utc": "2026-12-26T06:23:34Z",
+      "last_success_utc": "2026-12-26T06:38:49Z",
       "referenced_manifestation_ids": [
         "HYDROMET:nws_surf_zone:a935cde95c740590da1398148735c106"
       ],
@@ -612,60 +612,59 @@
       "source_id": "stage_iv_pr"
     },
     "usgs_river_rise": {
-      "last_attempt_utc": "2026-12-26T06:23:18Z",
+      "last_attempt_utc": "2026-12-26T06:38:32Z",
       "last_error": null,
       "last_status": "PASS",
       "last_success": {
         "arithmetic": {
-          "accounted": 4855,
+          "accounted": 4873,
           "delta": 0,
-          "excluded": 1261,
-          "retained": 3594,
-          "source": 4855,
+          "excluded": 1270,
+          "retained": 3603,
+          "source": 4873,
           "state": "PASS",
           "unresolved": 0
         },
-        "byte_sha256": "e7055e8a7e22640c7e504f451c5d4103e3f5af9c48b099946a4a8af4fabe2ea0",
+        "byte_sha256": "5a2a83529880380125abcc1c2ba893b791414734e902f049eb51b855450b21b4",
         "calibration_status": "CALIBRATED_PASS",
         "data_states": {
           "INSUFFICIENT": 3,
           "OK": 77
         },
         "episode_actions": {
-          "hold": 1,
-          "none": 79
+          "none": 80
         },
         "events_pruned": 0,
         "integrity": "PASS",
-        "latency_minutes_p50": 38.3,
-        "latency_minutes_p90": 53.3,
+        "latency_minutes_p50": 38.5,
+        "latency_minutes_p90": 68.5,
         "manifestations_added": 2,
-        "manifestations_pruned": 1,
+        "manifestations_pruned": 0,
         "new_revisions": 0,
         "outcomes": {
-          "excluded:not_a_stream_site": 1193,
-          "excluded:value_withheld": 68,
-          "retained": 3594
+          "excluded:not_a_stream_site": 1205,
+          "excluded:value_withheld": 65,
+          "retained": 3603
         },
         "promotion_enabled": true,
         "records_added": 0,
         "relationships_added": 0,
         "responses": [
           {
-            "byte_sha256": "a2b93a08867ac7ad0642f584f4ef0b06358e2374e4eaa0e1800c6118c0fba365",
+            "byte_sha256": "cd8cfa8de39e3ed3e31c6160c57452720badae58230eb175286a45891b7ef3f7",
             "key": "continuous_00065.json",
-            "manifestation_id": "HYDROMET:usgs_river_rise:a2b93a08867ac7ad0642f584f4ef0b06"
+            "manifestation_id": "HYDROMET:usgs_river_rise:cd8cfa8de39e3ed3e31c6160c5745272"
           },
           {
-            "byte_sha256": "e7055e8a7e22640c7e504f451c5d4103e3f5af9c48b099946a4a8af4fabe2ea0",
+            "byte_sha256": "5a2a83529880380125abcc1c2ba893b791414734e902f049eb51b855450b21b4",
             "key": "continuous_00060.json",
-            "manifestation_id": "HYDROMET:usgs_river_rise:e7055e8a7e22640c7e504f451c5d4103"
+            "manifestation_id": "HYDROMET:usgs_river_rise:5a2a83529880380125abcc1c2ba893b7"
           }
         ],
         "rise_classes": {
-          "ELEVATED_RISE": 12,
+          "ELEVATED_RISE": 10,
           "FLASH_RISE": 1,
-          "NONE": 67
+          "NONE": 69
         },
         "source_url": "https://api.waterdata.usgs.gov/ogcapi/v0/collections/continuous/items",
         "stream_sites": 80,
@@ -677,10 +676,10 @@
           "sites_unresolved": []
         }
       },
-      "last_success_utc": "2026-12-26T06:23:18Z",
+      "last_success_utc": "2026-12-26T06:38:32Z",
       "referenced_manifestation_ids": [
-        "HYDROMET:usgs_river_rise:a2b93a08867ac7ad0642f584f4ef0b06",
-        "HYDROMET:usgs_river_rise:e7055e8a7e22640c7e504f451c5d4103"
+        "HYDROMET:usgs_river_rise:5a2a83529880380125abcc1c2ba893b7",
+        "HYDROMET:usgs_river_rise:cd8cfa8de39e3ed3e31c6160c5745272"
       ],
       "source_id": "usgs_river_rise"
     }
