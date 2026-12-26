@@ -203,9 +203,16 @@ test('River rise is listed on NWS Hydromet with its source health, calibration s
 })
 
 test('river-rise episodes show the same-watershed intakes and plants the plane recorded, with cited files', async ({ page, request }) => {
+  test.setTimeout(60000)
   const failures = trackRuntimeFailures(page)
   const rise = await (await request.get(`${backendUrl}/hydromet/river-rise`)).json()
+  // Backend reads the real committed hydromet inventory. Wait for the actual
+  // browser response before asserting the DOM; a slow or non-200 read still fails.
+  const riverResponse = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === '/hydromet/river-rise' && response.request().method() === 'GET',
+    { timeout: 15000 })
   await page.goto('/hydromet', { waitUntil: 'domcontentloaded' })
+  expect((await riverResponse).status()).toBe(200)
 
   const note = page.getByTestId('river-rise-watershed')
   await expect(note).toContainText(`${rise.watershed.edges_recorded} edge`)
@@ -227,7 +234,11 @@ test('river-rise episodes show the same-watershed intakes and plants the plane r
     const facility = [...linked.watershed.intakes, ...linked.watershed.plants][0]
     const row = list.locator(':scope > li').nth(rise.episodes.indexOf(linked))
     await row.locator('summary').click()
+    const detailResponse = page.waitForResponse((response) =>
+      decodeURIComponent(new URL(response.url()).pathname) === `/hydro/features/${facility.id}` && response.request().method() === 'GET',
+      { timeout: 15000 })
     await row.getByRole('link', { name: facility.id }).click()
+    expect((await detailResponse).status()).toBe(200)
     await expect(page).toHaveURL(/\/hydro-inventory\?feature=/)
     await expect(page.getByTestId('feature-detail')).toContainText(facility.id)
   }
@@ -235,10 +246,17 @@ test('river-rise episodes show the same-watershed intakes and plants the plane r
 })
 
 test('river-rise links carry the full-resolution HUC10 check: a plant near a boundary is marked', async ({ page, request }) => {
+  test.setTimeout(60000)
   const failures = trackRuntimeFailures(page)
   const rise = await (await request.get(`${backendUrl}/hydromet/river-rise`)).json()
   const check = rise.watershed.boundary_check
+  // Backend reads the real committed hydromet inventory. Wait for the actual
+  // browser response before asserting the DOM; a slow or non-200 read still fails.
+  const riverResponse = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === '/hydromet/river-rise' && response.request().method() === 'GET',
+    { timeout: 15000 })
   await page.goto('/hydromet', { waitUntil: 'domcontentloaded' })
+  expect((await riverResponse).status()).toBe(200)
   const line = page.getByTestId('river-rise-boundary-check')
   if (!check) {
     await expect(line).toContainText('No full-resolution HUC10 boundary check on this server')
