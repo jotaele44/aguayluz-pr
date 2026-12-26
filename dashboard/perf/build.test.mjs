@@ -171,6 +171,48 @@ window.start = () => new Map({ api: 'api ' + import.meta.env.VITE_API_BASE, conf
     await rm(marker)
   }, 120_000)
 
+  it.skipIf(process.platform === 'win32')('rejects a regular marker replaced by a symlink between inspection and open', async () => {
+    const { dir } = await buildTree('main', { repo, work })
+    const marker = path.join(dir, '.perf-build.json')
+    const outside = path.join(root, 'substituted-marker')
+    const old = readFileSync(marker, 'utf8')
+    await writeFile(outside, old)
+    // A separate process intercepts only this lstat call so the interleaving
+    // is deterministic, and its native module binding cannot affect other tests.
+    const probe = `
+      import fs from 'node:fs'
+      import { syncBuiltinESMExports } from 'node:module'
+      import { unlink, symlink } from 'node:fs/promises'
+      import { buildTree } from ${JSON.stringify(new URL('./build.mjs', import.meta.url).href)}
+      const [marker, outside, repo, work] = process.argv.slice(1)
+      const original = fs.promises.lstat
+      let swapped = false
+      fs.promises.lstat = async (...args) => {
+        const info = await original(...args)
+        if (args[0] === marker && !swapped) {
+          swapped = true
+          await unlink(marker)
+          await symlink(outside, marker)
+        }
+        return info
+      }
+      syncBuiltinESMExports()
+      try {
+        await buildTree('main', { repo, work })
+        console.log(JSON.stringify({ swapped, refused: false }))
+      } catch (error) {
+        console.log(JSON.stringify({ swapped, refused: error.message.includes('marker is not a regular file') }))
+      }
+    `
+    try {
+      const result = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', probe, marker, outside, repo, work], { encoding: 'utf8' }))
+      expect(result).toEqual({ swapped: true, refused: true })
+      expect(readFileSync(outside, 'utf8')).toBe(old)
+    } finally {
+      await rm(marker)
+    }
+  }, 120_000)
+
   it('does not remove a competing build lock or another build tree', async () => {
     const options = { repo, work: path.join(root, 'locked-work') }
     const first = await buildTree('main', options)

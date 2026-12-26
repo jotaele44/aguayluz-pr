@@ -8,8 +8,8 @@
 //   node perf/build.mjs <ref or folder> [work folder]
 
 import { execFile } from 'node:child_process'
-import { existsSync } from 'node:fs'
-import { lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { constants, existsSync } from 'node:fs'
+import { lstat, mkdir, mkdtemp, open, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
@@ -143,6 +143,30 @@ async function assertProbed(dist) {
   throw new Error(`the measurement patch is not in ${dist}: nothing there imports maplibre-gl by its package name`)
 }
 
+// Open once, reject substituted or non-regular files before reading, then
+// read the admitted descriptor rather than resolving the pathname a second time.
+// Windows may not expose O_NOFOLLOW/O_NONBLOCK; the descriptor identity check
+// still detects replacement, but native ACL qualification remains separate.
+async function readBuildMarker(marker) {
+  const before = await lstat(marker).catch((error) => { if (error.code !== 'ENOENT') throw error })
+  if (!before) return null
+  const refuse = () => new Error('performance cache marker is not a regular file or was replaced: ' + marker)
+  if (!before.isFile() || before.isSymbolicLink()) throw refuse()
+  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
+  const handle = await open(marker, flags).catch((error) => {
+    if (error.code === 'ELOOP' || error.code === 'ENOENT') throw refuse()
+    throw error
+  })
+  try {
+    const admitted = await handle.stat()
+    if (!admitted.isFile() || before.dev !== admitted.dev || before.ino !== admitted.ino) throw refuse()
+    const raw = await handle.readFile('utf8')
+    try { return JSON.parse(raw) } catch { return null }
+  } finally {
+    await handle.close()
+  }
+}
+
 // Returns the tree with `dir` (the copy) and `reused`.
 export async function buildTree(spec, { repo = REPO, work = DEFAULT_WORK, log = () => {} } = {}) {
   work = await privateWorkRoot(work)
@@ -161,11 +185,7 @@ export async function buildTree(spec, { repo = REPO, work = DEFAULT_WORK, log = 
     const dir = await privateCacheDirectory(path.join(trees, tree.treeId))
     const marker = path.join(dir, '.perf-build.json')
     const probe = probeHash()
-    const markerInfo = await lstat(marker).catch((error) => { if (error.code !== 'ENOENT') throw error })
-    if (markerInfo && (!markerInfo.isFile() || markerInfo.isSymbolicLink())) {
-      throw new Error('performance cache marker is not a regular file: ' + marker)
-    }
-    const previous = markerInfo ? await readFile(marker, 'utf8').then(JSON.parse).catch(() => null) : null
+    const previous = await readBuildMarker(marker)
     if (previous?.probe === probe) return { ...tree, dir, reused: true }
 
     log(`building ${spec} (tree ${tree.treeId.slice(0, 12)})`)
