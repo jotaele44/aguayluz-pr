@@ -72,15 +72,160 @@ island-level "Puerto Rico".
 Open **Spatial tools** on the Map page:
 
 - **Map:** search, home/back/forward extent, Shift-drag zoom to box, scale bar, cursor
-  coordinates, opacity for municipios, barrios, alerts and gauges, save view to URL, named
+  coordinates, opacity for each layer that is switched on, save view to URL, named
   bookmarks, and print to PNG with a JSON sidecar.
 - **Area, Identify, Polygon query** (with export), plus the existing Measure, Buffer and Nearest.
 - **Dependencies:** click an asset; choose "What it depends on" or "What depends on it".
 - **Scenario:** click assets to mark them out of service, then run.
 
+## GIS workspace (`/gis-workspace/*`)
+
+Two documents for the map workspace: what each layer holds, and how a person arranged the map.
+They are this repository's own, not mirrored from spiderweb-pr.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /gis-workspace/manifest` | One record per map layer: what it holds, where it comes from, what is not known about it. |
+| `GET /gis-workspace/preferences` | The saved layout and view choices, or null and why. |
+| `POST /gis-workspace/preferences` | Replaces them. It needs the API key when one is set, and a Guest may not call it. |
+
+`server/backend/gis_workspace_api.py` reads the data and `src/aguayluz/gis_workspace.py` holds the
+rules. Every value a person wrote is in `config/gis_workspace_layers.json`, next to the files that
+support it (`evidence`). A value without such a file stays null or `UNKNOWN`.
+
+### The manifest is not a contract record
+
+`gis-workspace-manifest/1.0` is separate from `federation-spatial-contract/1.0`. It borrows field
+names and allowed values from `schemas/federation_spatial_layer_v1.schema.json`, the GIS catalog and
+`config/master_gis_layer_registry.v1.json`, and claims to satisfy none of them: a layer without data
+has no `feature_count`, for example, and the layer schema asks for a number. Three names need a
+translation:
+
+| Manifest | Layer schema | Layer registry |
+|---|---|---|
+| `contract_version`, once for the whole document | `contract_version`, in every record | none |
+| `source_manifestation_sha256` | the same | `manifestation_sha256` |
+| `geometry_types`, a list | the same | `geometry_type` |
+
+The top-level `contract_gaps` names the fields of the two vocabularies that the manifest never
+fills. The manifest serves this application only and computes no `Cell_ID`. Anything that crosses
+repositories goes through `Cell_ID` ([`SPATIAL_OVERLAY_JOIN_RULES.md`](SPATIAL_OVERLAY_JOIN_RULES.md)).
+What the change means for the other repositories is in
+`reports/federation_spatial_impact_gis_workspace_v1.json`.
+
+### What the numbers mean
+
+- `feature_count` counts the records of the layer and `located_count` those the map can draw. `bbox`
+  is the extent of what is drawn. The numbers come from the lists and loaders the map is served
+  from, so they describe what the map gets. Do not add up layers from different sources: the asset
+  file and the hydrologic inventory describe some of the same objects.
+- A record without coordinates, or a shape with a coordinate that is not a finite number (`1e999`),
+  counts as a feature but not as located.
+- `placement_counts` splits the located records. `own_location`: the source gives this record's
+  coordinates. `stand_in`: the point only says "somewhere in this municipio" or "near this asset".
+  Stand-ins are alerts whose `coord_confidence` is not `exact`, events without coordinates of their
+  own, and the `drought_monitoring_area` assets. A stand-in is never the place of an event. The hub
+  has the same rule: "No exact coordinates may be derived from a centroid or an approximate locality"
+  (thehub-pr, `retrieval_object.v1.schema.json`, lines 5, 43 and 56). That contract is written for the
+  hub's engines and does not bind this repository.
+- `left_out` says how many entries of the same data the counts do not include, and why. Examples are
+  the placeholder alerts (`source_ref` starts with `seed://`) and the larger basins in the watershed file.
+- `record_limit` is on `service_events`: the map asks for the newest 500, the counts cover all.
+- `shape_count` is on `aquifers`, where one record can have several outlines. Of the 159 aquifer
+  records 104 can be drawn, by 210 polygons. The other 55 come from code lists and reports without an
+  outline. Polygons that the source does not call an aquifer are in `left_out`.
+- `shape_records` leads from the id of a shape to its record in the hydrologic inventory: the first
+  prefix whose condition holds, or the entry in `exceptions`. An exception is a shape whose record was
+  merged with another source and carries that source's id.
+
+### Missing is not empty
+
+A file that is missing or damaged gives `data_available: false`, null counts and an
+`unavailable_reason`. A file that was read and holds nothing gives `data_available: true` and 0. The
+drought files are not committed, so `drought_footprint` is unavailable until the first weekly refresh.
+
+In four more cases a layer is unavailable, because a count would look right and be wrong:
+
+- **A file that came after the start.** The server reads `utility_assets.jsonl`, `alert_events.jsonl` and
+  the two outline files in `data/geo` once, when it starts. When one of them comes later, the server
+  holds no rows of it until a restart. That is not the same as an empty file.
+- **A value JSON cannot hold.** One `NaN`, `Infinity` or half a character in a list can make the route
+  that serves it fail, so no layer drawn from the list is called available. The browser refuses a shape
+  file with `NaN` or `Infinity` in the same way.
+- **Tiles without their receipt.** `streams_canals`, `wetlands` and `ponds_lakes` are drawn from many
+  tiles, and only `data/hydro/inventory_receipt.json` can tell that one is lost. Without it, or when it
+  names no tile of the kind, the tiles that are there could be a part.
+- **A cut drought table.** `GET /drought/summary` skips the lines it cannot read and answers with the
+  rest. The manifest does not take the rest for the whole.
+
+A damaged file costs only the layers that need it. The files the server reads when it starts are the
+exception: with a line in `data/utility_assets.jsonl` or `data/alert_events.jsonl` that is not JSON the
+server answers no route but `/livez`, this one included.
+
+### What is not known
+
+Each layer names its null and `UNKNOWN` values in `contract_gaps`, and `field_shares` counts for each
+field how many layers fill it.
+
+- `coordinate_method` and `coordinate_confidence` are one word for the whole layer: the word for the
+  larger part of its located records, and for the stand-ins when both parts are equal.
+- `horizontal_accuracy_m` is null everywhere. The USGS publishes a code for the position accuracy of
+  almost every site it lists. The codes differ from site to site, and they are only in
+  `data/hydro/claims_usgs_sites.jsonl`, not in the records the layers are drawn from. PRASA, GNIS, NHD,
+  NID and NWI publish none ([`HYDRO_FEATURE_INVENTORY.md`](HYDRO_FEATURE_INVENTORY.md)). The two
+  distances measured there (26 m between the aquifer outline and the coastline, 41.9 m between the
+  simplified and the full watershed boundary) compare outlines with each other. They do not say how far
+  a drawn point or line is from the real place.
+- `source_manifestation_sha256` is the hash of the file the layer is drawn from, the first path in
+  `provenance`. It is null for a layer drawn from several files. It is also null while the server still
+  holds older rows than the file: a refresh can replace the file under a running server.
+- `refresh_policy` has no value finer than `HOURLY`, although `scripts/refresh.py --fast` runs every
+  15 minutes.
+- `temporal_extent` and `last_refresh` repeat what the data says. A date without a time is that day in
+  Puerto Rico, not midnight UTC. A time without a zone is UTC. A gauge time in the year 0001 means that
+  there was no reading.
+- `last_refresh` is when the data was fetched, not how old it is. The list of PRASA facilities is from
+  May 2020, and the wetlands were mapped largely from images of the 1980s (`vintage` in
+  `config/hydro_inventory_sources.v1.json`).
+- `dataset_id` is the identifier this repository already uses for the dataset (`federation.json`,
+  `config/hydro_inventory_sources.v1.json`, `config/hydromet_sources.v1.json`). Where there is none, it is
+  the name of the data file without its extension.
+- `layer_version` is the version of the layer's definition. New data does not change it.
+- `access_class` is the `access_default` of the catalog entry. A layer without a catalog entry is never
+  exportable, and it is `PUBLIC` only where a cited file shows that its sources are public. That this
+  server answers without a key proves nothing about them.
+- `sensitivity_class` is a statement of its own. Six layers are `PUBLIC` and `SENSITIVE` at once: tanks,
+  pump stations, treatment plants, wastewater plants, intakes and wells. Some or all of their positions
+  come from a layer of PRASA facilities that HORNE LLP published for everyone in May 2020, while the USGS
+  keeps such positions back because of restrictions. The owner of this repository has to decide about them.
+
+### Saved settings
+
+The settings are kept in `preferences/gis-workspace.json` in the user workspace, which is the folder
+`AGUAYLUZ_DATA_HOME` names. Without one, or when it names the repository itself, `GET` answers
+`enabled: false` with the reason `no_user_workspace`.
+
+`POST` takes `{"contract_version": "aguayluz.gis-workspace-preferences/1.0", "preferences": {"version": 1, …}}`
+and answers with `enabled` and `saved_at`. It refuses:
+
+| Status | When |
+|---|---|
+| 401 | An API key is set and the request does not carry it. |
+| 409 | There is no user workspace. |
+| 413 | The body is larger than 256 KiB. It is refused while it is being read. |
+| 422 | It is not sent as `application/json`, is not valid JSON in UTF-8, holds `NaN`, `Infinity` or a number the browser would read as `Infinity`, is nested more than 8 levels deep, has an unknown top-level key or another version. |
+| 500 | The file could not be written. |
+
+After a refusal the settings saved before are unchanged. The body is never logged and never sent
+back. The file is for layout and view choices only; the server checks the names of its top-level
+keys, not what is inside them. A stored file that cannot be used gives `preferences: null` with the
+reason `stored_file_unusable`, and the next save replaces it. What a save cannot replace, such as a
+folder that has the name of the file, is renamed to `<name>.unusable-<number>` and kept.
+
 ## Tests
 
 `tests/test_gis_query.py`, `tests/test_gis_catalog.py`, `tests/test_gis_network.py`,
-`tests/test_gis_api.py`; `dashboard/src/lib/gis/*.test.js` and
+`tests/test_gis_api.py`, `tests/test_gis_workspace.py`, `tests/test_gis_workspace_api.py`;
+`dashboard/src/lib/gis/*.test.js` and
 `dashboard/src/components/SpatialToolsPanel.gis.test.jsx`. GUI parity:
 capability `gis-viewer-and-dependency-analysis` in `.federation/gui-capabilities.json`.

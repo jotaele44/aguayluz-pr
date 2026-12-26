@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 // A browser without WebGL2 makes the MapLibre constructor throw. The /map page
@@ -13,13 +13,12 @@ vi.mock('maplibre-gl', () => ({
 }))
 vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url', () => ({ default: 'worker.js' }))
 
-import AssetMap from './AssetMap'
-
-const EMPTY = { type: 'FeatureCollection', features: [] }
+import { renderMap } from '@/test/renderMap'
 
 describe('AssetMap without WebGL', () => {
   it('shows why the map is unavailable instead of a blank page', () => {
-    render(<AssetMap assets={EMPTY} municipios={EMPTY} barrios={EMPTY} alerts={[]} gauges={[]} />)
+    renderMap({ load: false, children: <p>The note of the page</p> })
     expect(screen.getByRole('status').textContent).toContain('Map unavailable: WebGL2 is required')
+    expect(screen.getByText('The note of the page')).toBeInTheDocument()
   })
 })

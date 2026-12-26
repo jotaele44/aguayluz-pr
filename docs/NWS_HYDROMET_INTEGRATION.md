@@ -222,9 +222,11 @@ them straight from CloudGIS as ArcGIS `export` image tiles:
 | NWS radar | `https://mapservices.weather.noaa.gov/eventdriven/rest/services/radar/radar_base_reflectivity/MapServer` |
 | NWS warnings | `https://mapservices.weather.noaa.gov/eventdriven/rest/services/WWA/watch_warn_adv/MapServer` (layer 1, all watches/warnings/advisories) |
 
-They are off by default, so the map makes no request to NWS until one is turned on. While
-shown, tiles are re-requested every 5 minutes, the panel shows when they were requested and
-any tile failure, and it states they are not stored or validated. They are classified
+They are off by default, so the map makes no request to NWS until one is turned on. The map
+keeps what a person has switched on, except for a Guest, so an overlay that was left on is
+requested again at the next visit. While shown, tiles are re-requested every 5 minutes, the
+panel shows when they were requested and any tile failure, and it states they are not stored
+or validated. They are classified
 `client_only` in `.federation/gui-capabilities.json` (`nws-cloudgis-map-overlays`): no
 backend, no ingestion, no alerts.
 

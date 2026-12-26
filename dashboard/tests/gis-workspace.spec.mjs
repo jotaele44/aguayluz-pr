@@ -1,0 +1,314 @@
+import { expect, test } from "@playwright/test";
+
+// The map keeps what a person has chosen: the layers, what the municipios are coloured by, and the view. It is kept
+// through a reload, through a visit to another page and in a link. These tests use the real server, which stores the
+// choices in the user workspace of this run; what one test stores is taken back before the next.
+
+test.describe.configure({ timeout: 120_000 });
+
+const PREFERENCES = "/gis-workspace/preferences";
+const SERVER = "http://127.0.0.1:8000";
+const answer = (preferences) => ({ enabled: true, reason: null, preferences, saved_at: "2026-12-24T12:00:00.000Z" });
+
+const forget = (request) => request.post(`${SERVER}${PREFERENCES}`, {
+  data: { contract_version: "aguayluz.gis-workspace-preferences/1.0", preferences: { version: 1 } },
+});
+const stored = async (request) => (await (await request.get(`${SERVER}${PREFERENCES}`)).json()).preferences;
+
+test.beforeEach(async ({ request }) => { await expect(await forget(request)).toBeOK(); });
+test.afterEach(async ({ request }) => { await expect(await forget(request)).toBeOK(); });
+
+const isReady = (page) => expect(page.locator('[data-map-ready="true"]')).toBeVisible({ timeout: 90_000 });
+const openMap = async (page, address = "/map") => {
+  await page.goto(address, { waitUntil: "domcontentloaded" });
+  await isReady(page);
+};
+const button = (page, name) => page.getByRole("button", { name, exact: typeof name === "string" });
+const isOn = (page, name, on = true) => expect(button(page, name)).toHaveAttribute("aria-pressed", String(on));
+const GAUGES = /^River gauges /;
+const go = async (page, name, path) => {
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`${path}$`));
+  await expect(page.getByRole("link", { name, exact: true })).toHaveAttribute("aria-current", "page", { timeout: 30_000 });
+};
+
+// Where the map looks, rounded to what a person could see.
+const view = (page) => page.evaluate(() => {
+  const { map } = window.__gisWorkspace;
+  const { lng, lat } = map.getCenter();
+  return {
+    lng: Number(lng.toFixed(3)), lat: Number(lat.toFixed(3)), zoom: Number(map.getZoom().toFixed(2)), pitch: Math.round(map.getPitch()),
+  };
+});
+const atRest = (page) => expect.poll(() => page.evaluate(() => window.__gisWorkspace.map.isMoving())).toBe(false);
+const zoomIn = async (page) => {
+  const before = (await view(page)).zoom;
+  await button(page, "Zoom in").click();
+  await expect.poll(async () => (await view(page)).zoom).toBeGreaterThan(before + 0.9);
+  await atRest(page);
+  return view(page);
+};
+
+test("the layers and the view are the same after a reload", async ({ page, request }) => {
+  await openMap(page);
+  await isOn(page, GAUGES, false);
+  await isOn(page, "Drought");
+
+  await button(page, GAUGES).click();
+  await button(page, "Rainfall").click();
+  await zoomIn(page);
+  await button(page, "Terrain").click();
+  await expect.poll(async () => (await view(page)).pitch).toBe(55);
+  await atRest(page);
+  const left = await view(page);
+  await expect.poll(async () => {
+    const { overrides, camera } = await stored(request);
+    return [JSON.stringify(overrides ?? {}).includes("river_gauges"), camera && [Number(camera.zoom.toFixed(2)), Math.round(camera.pitch)]];
+  }).toEqual([true, [left.zoom, left.pitch]]);
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await isReady(page);
+  await isOn(page, GAUGES);
+  await isOn(page, "Rainfall");
+  await isOn(page, "Drought", false);
+  await isOn(page, "Terrain");
+  expect(await view(page)).toEqual(left);
+});
+
+// Rule 3 of the GUI standard: what opens or closes over the map changes neither its box nor its view.
+test("the map opens on the whole of Puerto Rico in the free part, and no panel moves it", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openMap(page);
+  const free = () => page.locator(".ayl-map-frame").evaluate((frame) => {
+    const { left, right, top, bottom } = frame.getBoundingClientRect();
+    return { left, right, top, bottom };
+  });
+  const opening = await free();
+  const [southWest, northEast] = await page.evaluate((corners) => corners.map((corner) => {
+    const { x, y } = window.__gisWorkspace.map.project(corner);
+    return { x, y };
+  }), [[-68.004, 17.831], [-65.168, 18.567]]);
+  expect(southWest.x).toBeGreaterThanOrEqual(opening.left);
+  expect(northEast.x).toBeLessThanOrEqual(opening.right);
+  expect(northEast.y).toBeGreaterThanOrEqual(opening.top);
+  expect(southWest.y).toBeLessThanOrEqual(opening.bottom);
+  expect(northEast.x - southWest.x).toBeGreaterThan((opening.right - opening.left) * 0.6);
+
+  const seen = await view(page);
+  await page.evaluate(() => {
+    window.changesOfMap = [];
+    for (const type of ["movestart", "resize"]) window.__gisWorkspace.map.on(type, () => window.changesOfMap.push(type));
+  });
+  await button(page, "Layers").click();
+  await button(page, "Hide assets list").click();
+  await expect.poll(async () => (await free()).right).toBeGreaterThan(opening.right + 400);
+  await button(page, "Close navigation").click();
+  await expect.poll(async () => (await free()).left).toBeLessThan(opening.left - 200);
+  await button(page, "Show assets list").click();
+  await expect.poll(async () => (await free()).right).toBe(opening.right);
+  await atRest(page);
+  expect(await page.evaluate(() => window.changesOfMap)).toEqual([]);
+  expect(await view(page)).toEqual(seen);
+});
+
+test("opening the map and leaving it stores nothing", async ({ page, request }) => {
+  const written = [];
+  page.on("request", (sent) => { if (sent.method() === "POST" && sent.url().endsWith(PREFERENCES)) written.push(sent.postData()); });
+  await openMap(page);
+  await expect(button(page, /^Power \d+$/)).toBeVisible({ timeout: 30_000 });
+  await go(page, "Assets", "/assets");
+  // Longer than the page waits before it stores a change.
+  await page.waitForTimeout(1500);
+  expect(written).toEqual([]);
+  expect(await stored(request)).toEqual({ version: 1 });
+});
+
+test("a visit to another page changes nothing on the map, and its keys do nothing there", async ({ page }) => {
+  const asked = [];
+  page.on("request", (sent) => { if (sent.url().endsWith("/assets.geojson")) asked.push(sent.url()); });
+  await openMap(page);
+  await button(page, "Barrios").click();
+  const left = await zoomIn(page);
+  await expect(button(page, /^Power \d+$/)).toBeVisible({ timeout: 30_000 });
+
+  await go(page, "Alerts", "/alerts");
+  // On the map page `j` opens the next asset of the list. The list is still mounted behind this page.
+  await page.keyboard.press("j");
+  await page.keyboard.press("/");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByTestId("gw-host")).toHaveAttribute("inert", "");
+
+  await go(page, "Map", "/map");
+  await expect(page.getByTestId("gw-host")).not.toHaveAttribute("inert");
+  await isOn(page, "Barrios");
+  expect(await view(page)).toEqual(left);
+  await page.keyboard.press("j");
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  expect(asked).toHaveLength(1);
+});
+
+test("a shared link shows somebody else the same map, and stores nothing for them", async ({ page, browser, request }) => {
+  await openMap(page);
+  await button(page, GAUGES).click();
+  await button(page, "Rainfall").click();
+  const shared = await zoomIn(page);
+  const link = await page.evaluate(async () => {
+    const { shareLink } = await import("/src/components/gis-workspace/state/urlState.js");
+    const { REGISTRY } = await import("/src/components/gis-workspace/registry/index.js");
+    return shareLink(window.__gisWorkspace.store.getState(), REGISTRY);
+  });
+  await page.close();
+  await expect(await forget(request)).toBeOK();
+
+  const other = await browser.newPage();
+  await openMap(other, link);
+  await isOn(other, GAUGES);
+  await isOn(other, "Rainfall");
+  expect(await view(other)).toEqual(shared);
+  await other.waitForTimeout(1500);
+  expect(await stored(request)).toEqual({ version: 1 });
+  await other.close();
+});
+
+test("a link to one place is followed once, also while the map is already open", async ({ page }) => {
+  await openMap(page);
+  await go(page, "Assets", "/assets");
+  await page.getByRole("textbox", { name: /Search asset/ }).fill("palo seco");
+  await page.getByRole("row").nth(1).click();
+  await page.getByRole("button", { name: /Show on map/ }).click();
+  await expect(page).toHaveURL(/\/map\?.*flyTo=/);
+  await expect.poll(async () => (await view(page)).zoom, { timeout: 30_000 }).toBe(14);
+  await atRest(page);
+  const address = new URL(page.url()).searchParams;
+  const place = await view(page);
+  expect(place.lng).toBeCloseTo(Number(address.get("lon")), 1);
+  expect(place.lat).toBeCloseTo(Number(address.get("lat")), 1);
+
+  // From here on the person looks around; neither the way back nor the menu pulls the map to that place again.
+  const left = await zoomIn(page);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/assets/);
+  await page.goForward();
+  await expect(page).toHaveURL(/flyTo=/);
+  await atRest(page);
+  expect(await view(page)).toEqual(left);
+  await go(page, "Assets", "/assets");
+  await go(page, "Map", "/map");
+  await atRest(page);
+  expect(await view(page)).toEqual(left);
+});
+
+test("the map does not wait long for a slow server; a late answer counts only while nothing was changed", async ({ page }) => {
+  let letGo;
+  const late = answer({ version: 1, overrides: { overview: { layers: { river_gauges: { visible: true } } } } });
+  await page.route((url) => url.pathname === PREFERENCES, async (route) => {
+    if (route.request().method() !== "GET") return route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: answer(null) });
+    await new Promise((resolve) => { letGo = resolve; });
+    return route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: late });
+  });
+
+  await openMap(page);
+  await isOn(page, GAUGES, false);
+  letGo();
+  await isOn(page, GAUGES);
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await isReady(page);
+  await button(page, "Barrios").click();
+  const answered = page.waitForResponse((response) => response.url().endsWith(PREFERENCES) && response.request().method() === "GET");
+  letGo();
+  await answered;
+  await isOn(page, "Barrios");
+  await isOn(page, GAUGES, false);
+});
+
+test("a file that cannot be read is not an empty one", async ({ page }) => {
+  const isAssets = (url) => url.pathname === "/assets.geojson";
+  await page.route(isAssets, (route) => route.fulfill({ status: 503, headers: { "access-control-allow-origin": "*" }, body: "{}" }));
+  await openMap(page);
+  await expect(button(page, "Power unavailable")).toBeVisible({ timeout: 30_000 });
+  await expect(button(page, "Water unavailable")).toBeVisible();
+  const problem = page.getByText(/^Power assets: Could not load\. The source answered with error 503\./);
+  await expect(problem).toBeVisible();
+
+  await page.unroute(isAssets);
+  await problem.getByRole("button", { name: "Try again" }).click();
+  await expect(button(page, /^Power [1-9]\d*$/)).toBeVisible({ timeout: 30_000 });
+  await expect(problem).toHaveCount(0);
+});
+
+test("the outlines of the municipios show until the street map is there, and again when it breaks", async ({ page }) => {
+  const WHITE = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC", "base64");
+  let isBroken = false;
+  let letGo;
+  const arrived = new Promise((resolve) => { letGo = resolve; });
+  await page.route("https://*.tile.openstreetmap.org/**", async (route) => {
+    await arrived;
+    return isBroken ? route.abort() : route.fulfill({ contentType: "image/png", headers: { "access-control-allow-origin": "*" }, body: WHITE });
+  });
+  await openMap(page);
+  // The colours of the municipios would lie over the ground and over the tiles.
+  await button(page, "Off").click();
+  await page.evaluate(() => window.__gisWorkspace.map.jumpTo({ center: [-66.4, 18.22], zoom: 11 }));
+
+  // A spot of land in the free part of the map with nothing on it.
+  const findSpot = () => page.evaluate(() => {
+    const { map } = window.__gisWorkspace;
+    const { left, right, top, bottom } = document.querySelector(".ayl-map-frame").getBoundingClientRect();
+    const ground = new Set(["local-land", "municipios-hit"]);
+    for (let y = top + 20; y < bottom - 20; y += 6) {
+      for (let x = left + 20; x < right - 20; x += 6) {
+        const ids = map.queryRenderedFeatures([[x - 4, y - 4], [x + 4, y + 4]]).map(({ layer }) => layer.id);
+        if (ids.includes("local-land") && ids.every((id) => ground.has(id)) && document.elementFromPoint(x, y)?.classList.contains("maplibregl-canvas")) return { x, y };
+      }
+    }
+    return null;
+  });
+  // The assets have to be there, or one of them could still come to lie on the spot.
+  await expect(button(page, /^Water \d+$/)).toBeVisible({ timeout: 30_000 });
+  await expect.poll(() => page.evaluate(() => window.__gisWorkspace.map.queryRenderedFeatures({ layers: ["water_monitoring_sites-dot"] }).length), { timeout: 30_000 }).toBeGreaterThan(0);
+  await expect.poll(findSpot, { timeout: 30_000 }).not.toBeNull();
+  const spot = await findSpot();
+  // The colour that a person sees there.
+  const colour = async () => {
+    const picture = await page.screenshot({ clip: { ...spot, width: 1, height: 1 } });
+    return page.evaluate(async (data) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const context = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
+      context.drawImage(image, 0, 0);
+      return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    }, picture.toString("base64"));
+  };
+  const isDrawn = () => page.evaluate(() => window.__gisWorkspace.map.getLayoutProperty("local-land", "visibility") !== "none");
+
+  expect(await colour()).toEqual([23, 35, 58]);
+  letGo();
+  // The map shows its tiles darker than they are: a white one is a clear grey, without the blue of the land.
+  await expect.poll(async () => {
+    const [red, green, blue] = await colour();
+    return red > 100 && red === green && green === blue;
+  }, { timeout: 30_000 }).toBe(true);
+  // Nobody can see the ground now, so the map does not spend time on it.
+  await expect.poll(isDrawn, { timeout: 30_000 }).toBe(false);
+  isBroken = true;
+  await button(page, "Zoom in").click();
+  await expect.poll(isDrawn, { timeout: 30_000 }).toBe(true);
+});
+
+test("the outlines and names of the municipios are there without the network", async ({ page }) => {
+  const outside = new Set();
+  await page.route((url) => url.hostname !== "127.0.0.1", (route) => {
+    outside.add(new URL(route.request().url()).hostname);
+    return route.abort();
+  });
+  await openMap(page);
+  await expect.poll(() => page.evaluate(() => {
+    const { map } = window.__gisWorkspace;
+    const local = map.getStyle().layers.filter(({ id }) => id.startsWith("local-")).map(({ id }) => id);
+    return new Set(map.queryRenderedFeatures({ layers: local }).map(({ layer }) => layer.type)).size;
+  }), { timeout: 30_000 }).toBeGreaterThan(1);
+  // The one address outside is the street map that is switched on.
+  expect([...outside].filter((host) => !host.endsWith("tile.openstreetmap.org"))).toEqual([]);
+});

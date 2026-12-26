@@ -197,7 +197,8 @@
           "dashboard/src/components/pin-info/usePinPanel.js",
           "dashboard/src/components/pin-info/mapPinHover.js",
           "dashboard/src/components/pin-info/pinInfoModel.js",
-          "dashboard/src/lib/mapInsets.js"
+          "dashboard/src/components/gis-workspace/frame/overlayParts.js",
+          "dashboard/src/components/MapCards.jsx"
         ],
         "discoverability": [
           "dashboard/src/components/layout/Sidebar.jsx",
@@ -229,7 +230,9 @@
           "dashboard/src/components/AssetDetail.test.jsx",
           "dashboard/src/components/pin-info/pinInfo.test.jsx",
           "dashboard/src/pages/MapPage.test.jsx",
-          "dashboard/src/components/layout/DashboardLayout.test.jsx"
+          "dashboard/src/components/layout/DashboardLayout.test.jsx",
+          "dashboard/src/components/MapCards.test.jsx",
+          "dashboard/src/components/AssetsTable.test.jsx"
         ],
         "e2e": [
           "dashboard/tests/gui-parity.spec.mjs",
@@ -811,7 +814,7 @@
       "classification": "internal",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "Scheduled archival producer, not an operator workflow. Invoked by the cron cadences in .github/workflows/refresh.yml via scripts/refresh.py, never by a person, so no normal user path requires a terminal. The sampled well is rendered as a utility_asset row on the existing assets and map views. The 120 water-quality results reach the PRII hub through the canonical federation export (scripts/federation_export.py globs data/*_readings.jsonl; verified as monitoring_readings=120), which per docs/adr/0001 is this producer's supported product surface -- this repo's own dashboard is diagnostic-only. They are NOT currently selectable on that diagnostic dashboard: server/backend/app.py's READING_VECTOR_REGISTRY has no usgs_samples vector and monitoring_quality.py's SERIES_METADATA_REGISTRY has no water_quality entry, so GET /readings would reject the kind. Adding that vector is a tracked follow-up, not a claim made here.",
+      "rationale": "Scheduled archival producer, not an operator workflow. Invoked by the cron cadences in .github/workflows/refresh.yml via scripts/refresh.py, never by a person, so no normal user path requires a terminal. The sampled well is rendered as a utility_asset row on the existing assets and map views. The 120 water-quality results reach the PRII hub through the canonical federation export (scripts/federation_export.py globs data/*_readings.jsonl; verified as monitoring_readings=120). They are NOT currently selectable on this repository's own dashboard: server/backend/app.py's READING_VECTOR_REGISTRY has no usgs_samples vector and monitoring_quality.py's SERIES_METADATA_REGISTRY has no water_quality entry, so GET /readings would reject the kind. Adding that vector is a tracked follow-up, not a claim made here.",
       "analysis": {
         "files": [
           "scripts/ingest_usgs_samples.py"
@@ -917,7 +920,7 @@
       "classification": "analysis",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "Diagnostic-only surface (per docs/adr/0001, this repo's own dashboard is diagnostic, not the supported product surface) for the regulatory framework's third and fourth implementation increments (docs/unfinished_implementation_ledger.v1.json's AYL-008): browsing RegulatoryObservation/RegulatorySourceReceipt rows written by live provider adapters (currently just USGS, src/aguayluz/regulatory_adapters/usgs.py), and adjudicating the RegulatoryEntityLink candidates scripts/build_regulatory_links.py proposes against data/utility_assets.jsonl (src/aguayluz/regulatory_links.py -- hard-identifier USGS site-number matching only so far). The one write path this capability exposes -- POST /regulatory/links/{candidate_id}/decide -- is fail-closed at the API layer, not just the JSON-schema layer: it refuses to record decision_state=approved while the candidate still carries open contradictions, so a client cannot route around that rule by skipping its own validation. Every decision records an actor, timestamp, and rationale a human supplied through this endpoint; nothing here performs automatic entity promotion, and generation itself (scripts/build_regulatory_links.py, registered separately as regulatory-links-generator) never emits approved and never overwrites an existing human decision on rerun.",
+      "rationale": "Surface for the regulatory framework's third and fourth implementation increments (docs/unfinished_implementation_ledger.v1.json's AYL-008): browsing RegulatoryObservation/RegulatorySourceReceipt rows written by live provider adapters (currently just USGS, src/aguayluz/regulatory_adapters/usgs.py), and adjudicating the RegulatoryEntityLink candidates scripts/build_regulatory_links.py proposes against data/utility_assets.jsonl (src/aguayluz/regulatory_links.py -- hard-identifier USGS site-number matching only so far). The one write path this capability exposes -- POST /regulatory/links/{candidate_id}/decide -- is fail-closed at the API layer, not just the JSON-schema layer: it refuses to record decision_state=approved while the candidate still carries open contradictions, so a client cannot route around that rule by skipping its own validation. Every decision records an actor, timestamp, and rationale a human supplied through this endpoint; nothing here performs automatic entity promotion, and generation itself (scripts/build_regulatory_links.py, registered separately as regulatory-links-generator) never emits approved and never overwrites an existing human decision on rerun.",
       "backend": {
         "files": [
           "server/backend/regulatory_api.py",
@@ -1104,7 +1107,7 @@
       "classification": "internal",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "Scheduled producer, not an operator workflow. Invoked by the daily/weekly/all cron cadences in .github/workflows/refresh.yml via scripts/refresh.py, never by a person, so no normal user path requires a terminal. It complements scripts/ingest_usgs_groundwater.py, which reads the NWIS Daily Values service and therefore keeps only the 36 PR wells carrying a continuous series; the OGC API field-measurements collection (api.waterdata.usgs.gov/ogcapi/v0, keyless, the successor to the decommissioned waterservices.usgs.gov/nwis/gwlevels/) adds the discrete-measurement wells that service structurally cannot see -- 82 wells and 4,392 measurements over ten years, against 36 wells today. The wells are rendered as utility_asset rows on the existing assets and map views. The groundwater_level readings reach the PRII hub through the canonical federation export (scripts/federation_export.py globs data/*_readings.jsonl), which per docs/adr/0001 is this producer's supported product surface -- this repo's own dashboard is diagnostic-only. They are deliberately NOT wired into scripts/build_alerts.py, which names its three reading files explicitly and does not glob: parameter 62610 (level above NGVD29) has the opposite concerning direction from 72019 (depth below land surface), and src/aguayluz/water_alerts.py drives _AQUIFER_METRICS with direction='high', so routing this file into that proxy would invert the aquifer-drawdown signal. They are ALSO now selectable on the diagnostic dashboard at /monitoring as 'Groundwater depth (discrete)': server/backend/app.py registers a usgs_field_measurements vector and monitoring_quality.py a ('usgs_field_measurements', 'groundwater_level') policy covering parameter codes 72019 and 62610, with a 90-day freshness limit because a hydrographer visits a well a few times a year. It is declared a REFERENCE series (threshold null): 89 wells have no per-site baselines, and 62610 runs opposite to 72019, so no single number means drawdown for both. That GUI surface belongs to the monitoring-analytics-and-system-state capability; this entry stays internal because the PRODUCER is cron-only.",
+      "rationale": "Scheduled producer, not an operator workflow. Invoked by the daily/weekly/all cron cadences in .github/workflows/refresh.yml via scripts/refresh.py, never by a person, so no normal user path requires a terminal. It complements scripts/ingest_usgs_groundwater.py, which reads the NWIS Daily Values service and therefore keeps only the 36 PR wells carrying a continuous series; the OGC API field-measurements collection (api.waterdata.usgs.gov/ogcapi/v0, keyless, the successor to the decommissioned waterservices.usgs.gov/nwis/gwlevels/) adds the discrete-measurement wells that service structurally cannot see -- 82 wells and 4,392 measurements over ten years, against 36 wells today. The wells are rendered as utility_asset rows on the existing assets and map views. The groundwater_level readings reach the PRII hub through the canonical federation export (scripts/federation_export.py globs data/*_readings.jsonl), and they are deliberately NOT wired into scripts/build_alerts.py, which names its reading files explicitly and does not glob: parameter 62610 (level above NGVD29) has the opposite concerning direction from 72019 (depth below land surface), and src/aguayluz/water_alerts.py drives _AQUIFER_METRICS with direction='high', so routing this file into that proxy would invert the aquifer-drawdown signal. They are ALSO now selectable on this repository's dashboard at /monitoring as 'Groundwater depth (discrete)': server/backend/app.py registers a usgs_field_measurements vector and monitoring_quality.py a ('usgs_field_measurements', 'groundwater_level') policy covering parameter codes 72019 and 62610, with a 90-day freshness limit because a hydrographer visits a well a few times a year. It is declared a REFERENCE series (threshold null): 89 wells have no per-site baselines, and 62610 runs opposite to 72019, so no single number means drawdown for both. That GUI surface belongs to the monitoring-analytics-and-system-state capability; this entry stays internal because the PRODUCER is cron-only.",
       "analysis": {
         "files": [
           "scripts/ingest_usgs_field_measurements.py"
@@ -1250,7 +1253,7 @@
       "classification": "internal",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "Scheduled archival producer, not an operator workflow. Invoked by the weekly/all cron cadences in .github/workflows/refresh.yml via scripts/refresh.py, never by a person, so no normal user path requires a terminal. It adds the flood baseline the corpus otherwise lacks: every existing hydrology vector is recent (ingest_usgs_levels runs a 14-day window, ingest_usgs_groundwater a year), which can say a river is high against its own recent tail but not against the historical record. The OGC API peaks collection supplies 244 PR sites from 1899 to 2025, one instantaneous maximum per water year -- including the 284,000 ft3/s Hurricane Maria peak of 2017-09-20. It emits NO assets and therefore adds no map or asset surface: the peaks belong to stream sites scripts/ingest_usgs_water.py already owns as USGS_* rows, so the readings are plain foreign keys into them. The streamflow and gage_height readings reach the PRII hub through the canonical federation export (scripts/federation_export.py globs data/*_readings.jsonl), which per docs/adr/0001 is this producer's supported product surface -- The readings are ALSO now inspectable on the diagnostic dashboard: server/backend/app.py registers a usgs_peaks vector and monitoring_quality.py a ('usgs_peaks', streamflow|gage_height) policy, so GET /readings?kind=usgs_peaks&metric=... serves them and they are selectable at /monitoring as 'Annual peak streamflow' and 'Annual peak stage' (covered by dashboard/tests/gui-parity.spec.mjs). They are declared REFERENCE series -- threshold null, freshness_hours null -- because an annual maximum is the historical record rather than a live signal: the reservoir streamflow threshold of 5,000 ft3/s is exceeded by 46% of the 1899-2025 record, so reusing it would manufacture 1,898 incidents. That GUI surface belongs to the monitoring-analytics-and-system-state capability; this entry stays internal because the PRODUCER is cron-only.",
+      "rationale": "Scheduled archival producer, not an operator workflow. Invoked by the weekly/all cron cadences in .github/workflows/refresh.yml via scripts/refresh.py, never by a person, so no normal user path requires a terminal. It adds the flood baseline the corpus otherwise lacks: every existing hydrology vector is recent (ingest_usgs_levels runs a 14-day window, ingest_usgs_groundwater a year), which can say a river is high against its own recent tail but not against the historical record. The OGC API peaks collection supplies 244 PR sites from 1899 to 2025, one instantaneous maximum per water year -- including the 284,000 ft3/s Hurricane Maria peak of 2017-09-20. It emits NO assets and therefore adds no map or asset surface: the peaks belong to stream sites scripts/ingest_usgs_water.py already owns as USGS_* rows, so the readings are plain foreign keys into them. The streamflow and gage_height readings reach the PRII hub through the canonical federation export (scripts/federation_export.py globs data/*_readings.jsonl), and the readings are ALSO now inspectable on this repository's dashboard: server/backend/app.py registers a usgs_peaks vector and monitoring_quality.py a ('usgs_peaks', streamflow|gage_height) policy, so GET /readings?kind=usgs_peaks&metric=... serves them and they are selectable at /monitoring as 'Annual peak streamflow' and 'Annual peak stage' (covered by dashboard/tests/gui-parity.spec.mjs). They are declared REFERENCE series -- threshold null, freshness_hours null -- because an annual maximum is the historical record rather than a live signal: the reservoir streamflow threshold of 5,000 ft3/s is exceeded by 46% of the 1899-2025 record, so reusing it would manufacture 1,898 incidents. That GUI surface belongs to the monitoring-analytics-and-system-state capability; this entry stays internal because the PRODUCER is cron-only.",
       "analysis": {
         "files": [
           "scripts/ingest_usgs_peaks.py"
@@ -2655,7 +2658,9 @@
         "components": [
           "dashboard/src/components/NwsOverlayToggles.jsx",
           "dashboard/src/lib/nws-cloudgis-overlays.js",
-          "dashboard/src/components/AssetMap.jsx"
+          "dashboard/src/components/MapCards.jsx",
+          "dashboard/src/components/gis-workspace/host/layerRuntime.js",
+          "dashboard/src/components/gis-workspace/host/networkStatus.js"
         ],
         "discoverability": [
           "dashboard/src/components/layout/Sidebar.jsx"
@@ -2663,7 +2668,10 @@
       },
       "tests": {
         "unit": [
-          "dashboard/src/components/NwsOverlayToggles.test.jsx"
+          "dashboard/src/components/NwsOverlayToggles.test.jsx",
+          "dashboard/src/components/gis-workspace/host/layerRuntime.test.js",
+          "dashboard/src/components/gis-workspace/host/networkStatus.test.js",
+          "dashboard/src/components/MapCards.test.jsx"
         ],
         "e2e": [
           "dashboard/tests/nws-hydromet.spec.mjs",
@@ -3247,7 +3255,10 @@
           "dashboard/src/lib/gis/measure.js",
           "dashboard/src/lib/gis/opacity.js",
           "dashboard/src/lib/gis/printMap.js",
-          "dashboard/src/lib/gis/externalLinks.js"
+          "dashboard/src/lib/gis/externalLinks.js",
+          "dashboard/src/components/gis-workspace/host/viewerBridge.jsx",
+          "dashboard/src/components/gis-workspace/host/mapApi.js",
+          "dashboard/src/components/gis-workspace/host/printView.js"
         ],
         "discoverability": [
           "dashboard/src/components/layout/Sidebar.jsx"
@@ -3266,7 +3277,10 @@
         "unit": [
           "dashboard/src/lib/gis/gis.test.js",
           "dashboard/src/lib/gis/networkApi.test.js",
-          "dashboard/src/components/SpatialToolsPanel.gis.test.jsx"
+          "dashboard/src/components/SpatialToolsPanel.gis.test.jsx",
+          "dashboard/src/components/gis-workspace/host/viewerBridge.test.jsx",
+          "dashboard/src/components/gis-workspace/host/mapApi.test.js",
+          "dashboard/src/components/gis-workspace/host/printView.test.js"
         ],
         "e2e": [
           "dashboard/tests/gui-parity.spec.mjs"
@@ -3283,6 +3297,214 @@
           "src/aguayluz/gis_network.py:edges_from_rows",
           "src/aguayluz/gis_network.py:scenario_out_of_service",
           "src/aguayluz/gis_network.py:trace"
+        ]
+      }
+    },
+    {
+      "id": "gis-workspace",
+      "classification": "analysis",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "The map workspace: one registry of layers, modes and tools, one state, and one map that stays mounted behind the other pages from the first visit to /map. Every layer says whether its data was read, is empty or is not available and why; an unread file is never shown as a zero. GET /gis-workspace/manifest names each layer's files, counts, dates and gaps. The cards of the older map (MapCards.jsx) switch the layers for now.",
+      "backend": {
+        "files": [
+          "server/backend/gis_workspace_api.py",
+          "src/aguayluz/gis_workspace.py",
+          "config/gis_workspace_layers.json"
+        ],
+        "endpoints": [
+          "GET /gis-workspace/manifest"
+        ],
+        "symbols": [
+          "server/backend/gis_workspace_api.py:workspace_manifest",
+          "src/aguayluz/gis_workspace.py:LayerReading",
+          "src/aguayluz/gis_workspace.py:WorkspaceConfigError",
+          "src/aguayluz/gis_workspace.py:alert_layer",
+          "src/aguayluz/gis_workspace.py:asset_layer",
+          "src/aguayluz/gis_workspace.py:build_manifest",
+          "src/aguayluz/gis_workspace.py:check_config",
+          "src/aguayluz/gis_workspace.py:event_points",
+          "src/aguayluz/gis_workspace.py:is_placeholder_alert",
+          "src/aguayluz/gis_workspace.py:placement_of",
+          "src/aguayluz/gis_workspace.py:point_extent",
+          "src/aguayluz/gis_workspace.py:point_of",
+          "src/aguayluz/gis_workspace.py:shape_extent",
+          "src/aguayluz/gis_workspace.py:shape_record_id",
+          "src/aguayluz/gis_workspace.py:time_range"
+        ]
+      },
+      "frontend": {
+        "routes": [
+          "/map"
+        ],
+        "e2e_routes": [
+          "/map"
+        ],
+        "components": [
+          "dashboard/src/components/gis-workspace/data/WorkspaceData.jsx",
+          "dashboard/src/components/gis-workspace/data/classify.js",
+          "dashboard/src/components/gis-workspace/data/eventFeatures.js",
+          "dashboard/src/components/gis-workspace/data/layerData.js",
+          "dashboard/src/components/gis-workspace/data/layerReader.js",
+          "dashboard/src/components/gis-workspace/data/recordTarget.js",
+          "dashboard/src/components/gis-workspace/data/useLayerData.js",
+          "dashboard/src/components/gis-workspace/frame/overlayParts.js",
+          "dashboard/src/components/gis-workspace/frame/room.js",
+          "dashboard/src/components/gis-workspace/host/WorkspaceHost.jsx",
+          "dashboard/src/components/gis-workspace/host/camera.js",
+          "dashboard/src/components/gis-workspace/host/drawOrder.js",
+          "dashboard/src/components/gis-workspace/host/drawnFeatures.js",
+          "dashboard/src/components/gis-workspace/host/extent.js",
+          "dashboard/src/components/gis-workspace/host/groundCover.js",
+          "dashboard/src/components/gis-workspace/host/layerPaint.js",
+          "dashboard/src/components/gis-workspace/host/layerRuntime.js",
+          "dashboard/src/components/gis-workspace/host/localBasemap.js",
+          "dashboard/src/components/gis-workspace/host/mapApi.js",
+          "dashboard/src/components/gis-workspace/host/networkStatus.js",
+          "dashboard/src/components/gis-workspace/host/pointing.js",
+          "dashboard/src/components/gis-workspace/host/printView.js",
+          "dashboard/src/components/gis-workspace/host/viewerBridge.jsx",
+          "dashboard/src/components/gis-workspace/messages.js",
+          "dashboard/src/components/gis-workspace/registry/basemaps.js",
+          "dashboard/src/components/gis-workspace/registry/classes.js",
+          "dashboard/src/components/gis-workspace/registry/index.js",
+          "dashboard/src/components/gis-workspace/registry/layerGroups.js",
+          "dashboard/src/components/gis-workspace/registry/layers.js",
+          "dashboard/src/components/gis-workspace/registry/modes.js",
+          "dashboard/src/components/gis-workspace/registry/panels.js",
+          "dashboard/src/components/gis-workspace/registry/tools.js",
+          "dashboard/src/components/gis-workspace/shell.js",
+          "dashboard/src/components/gis-workspace/state/WorkspaceProvider.jsx",
+          "dashboard/src/components/gis-workspace/state/dates.js",
+          "dashboard/src/components/gis-workspace/state/federationState.js",
+          "dashboard/src/components/gis-workspace/state/immutable.js",
+          "dashboard/src/components/gis-workspace/state/layerSettings.js",
+          "dashboard/src/components/gis-workspace/state/predicate.js",
+          "dashboard/src/components/gis-workspace/state/sanitize.js",
+          "dashboard/src/components/gis-workspace/state/selection.js",
+          "dashboard/src/components/gis-workspace/state/urlState.js",
+          "dashboard/src/components/gis-workspace/state/workspaceStore.js",
+          "dashboard/src/components/AssetMap.jsx",
+          "dashboard/src/components/MapCards.jsx",
+          "dashboard/src/pages/MapPage.jsx",
+          "dashboard/src/lib/read-failures.js"
+        ],
+        "discoverability": [
+          "dashboard/src/components/layout/Sidebar.jsx"
+        ]
+      },
+      "tests": {
+        "backend": [
+          "tests/test_gis_workspace.py",
+          "tests/test_gis_workspace_api.py"
+        ],
+        "contract": [
+          "tests/test_gui_parity.py"
+        ],
+        "unit": [
+          "dashboard/src/components/gis-workspace/data/WorkspaceData.test.jsx",
+          "dashboard/src/components/gis-workspace/data/classify.test.js",
+          "dashboard/src/components/gis-workspace/data/eventFeatures.test.js",
+          "dashboard/src/components/gis-workspace/data/layerReader.test.js",
+          "dashboard/src/components/gis-workspace/data/recordTarget.test.js",
+          "dashboard/src/components/gis-workspace/frame/overlayParts.test.js",
+          "dashboard/src/components/gis-workspace/frame/room.test.js",
+          "dashboard/src/components/gis-workspace/host/WorkspaceHost.test.jsx",
+          "dashboard/src/components/gis-workspace/host/camera.test.js",
+          "dashboard/src/components/gis-workspace/host/drawOrder.test.js",
+          "dashboard/src/components/gis-workspace/host/drawnFeatures.test.js",
+          "dashboard/src/components/gis-workspace/host/extent.test.js",
+          "dashboard/src/components/gis-workspace/host/groundCover.test.js",
+          "dashboard/src/components/gis-workspace/host/layerPaint.test.js",
+          "dashboard/src/components/gis-workspace/host/layerRuntime.test.js",
+          "dashboard/src/components/gis-workspace/host/localBasemap.test.js",
+          "dashboard/src/components/gis-workspace/host/mapApi.test.js",
+          "dashboard/src/components/gis-workspace/host/networkStatus.test.js",
+          "dashboard/src/components/gis-workspace/host/pointing.test.js",
+          "dashboard/src/components/gis-workspace/host/printView.test.js",
+          "dashboard/src/components/gis-workspace/host/viewerBridge.test.jsx",
+          "dashboard/src/components/gis-workspace/messages.test.jsx",
+          "dashboard/src/components/gis-workspace/registry/classes.test.js",
+          "dashboard/src/components/gis-workspace/registry/index.test.js",
+          "dashboard/src/components/gis-workspace/registry/layers.test.js",
+          "dashboard/src/components/gis-workspace/shell.test.jsx",
+          "dashboard/src/components/gis-workspace/state/WorkspaceProvider.test.jsx",
+          "dashboard/src/components/gis-workspace/state/dates.test.js",
+          "dashboard/src/components/gis-workspace/state/federationState.test.js",
+          "dashboard/src/components/gis-workspace/state/immutable.test.js",
+          "dashboard/src/components/gis-workspace/state/layerSettings.test.js",
+          "dashboard/src/components/gis-workspace/state/predicate.test.js",
+          "dashboard/src/components/gis-workspace/state/realRegistry.test.js",
+          "dashboard/src/components/gis-workspace/state/sanitize.test.js",
+          "dashboard/src/components/gis-workspace/state/selection.test.js",
+          "dashboard/src/components/gis-workspace/state/urlState.test.js",
+          "dashboard/src/components/gis-workspace/state/workspaceStore.test.js",
+          "dashboard/src/components/MapCards.test.jsx",
+          "dashboard/src/pages/MapPage.test.jsx",
+          "dashboard/src/lib/read-failures.test.js"
+        ],
+        "e2e": [
+          "dashboard/tests/gis-workspace.spec.mjs",
+          "dashboard/tests/mobile-navigation.spec.mjs"
+        ]
+      }
+    },
+    {
+      "id": "gis-workspace-preferences",
+      "classification": "operator",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "The map keeps the layers, the filters and the view a person chose, in the user workspace when the app has one and in the browser otherwise; a Guest's choices last until the page is closed. It saves by itself, so there is nothing to press. POST /gis-workspace/preferences is the only write of the workspace and needs the API key when one is set.",
+      "backend": {
+        "files": [
+          "server/backend/gis_workspace_api.py",
+          "src/aguayluz/gis_workspace.py"
+        ],
+        "endpoints": [
+          "GET /gis-workspace/preferences",
+          "POST /gis-workspace/preferences"
+        ],
+        "symbols": [
+          "server/backend/gis_workspace_api.py:save_workspace_preferences",
+          "server/backend/gis_workspace_api.py:workspace_preferences",
+          "src/aguayluz/gis_workspace.py:PreferencesError",
+          "src/aguayluz/gis_workspace.py:parse_preferences",
+          "src/aguayluz/gis_workspace.py:preferences_document",
+          "src/aguayluz/gis_workspace.py:stored_preferences"
+        ]
+      },
+      "frontend": {
+        "routes": [
+          "/map"
+        ],
+        "e2e_routes": [
+          "/map"
+        ],
+        "components": [
+          "dashboard/src/components/gis-workspace/state/persistence.js",
+          "dashboard/src/components/gis-workspace/state/session.js",
+          "dashboard/src/components/gis-workspace/state/WorkspaceProvider.jsx",
+          "dashboard/src/pages/MapPage.jsx"
+        ],
+        "discoverability": [
+          "dashboard/src/components/layout/Sidebar.jsx"
+        ]
+      },
+      "tests": {
+        "backend": [
+          "tests/test_gis_workspace.py",
+          "tests/test_gis_workspace_api.py"
+        ],
+        "contract": [
+          "tests/test_gui_parity.py"
+        ],
+        "unit": [
+          "dashboard/src/components/gis-workspace/state/persistence.test.js",
+          "dashboard/src/components/gis-workspace/state/session.test.js",
+          "dashboard/src/pages/MapPage.test.jsx"
+        ],
+        "e2e": [
+          "dashboard/tests/gis-workspace.spec.mjs"
         ]
       }
     },
@@ -3619,7 +3841,7 @@
       "classification": "internal",
       "status": "active",
       "requires_terminal": false,
-      "rationale": "Producer-side composition of the outdoor-conditions layer: aguayluz.outdoor.compose folds the outdoor-condition sources and existing hazard context (NWPS flood stage, Stage IV rainfall, NWS land alerts, NHC, USGS quakes, DRNA beach advisories, El Yunque closures) into one row per municipio (data/outdoor_conditions.jsonl), run by scripts/refresh.py in every cadence and exported to the PRII hub as outdoor_condition entities by scripts/federation_export.py. Its human-facing surface is the hub's AguaYLuz 'Outdoor Conditions' tab (thehub-pr), the supported product surface under ADR 0001; this repository's dashboard is diagnostic only and shows the underlying sources on the NWS Hydromet page. src/aguayluz/outdoor/runner.py is the shared ingest harness those sources run through. scripts/freeze_outdoor_reference.py is a maintainer tool, rerun only when NWS re-zones or Census publishes a new ZCTA relationship file; it rebuilds the committed data/reference/outdoor_reference.v1.json and is never on a user path.",
+      "rationale": "Producer-side composition of the outdoor-conditions layer: aguayluz.outdoor.compose folds the outdoor-condition sources and existing hazard context (NWPS flood stage, Stage IV rainfall, NWS land alerts, NHC, USGS quakes, DRNA beach advisories, El Yunque closures) into one row per municipio (data/outdoor_conditions.jsonl), run by scripts/refresh.py in every cadence and exported to the PRII hub as outdoor_condition entities by scripts/federation_export.py. The rows are shown on the hub's AguaYLuz 'Outdoor Conditions' tab (thehub-pr); this repository's own dashboard has no page for them, which is an open gap under thehub-pr ADR 0014, and shows how fresh the surf, marine, buoy, UV, heat, AirNow, river-gauge and rainfall sources are on the NWS Hydromet page. src/aguayluz/outdoor/runner.py is the shared ingest harness those sources run through. scripts/freeze_outdoor_reference.py is a maintainer tool, rerun only when NWS re-zones or Census publishes a new ZCTA relationship file; it rebuilds the committed data/reference/outdoor_reference.v1.json and is never on a user path.",
       "backend": {
         "files": [
           "src/aguayluz/outdoor/__init__.py",
@@ -3915,6 +4137,26 @@
           "desktop/setup.py:wait_for_retry",
           "desktop/setup.py:without_git",
           "desktop/setup.py:write_marker"
+        ]
+      }
+    },
+    {
+      "id": "packaged-app-route-check",
+      "classification": "internal",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "A build check: it starts the packaged app and compares what its data routes answer with the source tree. .github/workflows/desktop-build.yml runs it on the three systems before a bundle is uploaded. No person needs it to use the app, so it has no page; its command line is the workflow's entry point.",
+      "backend": {
+        "files": [
+          "desktop/check_routes.py"
+        ],
+        "symbols": [
+          "desktop/check_routes.py:main"
+        ]
+      },
+      "tests": {
+        "contract": [
+          "tests/test_desktop_check_routes.py"
         ]
       }
     }

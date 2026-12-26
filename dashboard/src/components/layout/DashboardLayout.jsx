@@ -1,67 +1,89 @@
-import { Outlet, useMatch } from 'react-router-dom'
+import { Suspense, useState } from 'react'
+import { Outlet } from 'react-router-dom'
 import Sidebar from './Sidebar'
+import PageFallback from './PageFallback'
 import StatsBar from '@/components/StatsBar'
 import AiQueryPanel from '@/components/AiQueryPanel'
-import { SidebarProvider, useSidebar } from '@/contexts/SidebarContext'
+import WorkspaceHost from '@/components/gis-workspace/host/WorkspaceHost'
+import { setHeaderSlot } from '@/components/gis-workspace/shell'
+import { Toaster } from '@/components/ui/toaster'
+import { SIDEBAR_ID, SidebarProvider, useSidebar } from '@/contexts/SidebarContext'
 import { PanelLeft } from 'lucide-react'
 import brandMark from "@/assets/icon-64.png?inline";
 import { scrollRegion } from '@/lib/scrollRegion';
 
-function Inner() {
-  const { open, mobile, toggle } = useSidebar()
-  // Behind the full-screen mobile overlay nothing may take focus.
-  const covered = mobile && open
+function Inner({ workspace }) {
+  // `covered`: the full-screen mobile overlay is open. Nothing behind it may take focus;
+  // what floats above the page (assistant, messages) would lie on it, so it is hidden too.
+  const { open, mobile, covered, instant, toggle, onMap, mapOnly } = useSidebar()
 
-  // The floating panel pushes the page over while it is open on a wide screen.
-  const paddingLeft = open && !mobile ? 'calc(var(--fd-layout-sidebar-panel) + 0.75rem)' : 0
-  // On /map the map is a fixed full-window backdrop (MapPage) and this chrome
-  // floats over it; every other page keeps the usual scrolling layout.
-  const mapBackdrop = Boolean(useMatch('/map'))
+  // The floating panel pushes the page over while it is open on a wide screen. On the map it lies
+  // over the page instead (GUI standard section 4.2), and index.css moves what it would cover.
+  const paddingLeft = open && !mobile && !onMap ? 'calc(var(--fd-layout-sidebar-panel) + 0.75rem)' : 0
+
+  // The map view is mounted at the first visit and kept from then on (WorkspaceHost). It is the
+  // fixed backdrop of the whole window on /map, and this chrome floats over it; every other page
+  // keeps the usual scrolling layout.
+  const [visited, setVisited] = useState(onMap)
+  if (onMap && !visited) setVisited(true)
 
   return (
     <div
       className="ayl-shell flex h-screen bg-slate-950 text-slate-200 overflow-hidden"
-      data-map-backdrop={mapBackdrop ? 'true' : undefined}
+      data-map-backdrop={onMap ? 'true' : undefined}
+      data-map-only={mapOnly ? 'true' : undefined}
+      data-sidebar-open={open ? 'true' : undefined}
     >
       <Sidebar />
 
       <div
         inert={covered}
-        className="flex flex-col flex-1 min-w-0 transition-[padding] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
+        className="ayl-page flex flex-col flex-1 min-w-0"
+        data-instant={instant ? 'true' : undefined}
         style={{ paddingLeft }}
       >
-        <div className="ayl-chrome flex items-center gap-3 px-3 py-2 border-b border-slate-800 bg-slate-900/80 shrink-0 z-20">
-          <button
-            type="button"
-            data-sidebar-toggle
-            onClick={toggle}
-            aria-label={open ? 'Close navigation' : 'Open navigation'}
-            aria-expanded={open}
-            aria-keyshortcuts="Control+Backslash Meta+Backslash"
-            className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-200"
-          >
-            <PanelLeft className="h-5 w-5" />
-          </button>
-          <img src={brandMark} alt="" aria-hidden="true" className="h-6 w-6 rounded-md" />
-          <span className="text-sm font-semibold text-slate-100">AguaYLuz-PR</span>
+        <div className="ayl-chrome ayl-header flex items-center gap-3 px-3 py-2 border-b border-slate-800 bg-slate-900/80 shrink-0">
+          <div className="ayl-brand flex shrink-0 items-center gap-3">
+            <button
+              type="button"
+              data-sidebar-toggle
+              onClick={toggle}
+              aria-label={open ? 'Close navigation' : 'Open navigation'}
+              aria-expanded={open}
+              aria-controls={SIDEBAR_ID}
+              aria-keyshortcuts="Control+Backslash Meta+Backslash"
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+            >
+              <PanelLeft className="h-5 w-5" />
+            </button>
+            <img src={brandMark} alt="" aria-hidden="true" className="h-6 w-6 rounded-md" />
+            <span className="text-sm font-semibold text-slate-100">AguaYLuz-PR</span>
+          </div>
+          {/* The workspace draws its own controls in here (gis-workspace/shell.js). */}
+          {onMap && <div ref={setHeaderSlot} data-testid="gw-header" className="ayl-header-slot flex-1 min-w-0" />}
         </div>
 
-        <div className="ayl-chrome shrink-0">
+        <div className="ayl-chrome ayl-strip shrink-0">
           <StatsBar />
         </div>
-        <main {...scrollRegion()} className={`flex-1 min-h-0 ${mapBackdrop ? 'overflow-hidden' : 'overflow-auto'}`}>
-          <Outlet />
+        <main {...scrollRegion()} className={`flex-1 min-h-0 ${onMap ? 'overflow-hidden' : 'overflow-auto'}`}>
+          <Suspense fallback={<PageFallback />}>
+            <Outlet />
+          </Suspense>
+          {workspace && visited && <WorkspaceHost page={workspace} active={onMap} />}
         </main>
       </div>
-      <AiQueryPanel />
+      <AiQueryPanel covered={covered} />
+      <div inert={covered} className={covered ? 'invisible' : undefined}><Toaster /></div>
     </div>
   )
 }
 
-export default function DashboardLayout() {
+/** `workspace`: the lazy page of the map view. It is not a route element, because it outlives its route. */
+export default function DashboardLayout({ workspace }) {
   return (
     <SidebarProvider>
-      <Inner />
+      <Inner workspace={workspace} />
     </SidebarProvider>
   )
 }

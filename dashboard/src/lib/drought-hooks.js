@@ -8,42 +8,50 @@ import {
   getDroughtSummary,
 } from '@/lib/drought-api'
 
+// Every read takes `active`: the map view stays mounted behind the other pages and passes
+// `active: false` there, so nothing is polled for a map that nobody sees.
 const WEEKLY_CHECK_MS = 30 * 60_000
 const RESERVOIR_CHECK_MS = 15 * 60_000
 const INCIDENT_CHECK_MS = 60_000
 
-export const useDroughtSummary = () => useQuery({
+export const useDroughtSummary = ({ active = true } = {}) => useQuery({
   queryKey: ['drought-operations', 'summary'],
   queryFn: getDroughtSummary,
+  enabled: active,
   refetchInterval: WEEKLY_CHECK_MS,
 })
 
-export const useDroughtFootprint = () => useQuery({
+export const useDroughtFootprint = ({ active = true } = {}) => useQuery({
   queryKey: ['drought-operations', 'footprint'],
   queryFn: getDroughtFootprint,
+  enabled: active,
   refetchInterval: WEEKLY_CHECK_MS,
 })
 
-export const useDroughtReservoirReadings = () => useQuery({
+export const useDroughtReservoirReadings = ({ active = true } = {}) => useQuery({
   queryKey: ['drought-operations', 'reservoir-readings'],
   queryFn: getDroughtReservoirReadings,
+  enabled: active,
   refetchInterval: RESERVOIR_CHECK_MS,
 })
 
-export const useDroughtAlertsGeojson = () => useQuery({
+export const useDroughtAlertsGeojson = ({ active = true } = {}) => useQuery({
   queryKey: ['drought-operations', 'alerts'],
   queryFn: getDroughtAlertsGeojson,
+  enabled: active,
   refetchInterval: INCIDENT_CHECK_MS,
 })
 
-export const useDroughtOutageEvents = () => useQuery({
+export const useDroughtOutageEvents = ({ active = true } = {}) => useQuery({
   queryKey: ['drought-operations', 'outage-events'],
   queryFn: getDroughtOutageEvents,
+  enabled: active,
   refetchInterval: INCIDENT_CHECK_MS,
 })
 
-export const useDroughtOutageStatus = () => useQuery({
+export const useDroughtOutageStatus = ({ active = true } = {}) => useQuery({
   queryKey: ['drought-operations', 'outage-status'],
   queryFn: getDroughtOutageStatus,
+  enabled: active,
   refetchInterval: INCIDENT_CHECK_MS,
 })
