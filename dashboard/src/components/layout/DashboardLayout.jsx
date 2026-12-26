@@ -5,6 +5,7 @@ import AiQueryPanel from '@/components/AiQueryPanel'
 import { SidebarProvider, useSidebar } from '@/contexts/SidebarContext'
 import { PanelLeft } from 'lucide-react'
 import brandMark from "@/assets/icon-64.png?inline";
+import HomeBrand from "./HomeBrand.js"
 import { scrollRegion } from '@/lib/scrollRegion';
 
 function Inner() {
@@ -42,8 +43,7 @@ function Inner() {
           >
             <PanelLeft className="h-5 w-5" />
           </button>
-          <img src={brandMark} alt="" aria-hidden="true" className="h-6 w-6 rounded-md" />
-          <span className="text-sm font-semibold text-slate-100">AguaYLuz-PR</span>
+          <HomeBrand brandMark={brandMark} />
         </div>
 
         <div className="ayl-chrome shrink-0">
