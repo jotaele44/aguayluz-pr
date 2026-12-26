@@ -81,7 +81,8 @@ const COLS = [
   { key: 'status', label: 'Evidence' },
 ]
 
-export default function AssetsTable({ assets = [], isLoading, selectedId, onSelect, syncUrl = false }) {
+// `active`: false while the list is mounted behind another page, whose keys are not for it.
+export default function AssetsTable({ assets = [], isLoading, selectedId, onSelect, syncUrl = false, active = true }) {
   const [{ type, subtype, status, reviewOnly, unmappedOnly, q }, setFilters] = useAssetFilters(syncUrl)
   const [sort, setSort] = useState({ col: 'asset_name', dir: 'asc' })
   const scrollRef = useRef(null)
@@ -141,6 +142,7 @@ export default function AssetsTable({ assets = [], isLoading, selectedId, onSele
 
   // "/" focuses search; j/k move the selection (skips while typing in a field).
   useEffect(() => {
+    if (!active) return undefined
     const handler = (e) => {
       const tag = document.activeElement?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA') return
@@ -163,7 +165,7 @@ export default function AssetsTable({ assets = [], isLoading, selectedId, onSele
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [rows, selectedId, onSelect, virtualizer])
+  }, [active, rows, selectedId, onSelect, virtualizer])
 
   const clear = () => setFilters(DEFAULT_FILTERS)
 

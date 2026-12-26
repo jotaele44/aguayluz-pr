@@ -1,15 +1,26 @@
 import { API_BASE, getApiKey } from '@/lib/api'
+import { noteRead } from '@/lib/read-failures'
 
 // Client for the NWS hydromet plane (server/backend/hydromet_api.py).
 const OFFLINE = import.meta.env.VITE_OFFLINE === '1'
 
+// A failed read answers with `fallback`; `readFailure(path)` says that it failed.
 async function getJSON(path, fallback) {
-  if (OFFLINE) return fallback
+  if (OFFLINE) {
+    noteRead(path, 'offline')
+    return fallback
+  }
   try {
     const response = await fetch(`${API_BASE}${path}`, { signal: AbortSignal.timeout(8000) })
-    if (!response.ok) return fallback
-    return await response.json()
+    if (!response.ok) {
+      noteRead(path, `http_${response.status}`)
+      return fallback
+    }
+    const data = await response.json()
+    noteRead(path)
+    return data
   } catch {
+    noteRead(path, 'network')
     return fallback
   }
 }
@@ -17,7 +28,10 @@ async function getJSON(path, fallback) {
 // Like getJSON, but a live request failure throws so the query reaches its error state
 // (and the panel shows it with a retry) instead of reading as "no data".
 async function getJSONOrThrow(path, offlineFallback) {
-  if (OFFLINE) return offlineFallback
+  if (OFFLINE) {
+    noteRead(path, 'offline')
+    return offlineFallback
+  }
   const response = await fetch(`${API_BASE}${path}`, { signal: AbortSignal.timeout(8000) })
   if (!response.ok) throw new Error(`HTTP ${response.status} from ${path}`)
   return response.json()

@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { tierBadge, fmtDate, typeMeta, statusTone, eventTone } from '@/lib/format'
 import { useAssetEvents, useFlagAsset } from '@/lib/hooks'
 import { useToast } from '@/components/ui/use-toast'
+import { useSidebar } from '@/contexts/SidebarContext'
 import { cn } from '@/lib/utils'
 import { ChevronDown, ChevronRight, Database, ExternalLink, Flag, Map, MapPin, Zap } from 'lucide-react'
 import { scrollRegion } from '@/lib/scrollRegion';
@@ -46,6 +47,9 @@ export default function AssetDetail({ asset: a, onClose }) {
   const [showAllFields, setShowAllFields] = useState(true)
   const { mutate: flagAsset, isPending: flagging } = useFlagAsset()
   const { toast } = useToast()
+  const { covered } = useSidebar()
+  // The sheet would lie above the full-screen navigation and hold the focus: it closes first.
+  useEffect(() => { if (covered && a) onClose?.() }, [covered, a, onClose])
   const navigate = useNavigate()
 
   const canShowOnMap = a?.lat != null && a?.lon != null
@@ -73,7 +77,7 @@ export default function AssetDetail({ asset: a, onClose }) {
   }
 
   return (
-    <Sheet open={!!a} onOpenChange={(o) => !o && onClose?.()}>
+    <Sheet open={!!a && !covered} onOpenChange={(o) => !o && onClose?.()}>
       <SheetContent className="w-full overflow-y-auto border-slate-800 bg-slate-950 text-slate-200 sm:max-w-xl">
         {a && (
           <>

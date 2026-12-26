@@ -48,8 +48,10 @@ def test_a_guest_may_call_only_the_read_only_gis_posts():
     # A new non-GET route must be classified: a read-only one needs an allow
     # entry in LAUNCHPAD["guest_guard"], otherwise update this count. Two of
     # these POSTs are the allowed GIS reads; the seven electricity_api POSTs are
-    # operator-gated writes (acquisition jobs, reviews, imports).
-    assert sorted(writes) == ["patch"] * 2 + ["post"] * 23, writes
+    # operator-gated writes (acquisition jobs, reviews, imports). The one in
+    # gis_workspace_api saves the operator's own map layout, so it needs the key
+    # and a guest may not call it.
+    assert sorted(writes) == ["patch"] * 2 + ["post"] * 24, writes
     gis = (BACKEND / "gis_api.py").read_text()
     assert 'APIRouter(prefix="/gis"' in gis
     assert '@router.post("/query")' in gis and '@router.post("/export")' in gis

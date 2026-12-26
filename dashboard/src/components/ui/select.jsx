@@ -4,9 +4,18 @@ import * as React from "react"
 import * as SelectPrimitive from "@radix-ui/react-select"
 import { Check, ChevronDown, ChevronUp } from "lucide-react"
 
+import { useSidebar } from '@/contexts/SidebarContext'
 import { cn } from "@/lib/utils"
 
-const Select = SelectPrimitive.Root
+// An open list closes when the full-screen navigation opens over it: Radix draws the
+// list on the document's body, above the navigation, and keeps the focus in it.
+function Select({ open, defaultOpen = false, onOpenChange, ...props }) {
+  const { covered } = useSidebar()
+  const [own, setOwn] = React.useState(defaultOpen)
+  const change = (next) => { setOwn(next); onOpenChange?.(next) }
+  React.useEffect(() => { if (covered) setOwn(false) }, [covered])
+  return <SelectPrimitive.Root open={(open ?? own) && !covered} onOpenChange={change} {...props} />
+}
 
 const SelectGroup = SelectPrimitive.Group
 
