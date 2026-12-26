@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react'
-import { build, defineConfig } from 'vite'
+import { build, defineConfig, searchForWorkspaceRoot } from 'vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 import path from 'node:path'
 
@@ -59,5 +59,7 @@ export default defineConfig({
   build: offline ? { outDir: 'export-standalone' } : {},
   server: {
     port: 5173, // must match the backend CORS allow_origins
+    // The single shared public class-definition file is outside the dashboard root.
+    fs: { allow: [searchForWorkspaceRoot(__dirname), path.resolve(__dirname, '../config/gis_workspace_watershed_classes.json')] },
   },
 })

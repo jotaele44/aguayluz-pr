@@ -1,154 +1,81 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// A stand-in map that records the handlers the component registers, so a test
-// can play the pointer over a pin. Pins project to x = lng * 10, y = lat * 10,
-// in a 1000 x 800 map box.
-const state = vi.hoisted(() => ({ handlers: [], features: [], calls: [] }))
-vi.mock('maplibre-gl', () => {
-  class FakeMap {
-    constructor() {
-      return new Proxy(this, {
-        get: (target, name) => {
-          if (name in target) return target[name]
-          if (name === 'then') return undefined
-          return (...args) => { state.calls.push({ name, args }) }
-        },
-      })
-    }
-    on(event, layer, handler) {
-      if (event === 'style.load') return layer()
-      state.handlers.push({ event, layer: handler ? layer : null, handler: handler ?? layer })
-      return undefined
-    }
-    off() { return undefined }
-    once() { return undefined }
-    getLayer(id) { return { id } }
-    queryRenderedFeatures(pointOrOptions, options) {
-      const layers = (options ?? pointOrOptions)?.layers
-      return state.features.filter((feature) => !layers || layers.includes(feature.layer.id))
-    }
-    project([lng, lat]) { return { x: lng * 10, y: lat * 10 } }
-    getContainer() { return { clientWidth: 1000, clientHeight: 800 } }
-    getZoom() { return 8.2 }
-    getCenter() { return { lng: -66.45, lat: 18.22 } }
-    getStyle() { return { layers: [] } }
-    getSource() {
-      return { setData: () => {}, getClusterExpansionZoom: async () => 11 }
-    }
-    getCanvas() { return { style: {} } }
-    isStyleLoaded() { return true }
-  }
-  return { setWorkerUrl: vi.fn(), Map: FakeMap, NavigationControl: vi.fn(), ScaleControl: vi.fn(), Popup: vi.fn() }
-})
+// The engine map stands in for MapLibre: pins lie at x = lng * 10, y = lat * 10 in a 1000 x 800 map box, and the
+// style, the layer runtime, the registry and the store are the real ones.
+vi.mock('maplibre-gl', async () => ({
+  setWorkerUrl: vi.fn(),
+  Map: (await import('@/test/engineMap')).EngineMap,
+  NavigationControl: class NavigationControl {},
+  ScaleControl: class ScaleControl {},
+}))
 vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url', () => ({ default: 'worker.js' }))
 
-import AssetMap from './AssetMap'
+import { alert, asset, bubble, event, gauge, municipio } from '@/test/records'
+import { callsOf, click, move, renderMap } from '@/test/renderMap'
 
-const EMPTY = { type: 'FeatureCollection', features: [] }
-const point = (layer, lng, properties, extra = {}) => ({
-  id: properties.asset_id ?? properties.event_id ?? properties.alert_id ?? properties.gauge_id,
-  layer: { id: layer },
-  geometry: { type: 'Point', coordinates: [lng, 10] },
-  properties,
-  ...extra,
-})
-const asset = (id, lng) => point('assets-dot', lng, { asset_id: id, asset_type: 'water' })
-const event = (id, lng) => point('events-dot', lng, { event_id: id, event_type: 'service_interruption' })
-const alert = (id, lng) => point('alerts-dot', lng, { alert_id: id, source_title: `Alert ${id}`, module_id: 'sdwis' })
-const gauge = (id, lng, assetId = null) => point('gauges-dot', lng, { gauge_id: id, name: `Gauge ${id}`, flood_category: 'action', asset_id: assetId })
-const municipio = () => ({ layer: { id: 'muni-fill' }, geometry: { type: 'Polygon', coordinates: [] }, properties: { name: 'Ponce' } })
-const cluster = (lng) => point('clusters', lng, { cluster: true, cluster_id: 7, point_count: 12 })
-
-// The map feature carries only part of a record; the page's rows carry all of it.
-const ROWS = [
-  { asset_id: 'ASSET_1', asset_name: 'Planta Ponce', municipality: 'Ponce', operator: 'PRASA' },
-  { asset_id: 'ASSET_2', asset_name: 'Tanque Juana Díaz', municipality: 'Juana Díaz', operator: 'PRASA' },
-]
-const EVENTS = [
-  { event_id: 'EVT_1', event_type: 'service_interruption', affected_area: 'Barrio Playa', evidence_tier: 'T2' },
-]
-
-const fire = (name, layer, payload) => act(() => {
-  state.handlers.filter((h) => h.event === name && h.layer === layer).forEach((h) => h.handler(payload))
-})
-const click = async (x) => {
-  await act(async () => {
-    for (const h of state.handlers.filter((entry) => entry.event === 'click' && entry.layer === null)) {
-      await h.handler({ point: { x, y: 100 }, lngLat: { lng: x / 10, lat: 10 } })
-    }
-  })
-}
-
-function renderMap(props = {}) {
-  return render(
-    <AssetMap
-      assets={EMPTY}
-      assetRows={ROWS}
-      municipios={EMPTY}
-      barrios={EMPTY}
-      events={EVENTS}
-      alerts={EMPTY}
-      gauges={EMPTY}
-      onSelect={() => {}}
-      onMunicipioSelect={() => {}}
-      onAlertSelect={() => {}}
-      {...props}
-    />,
-  )
+const PLANTA = { asset_name: 'Planta Ponce', municipality: 'Ponce', operator: 'PRASA' }
+const TANQUE = { asset_name: 'Tanque Juana Díaz', municipality: 'Juana Díaz', operator: 'PRASA' }
+const startBuffer = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Spatial tools' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Buffer' }))
 }
 
 beforeEach(() => {
-  state.handlers = []
-  state.features = []
-  state.calls = []
+  // No server: what a test shows it hands to the map itself.
+  vi.stubGlobal('fetch', () => new Promise(() => {}))
 })
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('AssetMap pin panel — hover', () => {
   it('previews a hovered asset at once, on the side with fewer pins, with the whole record', () => {
-    state.features = [asset('ASSET_1', 80), asset('ASSET_2', 90)]
-    renderMap()
+    const { map } = renderMap({ data: { water_monitoring_sites: [asset('ASSET_1', 80, PLANTA), asset('ASSET_2', 80.2, TANQUE)] } })
 
-    fire('mousemove', 'assets-dot', { point: { x: 800, y: 100 } })
+    move(map, 80)
 
     const panel = screen.getByRole('complementary', { name: 'Planta Ponce' })
     expect(panel).toHaveAttribute('data-mode', 'preview')
     expect(panel).toHaveAttribute('data-side', 'left')
-    // `operator` is on the asset row, not on the map feature.
     expect(within(panel).getAllByText('PRASA').length).toBeGreaterThan(0)
     expect(within(panel).getByText('1 / 2')).toBeInTheDocument()
   })
 
   it('previews service events, alerts and river gauges as well', () => {
-    renderMap()
-    state.features = [event('EVT_1', 20)]
-    fire('mousemove', 'events-dot', { point: { x: 200, y: 100 } })
+    const { map, update } = renderMap({ on: ['other_alerts', 'river_gauges'], data: { service_events: [event('EVT_1', 20)] } })
+    move(map, 20)
     expect(within(screen.getByRole('complementary')).getAllByText('Barrio Playa').length).toBeGreaterThan(0)
 
-    state.features = [alert('ALR_1', 20)]
-    fire('mousemove', 'alerts-dot', { point: { x: 200, y: 100 } })
+    update({ data: { other_alerts: [alert('ALR_1', 30)] } })
+    move(map, 30)
     expect(screen.getByRole('complementary', { name: 'Alert ALR_1' })).toBeInTheDocument()
 
-    state.features = [gauge('G1', 20)]
-    fire('mousemove', 'gauges-dot', { point: { x: 200, y: 100 } })
+    update({ data: { river_gauges: [gauge('G1', 40)] } })
+    move(map, 40)
     expect(screen.getByRole('complementary', { name: 'Gauge G1' })).toBeInTheDocument()
   })
 
+  it('previews every alert of a pin that shows a number', () => {
+    const { map } = renderMap({ on: ['hazard_alerts', 'other_alerts'], data: { other_alerts: [alert('ALR_1', 20), alert('ALR_2', 20)] } })
+    move(map, 20)
+    expect(within(screen.getByRole('complementary')).getByText('1 / 2')).toBeInTheDocument()
+  })
+
   it('does not preview a cluster', () => {
-    state.features = [cluster(20)]
-    renderMap()
-    fire('mousemove', 'assets-dot', { point: { x: 200, y: 100 } })
+    const { map } = renderMap({ data: { power_assets: [asset('ASSET_1', 60)] } })
+    map.bubbles = [bubble('power_assets', 20)]
+    move(map, 20)
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
   })
 
   it('lets the preview go once the pointer leaves the pin, but not while it is on the panel', () => {
     vi.useFakeTimers()
-    state.features = [asset('ASSET_1', 20)]
-    renderMap()
+    const { map } = renderMap({ data: { power_assets: [asset('ASSET_1', 20)] } })
 
-    fire('mousemove', 'assets-dot', { point: { x: 200, y: 100 } })
-    fire('mouseleave', 'assets-dot', {})
+    move(map, 20)
+    move(map, 50, 50)
     fireEvent.mouseEnter(screen.getByRole('complementary'))
     act(() => vi.advanceTimersByTime(2000))
     expect(screen.getByRole('complementary')).toBeInTheDocument()
@@ -159,60 +86,70 @@ describe('AssetMap pin panel — hover', () => {
   })
 
   it('previews nothing while a spatial tool holds the map', () => {
-    state.features = [asset('ASSET_1', 20)]
-    renderMap()
-    fireEvent.click(screen.getByRole('button', { name: 'Spatial tools' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Buffer' }))
+    const { map } = renderMap({ data: { power_assets: [asset('ASSET_1', 20)] } })
+    startBuffer()
 
-    fire('mousemove', 'assets-dot', { point: { x: 200, y: 100 } })
+    move(map, 20)
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
   })
 
   it('weighs only the pins in the uncovered part of the map and keeps clear of the covered edges', () => {
     // Over the whole box the left half is busier (x 100, 200 vs 500); with the
     // left 300px and right 400px covered only x 500 counts, right of the middle.
-    state.features = [asset('ASSET_1', 50), asset('ASSET_2', 10), point('assets-dot', 20, { asset_id: 'ASSET_3' })]
-    renderMap({ insets: { top: 120, right: 400, bottom: 0, left: 300 } })
+    const { map } = renderMap({
+      data: { power_assets: [asset('ASSET_1', 50), asset('ASSET_2', 10), asset('ASSET_3', 20)] },
+      insets: { top: 120, right: 400, bottom: 0, left: 300 },
+    })
 
-    fire('mousemove', 'assets-dot', { point: { x: 500, y: 100 } })
+    move(map, 50)
 
     const panel = screen.getByRole('complementary')
     expect(panel).toHaveAttribute('data-side', 'left')
     expect(panel.style.left).toBe('312px')
     expect(panel.style.top).toBe('132px')
   })
+
+  it('shows a hand over what a click opens, and none over a municipio', () => {
+    const { map } = renderMap({ data: { power_assets: [asset('ASSET_1', 20)], municipios: [municipio()] } })
+    move(map, 20)
+    expect(map.canvas.style.cursor).toBe('pointer')
+    move(map, 30, 30)
+    expect(map.canvas.style.cursor).toBe('')
+  })
 })
 
 describe('AssetMap pin panel — click', () => {
   it('opens the asset the preview was stepped to in the asset drawer', async () => {
-    state.features = [asset('ASSET_1', 80), asset('ASSET_2', 80)]
     const onSelect = vi.fn()
-    renderMap({ onSelect })
+    const { map } = renderMap({ data: { power_assets: [asset('ASSET_1', 80, PLANTA), asset('ASSET_2', 80, TANQUE)] }, onSelect })
 
-    fire('mousemove', 'assets-dot', { point: { x: 800, y: 100 } })
+    move(map, 80)
     fireEvent.click(screen.getByLabelText('Next location'))
-    await click(800)
+    await click(map, 80)
 
-    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ asset_id: 'ASSET_2', asset_name: 'Tanque Juana Díaz' }))
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({
+      layerId: 'power_assets', recordType: 'asset', recordId: 'ASSET_2', kind: 'pin',
+      properties: expect.objectContaining({ asset_id: 'ASSET_2', asset_name: 'Tanque Juana Díaz' }),
+    }))
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
   })
 
   it('opens the asset drawer from the preview button', () => {
-    state.features = [asset('ASSET_1', 20)]
     const onSelect = vi.fn()
-    renderMap({ onSelect })
+    const { map } = renderMap({ data: { power_assets: [asset('ASSET_1', 20, PLANTA)] }, onSelect })
 
-    fire('mousemove', 'assets-dot', { point: { x: 200, y: 100 } })
+    move(map, 20)
     fireEvent.click(screen.getByRole('button', { name: 'Open full panel' }))
 
-    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ asset_id: 'ASSET_1', operator: 'PRASA' }))
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({
+      properties: expect.objectContaining({ asset_id: 'ASSET_1', operator: 'PRASA' }),
+    }))
   })
 
   it('opens a service event, which has no page of its own, as the full panel', async () => {
-    state.features = [event('EVT_1', 20)]
-    renderMap()
+    const { map } = renderMap({ data: { service_events: [event('EVT_1', 20)] } })
 
-    await click(200)
+    await click(map, 20)
 
     const panel = screen.getByRole('dialog')
     expect(panel).toHaveAttribute('data-mode', 'full')
@@ -221,58 +158,72 @@ describe('AssetMap pin panel — click', () => {
 
   it('opens a river gauge linked to an asset in the asset drawer, and any other gauge as the full panel', async () => {
     const onSelect = vi.fn()
-    renderMap({ onSelect })
+    const { map } = renderMap({ on: ['river_gauges'], data: { river_gauges: [gauge('G1', 20, 'ASSET_1'), gauge('G2', 40)] }, onSelect })
 
-    state.features = [gauge('G1', 20, 'ASSET_1')]
-    await click(200)
-    expect(onSelect).toHaveBeenCalledWith({ asset_id: 'ASSET_1' })
+    await click(map, 20)
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ properties: expect.objectContaining({ asset_id: 'ASSET_1' }) }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
-    state.features = [gauge('G2', 20, 'null')]
-    await click(200)
-    expect(onSelect).toHaveBeenCalledTimes(1)
+    // Every record that opens is also selected, so the gauge without an asset is reported as itself.
+    await click(map, 40)
+    expect(onSelect).toHaveBeenCalledTimes(2)
+    expect(onSelect).toHaveBeenLastCalledWith(expect.objectContaining({ recordType: 'gauge', recordId: 'G2' }))
     expect(screen.getByRole('dialog', { name: 'Gauge G2' })).toBeInTheDocument()
   })
 
   it('opens an alert on its own page', async () => {
-    state.features = [alert('ALR_1', 20)]
-    const onAlertSelect = vi.fn()
-    renderMap({ onAlertSelect })
+    const onSelect = vi.fn()
+    const { map } = renderMap({ on: ['other_alerts'], data: { other_alerts: [alert('ALR_1', 20)] }, onSelect })
 
-    await click(200)
+    await click(map, 20)
 
-    expect(onAlertSelect).toHaveBeenCalledWith(expect.objectContaining({ alert_id: 'ALR_1' }))
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({
+      recordType: 'alert', properties: expect.objectContaining({ alert_id: 'ALR_1' }),
+    }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('resolves a click to one target: a pin before a cluster before the municipio under it', async () => {
     const onSelect = vi.fn()
-    const onMunicipioSelect = vi.fn()
-    renderMap({ onSelect, onMunicipioSelect })
+    const { map } = renderMap({ data: { power_assets: [asset('ASSET_1', 20)], municipios: [municipio()] }, onSelect })
+    map.bubbles = [bubble('power_assets', 20), bubble('power_assets', 30)]
 
-    state.features = [asset('ASSET_1', 20), municipio()]
-    await click(200)
+    await click(map, 20)
     expect(onSelect).toHaveBeenCalledTimes(1)
-    expect(onMunicipioSelect).not.toHaveBeenCalled()
+    expect(onSelect).toHaveBeenLastCalledWith(expect.objectContaining({ recordType: 'asset' }))
 
-    state.features = [cluster(20), municipio()]
-    await click(200)
-    expect(state.calls.filter((call) => call.name === 'easeTo').map((call) => call.args[0])).toContainEqual({ center: [20, 10], zoom: 11 })
-    expect(onMunicipioSelect).not.toHaveBeenCalled()
+    await click(map, 30)
+    expect(callsOf(map, 'easeTo').map(([options]) => options)).toContainEqual({ center: [30, 10], zoom: 11 })
+    expect(onSelect).toHaveBeenCalledTimes(1)
 
-    state.features = [municipio()]
-    await click(200)
-    expect(onMunicipioSelect).toHaveBeenCalledWith(expect.objectContaining({ name: 'Ponce' }))
+    await click(map, 20, 30)
+    expect(onSelect).toHaveBeenCalledTimes(2)
+    expect(onSelect).toHaveBeenLastCalledWith(expect.objectContaining({
+      recordType: 'municipio', lngLat: [20, 30], properties: expect.objectContaining({ name: 'Ponce' }),
+    }))
   })
 
   it('ignores clicks while a spatial tool holds the map', async () => {
-    state.features = [asset('ASSET_1', 20)]
     const onSelect = vi.fn()
-    renderMap({ onSelect })
-    fireEvent.click(screen.getByRole('button', { name: 'Spatial tools' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Buffer' }))
+    const { map } = renderMap({ data: { power_assets: [asset('ASSET_1', 20)] }, onSelect })
+    startBuffer()
 
-    await click(200)
+    await click(map, 20)
     expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it('ends the selection when a person closes the full panel, and closes it when another record is selected', async () => {
+    const onSelect = vi.fn()
+    const { map, store } = renderMap({ data: { service_events: [event('EVT_1', 20), event('EVT_2', 40)] }, onSelect })
+    await click(map, 20)
+    fireEvent.click(screen.getByRole('button', { name: 'Close location panel' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(onSelect).toHaveBeenLastCalledWith(null)
+
+    await click(map, 40)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    act(() => store.actions.clearSelection())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
 
@@ -287,9 +238,8 @@ describe('AssetMap over the full window', () => {
   })
 
   it('offsets a fly-to so the target lands in the middle of the uncovered frame', () => {
-    renderMap({ insets: { top: 100, right: 400, bottom: 0, left: 0 }, flyTo: { id: 'ASSET_1', lat: 18, lon: -66 } })
-    const flyTo = state.calls.find((call) => call.name === 'flyTo')
-    expect(flyTo?.args[0]).toMatchObject({ center: [-66, 18], offset: [-200, 50] })
+    const { map } = renderMap({ insets: { top: 100, right: 400, bottom: 0, left: 0 }, cameraCommand: { type: 'flyTo', center: [-66, 18] } })
+    expect(callsOf(map, 'flyTo')[0]?.[0]).toMatchObject({ center: [-66, 18], offset: [-200, 50] })
   })
 
   it('folds the layer list away and back', () => {

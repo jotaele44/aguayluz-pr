@@ -1,4 +1,5 @@
 import { API_BASE, getAlertsGeojson, getEvents, getLumaOutageStatus, getReadings } from '@/lib/api'
+import { noteRead } from '@/lib/read-failures'
 
 const OFFLINE = import.meta.env.VITE_OFFLINE === '1'
 const EMPTY_FC = { type: 'FeatureCollection', features: [] }
@@ -16,13 +17,23 @@ const EMPTY_SUMMARY = {
   limitations: ['No committed USDM footprint artifact is available yet.'],
 }
 
+// A failed read answers with `fallback`; `readFailure(path)` says that it failed.
 async function getJSON(path, fallback) {
-  if (OFFLINE) return fallback
+  if (OFFLINE) {
+    noteRead(path, 'offline')
+    return fallback
+  }
   try {
     const response = await fetch(`${API_BASE}${path}`, { signal: AbortSignal.timeout(8000) })
-    if (!response.ok) return fallback
-    return await response.json()
+    if (!response.ok) {
+      noteRead(path, `http_${response.status}`)
+      return fallback
+    }
+    const data = await response.json()
+    noteRead(path)
+    return data
   } catch {
+    noteRead(path, 'network')
     return fallback
   }
 }

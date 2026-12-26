@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 
@@ -9,8 +9,8 @@ import { MemoryRouter } from 'react-router-dom'
 // fails `npm run test` too.
 //
 // Two jsdom details shape the helper below:
-// - jsdom has no window.matchMedia, which useIsMobile() calls in an effect, so
-//   it is stubbed along with the width the hook reads on first render.
+// - jsdom has no window.matchMedia, which useIsMobile() reads on first render and
+//   listens to afterwards, so it is stubbed with the answer for the width.
 // - The /ionosphere link depends on VITE_IONOSPHERE_PREVIEW, which NAV_GROUPS
 //   reads once, when the module loads. Each render therefore resets the module
 //   registry and imports Sidebar and SidebarContext afresh, together, so both
@@ -33,10 +33,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+// The context of the last rendered sidebar, for what only the map workspace calls.
+let sidebar
+
 async function renderSidebar({ path = '/', flag = false, width = 1280, open = false } = {}) {
   vi.resetModules()
   if (flag) vi.stubEnv('VITE_IONOSPHERE_PREVIEW', '1')
-  vi.stubGlobal('innerWidth', width)
   vi.stubGlobal('matchMedia', () => ({
     matches: width < 768,
     addEventListener() {},
@@ -52,11 +54,23 @@ async function renderSidebar({ path = '/', flag = false, width = 1280, open = fa
     return null
   }
 
+  // Stands in for the header, which holds the button that opens the panel, and for the page.
+  function Page() {
+    sidebar = useSidebar()
+    return (
+      <>
+        <button type="button" data-sidebar-toggle onClick={sidebar.toggle}>toggle</button>
+        <input aria-label="field on the page" />
+      </>
+    )
+  }
+
   return render(
     <MemoryRouter initialEntries={[path]}>
       <SidebarProvider>
         {open && <OpenDrawer />}
         <Sidebar />
+        <Page />
       </SidebarProvider>
     </MemoryRouter>,
   )
@@ -195,5 +209,124 @@ describe('Sidebar settings', () => {
 
     expect(aside).toHaveAttribute('data-open', 'false')
     expect(JSON.parse(window.localStorage.getItem('fd-sidebar:aguayluz-pr')).desktopOpen).toBe(false)
+  })
+
+  it('counts a held Ctrl+Backslash once', async () => {
+    const { container } = await renderSidebar()
+
+    fireEvent.keyDown(window, { key: '\\', ctrlKey: true })
+    for (let i = 0; i < 5; i += 1) fireEvent.keyDown(window, { key: '\\', ctrlKey: true, repeat: true })
+
+    expect(container.querySelector('aside')).toHaveAttribute('data-open', 'false')
+  })
+
+  it('closes the settings with the panel, so they are not open at the next opening', async () => {
+    await renderSidebar()
+    fireEvent.click(screen.getByRole('button', { name: 'Sidebar settings' }))
+    expect(screen.getByRole('slider', { name: 'Sidebar opacity' })).toBeInTheDocument()
+
+    fireEvent.keyDown(window, { key: '\\', ctrlKey: true })
+    fireEvent.keyDown(window, { key: '\\', ctrlKey: true })
+
+    expect(screen.getByRole('complementary', { name: 'Navigation' })).toBeInTheDocument()
+    expect(screen.queryByRole('slider', { name: 'Sidebar opacity' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Sidebar over the map on a wide screen', () => {
+  const closeButton = () => screen.queryByRole('button', { name: 'Close navigation' })
+  const toggle = () => screen.getByRole('button', { name: 'toggle' })
+  const press = (element) => { element.focus(); fireEvent.click(element) }
+
+  it('has a close button of its own, because it covers the one in the header', async () => {
+    await renderSidebar({ path: '/map' })
+    expect(closeButton()).toBeInTheDocument()
+  })
+
+  it('has none on any other page, where the button in the header stays in view', async () => {
+    await renderSidebar({ path: '/assets' })
+    expect(closeButton()).not.toBeInTheDocument()
+  })
+
+  it('does not take the focus when the page opens with it', async () => {
+    await renderSidebar({ path: '/map' })
+    expect(document.body).toHaveFocus()
+  })
+
+  it('takes the focus to its close button when a person opens it, and back to the toggle when it closes', async () => {
+    await renderSidebar({ path: '/map' })
+
+    press(closeButton())
+    expect(toggle()).toHaveFocus()
+
+    press(toggle())
+    expect(closeButton()).toHaveFocus()
+
+    fireEvent.keyDown(window, { key: '\\', ctrlKey: true })
+    expect(toggle()).toHaveFocus()
+  })
+
+  it('gives the focus back to the toggle when a map panel closes it with the focus inside', async () => {
+    await renderSidebar({ path: '/map' })
+    screen.getByRole('link', { name: 'Assets' }).focus()
+
+    act(() => sidebar.yieldSidebar())
+
+    expect(screen.queryByRole('complementary', { name: 'Navigation' })).not.toBeInTheDocument()
+    expect(toggle()).toHaveFocus()
+  })
+
+  it('leaves the focus alone when a map panel closes it while the person is somewhere else', async () => {
+    await renderSidebar({ path: '/map' })
+    const field = screen.getByRole('textbox', { name: 'field on the page' })
+    field.focus()
+
+    act(() => sidebar.yieldSidebar())
+    expect(field).toHaveFocus()
+
+    field.blur()
+    act(() => sidebar.setOpen(true))
+    document.activeElement.blur()
+    act(() => sidebar.yieldSidebar())
+    expect(document.body).toHaveFocus()
+  })
+})
+
+describe('Sidebar on other pages on a wide screen', () => {
+  it('gives the focus back to the toggle when the shortcut hides it with the focus inside', async () => {
+    await renderSidebar({ path: '/assets' })
+    screen.getByRole('link', { name: 'Alerts' }).focus()
+    fireEvent.keyDown(window, { key: '\\', ctrlKey: true })
+    expect(screen.getByRole('button', { name: 'toggle' })).toHaveFocus()
+  })
+
+  it('leaves the focus where it is when the shortcut hides or shows it from the page', async () => {
+    await renderSidebar({ path: '/assets' })
+    const field = screen.getByRole('textbox', { name: 'field on the page' })
+    field.focus()
+    fireEvent.keyDown(window, { key: '\\', ctrlKey: true })
+    expect(field).toHaveFocus()
+    fireEvent.keyDown(window, { key: '\\', ctrlKey: true })
+    expect(field).toHaveFocus()
+  })
+})
+
+describe('what the header and the map workspace find it by', () => {
+  it('carries the id that the toggle names', async () => {
+    const { container } = await renderSidebar()
+    const { SIDEBAR_ID } = await import('@/contexts/SidebarContext')
+    expect(container.querySelector('aside')).toHaveAttribute('id', SIDEBAR_ID)
+  })
+
+  it('counts its settings as an open menu, so that Escape on the map leaves the key to them', async () => {
+    await renderSidebar({ path: '/map' })
+    const { menuIsOpen } = await import('@/components/gis-workspace/shell')
+    expect(menuIsOpen()).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sidebar settings' }))
+    expect(menuIsOpen()).toBe(true)
+
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Sidebar opacity' }), { key: 'Escape' })
+    expect(menuIsOpen()).toBe(false)
   })
 })

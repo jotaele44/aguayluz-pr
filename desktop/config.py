@@ -102,7 +102,7 @@ LAUNCHPAD = {
     "tagline": "Water, power and utility monitoring for Puerto Rico",
     "summary": (
         "AguaYLuz is the federation's water, wastewater, power and outage "
-        "monitoring producer. This diagnostic dashboard shows utility assets, "
+        "monitoring producer. This application shows utility assets, "
         "alerts and outages, hydrology and regulatory records, and the review "
         "queues behind what the producer exports to TheHub."
     ),

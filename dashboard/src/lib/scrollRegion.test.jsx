@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
 import { needsTabStop, scrollRegion } from '@/lib/scrollRegion';
@@ -40,9 +40,31 @@ describe('needsTabStop', () => {
 
     expect(needsTabStop(box)).toBe(true);
   });
+
+  // The map view stays mounted behind the other pages (WorkspaceHost.jsx).
+  it('ignores what is inert inside it, whether it comes before or after the content that is not', () => {
+    const box = sized(document.createElement('main'), { scrollHeight: 900, clientHeight: 200 });
+    box.innerHTML = '<p>page</p><section inert><button>on the hidden map</button></section>';
+    expect(needsTabStop(box)).toBe(true);
+
+    box.innerHTML = '<section inert><button>on the hidden map</button></section><p>page <a href="/x">link</a></p>';
+    expect(needsTabStop(box)).toBe(false);
+  });
+
+  it('looks at the content as usual when it is inert itself, or lies in something inert', () => {
+    const outer = document.createElement('div');
+    outer.innerHTML = '<main><a href="/aircraft">Aircraft</a></main>';
+    const box = sized(outer.firstChild, { scrollHeight: 900, clientHeight: 200 });
+    outer.setAttribute('inert', '');
+    expect(needsTabStop(box)).toBe(false);
+    box.setAttribute('inert', '');
+    expect(needsTabStop(box)).toBe(false);
+  });
 });
 
 describe('scrollRegion', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it('names the container as a group', () => {
     render(<div data-testid="box" {...scrollRegion('Airports table')} />);
 
@@ -74,5 +96,39 @@ describe('scrollRegion', () => {
     render(<div data-testid="box" {...scrollRegion('Short list')} />);
 
     expect(screen.getByTestId('box')).not.toHaveAttribute('tabindex');
+  });
+
+  it('gives <main> its tab stop when the map behind the page becomes inert, and takes it away again', async () => {
+    const box = sized(document.createElement('main'), { scrollHeight: 900, clientHeight: 200 });
+    box.innerHTML = '<p>page</p><section><button>on the map</button></section>';
+    scrollRegion().ref(box);
+    expect(box).not.toHaveAttribute('tabindex');
+
+    box.querySelector('section').setAttribute('inert', '');
+    await vi.waitFor(() => expect(box).toHaveAttribute('tabindex', '0'));
+
+    box.querySelector('section').removeAttribute('inert');
+    await vi.waitFor(() => expect(box).not.toHaveAttribute('tabindex'));
+  });
+
+  it('watches the size of a page that arrives after it', async () => {
+    const watched = new Set();
+    let report;
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback) { report = callback; }
+      observe(element) { watched.add(element); }
+      disconnect() { watched.clear(); }
+    });
+    const box = sized(document.createElement('main'), { scrollHeight: 200, clientHeight: 200 });
+    box.innerHTML = '<p>loading</p>';
+    scrollRegion().ref(box);
+
+    const page = document.createElement('article');
+    box.append('text', page);
+    await vi.waitFor(() => expect(watched).toContain(page));
+
+    sized(box, { scrollHeight: 900, clientHeight: 200 });
+    report();
+    expect(box).toHaveAttribute('tabindex', '0');
   });
 });

@@ -13,7 +13,8 @@ import {
 export const useHealth = () => useQuery({ queryKey: ['health'], queryFn: getHealth, refetchInterval: 15_000 })
 export const useSummary = () => useQuery({ queryKey: ['summary'], queryFn: getSummary })
 export const useSummarySectors = () => useQuery({ queryKey: ['summary/sectors'], queryFn: getSummarySectors })
-export const useAssets = (f = {}) => useQuery({ queryKey: ['assets', f], queryFn: () => getAssets(f) })
+// `active: false` keeps what was read and asks for nothing: the map view stays mounted behind the other pages.
+export const useAssets = (f = {}, { active = true } = {}) => useQuery({ queryKey: ['assets', f], queryFn: () => getAssets(f), enabled: active })
 export const useAssetsGeojson = () => useQuery({ queryKey: ['assets.geojson'], queryFn: getAssetsGeojson })
 export const useMunicipiosGeojson = () => useQuery({ queryKey: ['municipios.geojson'], queryFn: getMunicipiosGeojson })
 export const useMunicipiosSummary = () => useQuery({ queryKey: ['municipios/summary'], queryFn: getMunicipiosSummary, retry: false })
@@ -56,7 +57,7 @@ export const useReadings = (f = {}) => useQuery({
 })
 export const useReviewQueue = (f = {}) => useQuery({ queryKey: ['review', f], queryFn: () => getReviewQueue(f) })
 export const useReviewQueuePaged = (f = {}) => useQuery({ queryKey: ['review/paged', f], queryFn: () => getReviewQueuePaged(f) })
-export const useCoverage = () => useQuery({ queryKey: ['summary/coverage'], queryFn: getCoverage })
+export const useCoverage = ({ active = true } = {}) => useQuery({ queryKey: ['summary/coverage'], queryFn: getCoverage, enabled: active })
 export const useSystemStatus = () => useQuery({ queryKey: ['system/status'], queryFn: getSystemStatus, refetchInterval: 30_000 })
 
 export const DEFAULT_ALERT_LIMIT = 500
@@ -135,6 +136,8 @@ export const useFlagAsset = () => {
     mutationFn: ({ id, reviewStatus }) => patchAsset(id, { review_status: reviewStatus }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['assets'] })
+      // The map draws the same records from this file.
+      qc.invalidateQueries({ queryKey: ['assets.geojson'] })
     },
   })
 }

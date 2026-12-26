@@ -9,8 +9,9 @@ function statusText(overlay, status) {
 }
 
 // Toggles for the display-only NWS CloudGIS overlays on the map. State lives in
-// AssetMap (from the map's tile events); this component only renders the controls, the
-// per-overlay load status and the "not stored or validated" note.
+// the map workspace's store (the load status from the map's tile events); this
+// component only renders the controls, the per-overlay load status and the "not
+// stored or validated" note.
 export default function NwsOverlayToggles({ active = {}, status = {}, onToggle }) {
   return (
     <div className="mt-1.5" data-testid="nws-overlay-toggles">

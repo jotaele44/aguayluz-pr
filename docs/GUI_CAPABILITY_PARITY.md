@@ -42,7 +42,8 @@ unreachable behind a feature flag and include a tracking reference and expiry.
 - `tests/test_gui_parity.py` — regression tests for the detector.
 - The frontend `tests/gui-parity.spec.mjs` — manifest-driven browser reachability.
 - `dashboard/tests/mobile-navigation.spec.mjs` — the same manifest routes reached
-  through the mobile navigation drawer at phone width.
+  through the mobile navigation drawer at phone width, and how the navigation
+  panel moves, stacks and holds focus at phone width and from 768px.
 - `.github/workflows/gui-capability-parity.yml` — PR gate and nightly audit.
 
 ## Signals
