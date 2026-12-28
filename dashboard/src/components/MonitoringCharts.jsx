@@ -46,8 +46,10 @@ function QualityBadge({ quality }) {
 
 const RANGES = ['7d', '30d', '90d', 'all']
 
-export default function MonitoringCharts() {
-  const [seriesKey, setSeriesKey] = useState('reservoir_elevation')
+// `seriesKeys` limits the picker to one domain's series; without it every series is offered.
+export default function MonitoringCharts({ seriesKeys, initialSeries } = {}) {
+  const offered = MONITORING_SERIES.filter((item) => !seriesKeys || seriesKeys.includes(item.key))
+  const [seriesKey, setSeriesKey] = useState(initialSeries ?? offered[0].key)
   const [range, setRange] = useState('all')
   // One choice of several: a radio group, so arrow keys move the choice and
   // Tab enters and leaves the group in one stop.
@@ -156,7 +158,7 @@ export default function MonitoringCharts() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h4 className="flex items-center gap-2 text-sm font-medium text-slate-200">
-            <Activity className="h-4 w-4 text-sky-300" /> Monitoring
+            <Activity className="h-4 w-4 text-sky-300" /> Statistics, gaps and anomalies
           </h4>
           <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
             Metric-safe observations with freshness, datum, and certification status.
@@ -170,7 +172,7 @@ export default function MonitoringCharts() {
           </div>
           <Select value={seriesKey} onValueChange={(value) => { setSeriesKey(value); setSite(null) }}>
             <SelectTrigger className="h-8 w-[190px] border-slate-800 bg-slate-950 text-xs" aria-label="Monitoring series"><SelectValue /></SelectTrigger>
-            <SelectContent>{MONITORING_SERIES.map((item) => <SelectItem key={item.key} value={item.key} className="text-xs">{item.label}</SelectItem>)}</SelectContent>
+            <SelectContent>{offered.map((item) => <SelectItem key={item.key} value={item.key} className="text-xs">{item.label}</SelectItem>)}</SelectContent>
           </Select>
           {sites.length > 1 && (
             <Select value={activeSite ?? ''} onValueChange={setSite}>
