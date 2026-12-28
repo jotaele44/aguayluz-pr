@@ -134,7 +134,7 @@ def test_every_state_is_assigned_and_the_counts_close(tmp_path):
     assert rows["PLANT:PRASA:P2"]["state"] == "FULL_ONLY"
     assert rows["PLANT:PRASA:P3"]["state"] == "SIMPLIFIED_ONLY" and 50 < rows["PLANT:PRASA:P3"]["outline_m"] < 60
     assert "PLANT:PRASA:P4" not in rows  # AGREES with nothing to report is left out
-    assert rows["PLANT:PRASA:P2"]["accuracy_m"] is None  # PRASA publishes none
+    assert rows["PLANT:PRASA:P2"]["accuracy_m"] is None  # the facility layer states none
     counts = out["counts"]["by_type"]
     assert counts["gauge"] == {"located": 5, "AGREES": 1, "AGREES_NEAR_BOUNDARY": 1, "DIFFERS_SETTLED": 1,
                                "DIFFERS_UNRESOLVED": 1, "ON_SHARED_EDGE": 1}

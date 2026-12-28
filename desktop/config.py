@@ -1,7 +1,7 @@
 """Desktop-wrapper configuration for this repo.
 
-The desktop/ folder is a shared PRII federation template; only this file
-differs between repos.
+The desktop/ folder is a shared PRII federation template; this file holds the
+settings that differ between repos.
 """
 
 from __future__ import annotations

@@ -90,10 +90,11 @@ corpus is real public data, with some sources external or point-in-time.
   Claims merge only on a published identifier, name and distance matches stay candidates, so
   counts are ranges (159 aquifer features, range 141–159; 7,321 wells, range 7,240–7,321; 228
   springs; 13,373 NHD stream reaches and 2,508 canal reaches grouped into 324 named watercourses;
-  4,949 waterbodies; 806 reservoirs; 1,670 gauges; 835 intakes). Phase 5 adds, from official
-  registries only, 36 USACE NID dams, PRASA's public facility layer (a May 2020 snapshot:
-  wells, intakes, plants, pump stations, tanks), EPA NPDES wastewater plants, EPA SDWIS treatment
-  plants (no coordinates), FEMA/EPA non-PRASA community systems and 7,960 NWI wetlands.
+  4,949 waterbodies; 806 reservoirs; 1,670 gauges; 835 intakes). Phase 5 adds 36 USACE
+  NID dams, a public ArcGIS layer of PRASA facilities (a May 2020 snapshot published by a HORNE LLP
+  account, not by PRASA: wells, intakes, plants, pump stations, tanks), EPA NPDES wastewater plants,
+  EPA SDWIS treatment plants (no coordinates), FEMA/EPA non-PRASA community systems and 7,960 NWI
+  wetlands; all but that layer come from official registries.
   Source disagreements are kept unresolved. The USGS polygons declare NAD27 but fit the coastline
   only as Puerto Rico 1940, which the ingest re-checks every run. Shown on the Hydro Inventory page
   and as an aquifer filter on Monitoring; see

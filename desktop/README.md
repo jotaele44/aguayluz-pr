@@ -56,7 +56,7 @@ a network connection; bundled data and dashboard views keep working offline.
 
 ## How it works
 
-- `desktop/config.py` — the only per-repo file: app title/branding, the
+- `desktop/config.py` — the per-repo settings: app title/branding, the
   FastAPI import path (`server.backend.app:app`), the frontend directory
   (`dashboard/`), the requirement files installed into the private `.venv`,
   the workspace data-home env var (`AGUAYLUZ_DATA_HOME`), and the `LAUNCHPAD`
@@ -68,7 +68,11 @@ a network connection; bundled data and dashboard views keep working offline.
   the shared `prii_desktop` package (from `thehub-pr/packages/prii_desktop`,
   consumed as a git-pinned dependency so the launcher runtime — same-origin
   serving, the native window, the per-user lock, Setup & Diagnostics — is
-  written once for the whole federation).
+  written once for the whole federation). Setup installs the requirement
+  files, not this project, so in a source checkout `desktop/launch.py` puts
+  the checkout's `src/` folder first on the import path; the backend then
+  imports the `aguayluz` package from the same checkout as `server/`, also
+  when another copy is installed.
 - `desktop/setup.py` — idempotent one-time setup (stdlib only): creates the
   `.venv`, installs backend + desktop requirements (constrained by
   `constraints-desktop.txt` when present, for reproducible installs), and

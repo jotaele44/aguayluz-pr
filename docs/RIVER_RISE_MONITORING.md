@@ -363,16 +363,17 @@ dashboard show every class either way.
   intakes above the gauge, below it and on other streams: HUC10 `2101000507`, around the Río
   de la Plata gauge 50043000, holds both Lago Carite and the La Plata intakes. A link says the
   facility shares the gauge's HUC10, nothing about whether the rise reaches it.
-- **Only PRASA's 2020 layer is placed.** EPA SDWIS lists 690 intakes and 1,648 treatment plants
-  with no coordinates, so they get no HUC10 and are never linked. PRASA's layer is a May 2020
-  snapshot.
+- **Only the 2020 layer of PRASA facilities is placed.** EPA SDWIS lists 690 intakes and 1,648
+  treatment plants with no coordinates, so they get no HUC10 and are never linked. The layer
+  is a May 2020 snapshot, published in ArcGIS Online by a HORNE LLP account and not by PRASA
+  (see [Sources](HYDRO_FEATURE_INVENTORY.md#sources)).
 - **HUC10 boundaries are simplified** (0.0003°), up to 41.9 m from the full-resolution WBD
   line. The [HUC10 boundary check](HYDRO_FEATURE_INVENTORY.md#huc10-boundary-check) found:
   - no intake or plant placed differently at full resolution;
   - no edge on the plane on 2026-12-15 that changes membership;
   - two linked plants within the band.
 
-  PRASA publishes no position accuracy, so a facility near a boundary can be checked but
+  The layer states no position accuracy, so a facility near a boundary can be checked but
   never settled. The alert note and the alert detail page name both plants; the links stay.
 - **Burst arrival.** A rise that starts in the last reading of a burst may wait for the next
   burst to be confirmed.
