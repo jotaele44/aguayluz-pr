@@ -141,10 +141,9 @@ The remainder are rows without a usable date.
 
 They reach the PRII hub through the canonical federation export —
 `scripts/federation_export.py` globs `data/*_readings.jsonl`, so no exporter change was
-needed, and `monitoring_readings` went from 0 to 120. Per ADR 0001 that export is this
-producer's supported product surface; the dashboard in this repo is diagnostic-only.
+needed, and `monitoring_readings` went from 0 to 120.
 
-They are **not** selectable on that diagnostic dashboard. `server/backend/app.py`'s
+They are **not** selectable on this repository's own dashboard. `server/backend/app.py`'s
 `READING_VECTOR_REGISTRY` has no `usgs_samples` vector and `monitoring_quality.py`'s
 `SERIES_METADATA_REGISTRY` has no `water_quality` entry, so `GET /readings?kind=usgs_samples`
 would be rejected. Wiring that up means touching the vector registry, the series-metadata
