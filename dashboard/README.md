@@ -72,11 +72,16 @@ the backend, so they track the data rather than this file.
   assets, and dependency edges.
 - **Outages** — service events (outages, interruptions) with affected area,
   municipio/zone, and customer counts.
-- **Monitoring** — recharts time series over the series listed in
-  `src/lib/monitoring.js`: reservoirs, streamflow and gage height, groundwater
-  (daily and discrete), coastal water level, drought, precipitation and annual
-  peaks. Collection gaps are shaded rather than interpolated, and >2σ
-  readings are flagged.
+- **Monitoring** — one tab per domain: Rivers & Floods, Reservoirs, Rain & Drought,
+  Groundwater, Coastal, Power, Incidents, and Map & Coverage. A panel shows one
+  stream at a time, a row per station, with one time line that reads every row at
+  the same moment. Strips cover the past only and gaps stay blank. "New tab" makes
+  a tab of streams from any domain (kept in this browser), and from 1280 px a
+  second tab opens alongside. The view is in the URL:
+  `?tab=&stream=&range=&site=&split=`. Below the board, the recharts series keeps
+  its statistics, shaded gaps and >2σ flags. `src/lib/monitoring-domains.js` says
+  which stream belongs to which tab; reservoir, groundwater, coastal, drought and
+  precipitation streams stay empty until their ingests have run.
 - **Review** — records pending human adjudication, with severity/tier.
 - **System & Tools** — which backend channels are configured (auth, Slack, ntfy,
   email, AI, Sentry), the freshness of every canonical output and corpus, and the

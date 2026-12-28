@@ -72,7 +72,7 @@ async function getJSON(path, fallback = null, { required = false } = {}) {
   }
 }
 
-async function getRequiredJSON(path, timeout = 8000) {
+export async function getRequiredJSON(path, { timeoutMs = 8000 } = {}) {
   const key = path.split('?')[0]
   if (OFFLINE) {
     // The snapshot has one answer per path. An answer for all dates must not pass for one about the dates asked for.
@@ -82,7 +82,7 @@ async function getRequiredJSON(path, timeout = 8000) {
 
   let res
   try {
-    res = await fetch(`${API_BASE}${path}`, { signal: AbortSignal.timeout(timeout) })
+    res = await fetch(`${API_BASE}${path}`, { signal: AbortSignal.timeout(timeoutMs) })
   } catch (error) {
     throw new Error(`GET ${path} failed: ${error instanceof Error ? error.message : String(error)}`)
   }
@@ -138,7 +138,7 @@ export const getCoverage = () => getJSON('/summary/coverage', null)
 export const getSystemStatus = () => getJSON('/system/status', null)
 // What this server knows about each layer of the map workspace. The first answer after a start reads every file, so it
 // gets more time than the other reads.
-export const getGisWorkspaceManifest = () => getRequiredJSON('/gis-workspace/manifest', 30_000)
+export const getGisWorkspaceManifest = () => getRequiredJSON('/gis-workspace/manifest', { timeoutMs: 30_000 })
 
 export const getSourceIntelligenceSummary = () => getRequiredJSON('/source-intelligence/summary')
 export const getSourceIntelligenceDomains = () => getRequiredJSON('/source-intelligence/domains')
