@@ -150,12 +150,12 @@ for (const route of routes) {
 // therefore prove reachability, selectability and no-crash — not that data renders.
 // Data correctness lives in tests/test_backend_readings_api.py against the canonical app.
 const MONITORING_SERIES_LABELS = [
-  "Groundwater depth (discrete)",
-  "Annual peak streamflow",
-  "Annual peak stage",
+  ["groundwater", "Groundwater depth (discrete)"],
+  ["rivers", "Annual peak streamflow"],
+  ["rivers", "Annual peak stage"],
 ];
 
-for (const label of MONITORING_SERIES_LABELS) {
+for (const [tab, label] of MONITORING_SERIES_LABELS) {
   test(`monitoring series "${label}" is selectable and renders`, async ({ page }) => {
     const runtimeFailures = [];
     page.on("pageerror", (error) => { runtimeFailures.push(`page error: ${error.message}`); });
@@ -163,7 +163,7 @@ for (const label of MONITORING_SERIES_LABELS) {
       if (response.status() >= 500) { runtimeFailures.push(`${response.status()} ${response.url()}`); }
     });
 
-    await page.goto("/monitoring", { waitUntil: "domcontentloaded" });
+    await page.goto(`/monitoring?tab=${tab}`, { waitUntil: "domcontentloaded" });
     const picker = page.getByLabel("Monitoring series");
     await expect(picker).toBeVisible();
     await picker.click();
@@ -180,7 +180,7 @@ for (const label of MONITORING_SERIES_LABELS) {
 }
 
 test("water monitoring layer controls expose their fail-closed state", async ({ page }) => {
-  await page.goto("/monitoring", { waitUntil: "domcontentloaded" });
+  await page.goto("/monitoring?tab=map", { waitUntil: "domcontentloaded" });
 
   const watersheds = page.getByRole("button", { name: /Watersheds & catchments/i });
   await expect(watersheds).toBeVisible();

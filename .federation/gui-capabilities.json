@@ -452,7 +452,26 @@
           "dashboard/src/pages/SystemPage.jsx",
           "dashboard/src/components/MonitoringCharts.jsx",
           "dashboard/src/components/IncidentOperationsConsole.jsx",
-          "dashboard/src/components/WaterMonitoringConsole.jsx",
+          "dashboard/src/components/monitoring/ChoiceGroup.jsx",
+          "dashboard/src/components/monitoring/CustomTabDialog.jsx",
+          "dashboard/src/components/monitoring/DetailPanel.jsx",
+          "dashboard/src/components/monitoring/DomainView.jsx",
+          "dashboard/src/components/monitoring/MonitoringBoard.jsx",
+          "dashboard/src/components/monitoring/StreamPanel.jsx",
+          "dashboard/src/components/monitoring/Strip.jsx",
+          "dashboard/src/components/monitoring/TabPane.jsx",
+          "dashboard/src/components/monitoring/TimeCursor.jsx",
+          "dashboard/src/components/monitoring/domains/coastal.jsx",
+          "dashboard/src/components/monitoring/domains/groundwater.jsx",
+          "dashboard/src/components/monitoring/domains/incidents.jsx",
+          "dashboard/src/components/monitoring/domains/map.jsx",
+          "dashboard/src/components/monitoring/domains/power.jsx",
+          "dashboard/src/components/monitoring/domains/rain.jsx",
+          "dashboard/src/components/monitoring/domains/reservoirs.jsx",
+          "dashboard/src/components/monitoring/domains/rivers.jsx",
+          "dashboard/src/lib/monitoring-board.js",
+          "dashboard/src/lib/monitoring-domains.js",
+          "dashboard/src/lib/monitoring-streams.js",
           "dashboard/src/lib/water-monitoring.js"
         ],
         "discoverability": [
@@ -473,10 +492,14 @@
           "tests/test_monitoring_phase3.py"
         ],
         "e2e": [
-          "dashboard/tests/gui-parity.spec.mjs"
+          "dashboard/tests/gui-parity.spec.mjs",
+          "dashboard/tests/monitoring-board.spec.mjs"
         ],
         "unit": [
           "dashboard/src/lib/water-monitoring.test.js",
+          "dashboard/src/lib/monitoring-board.test.js",
+          "dashboard/src/lib/monitoring-streams.test.js",
+          "dashboard/src/components/monitoring/MonitoringBoard.test.jsx",
           "dashboard/src/lib/contrast-classes.test.js"
         ]
       },
@@ -2538,7 +2561,7 @@
           "dashboard/src/components/AquiferSeriesChart.jsx",
           "dashboard/src/components/HydroMapWorkspace.jsx",
           "dashboard/src/components/MonitoringCharts.jsx",
-          "dashboard/src/components/WaterMonitoringConsole.jsx",
+          "dashboard/src/components/monitoring/domains/map.jsx",
           "dashboard/src/components/layout/Sidebar.jsx",
           "dashboard/src/lib/hydro-inventory-api.js",
           "dashboard/src/lib/hydro-inventory-hooks.js",

@@ -69,7 +69,7 @@ async function getJSON(path, fallback = null) {
   }
 }
 
-async function getRequiredJSON(path) {
+export async function getRequiredJSON(path, { timeoutMs = 8000 } = {}) {
   const key = path.split('?')[0]
   if (OFFLINE) {
     if (key in snapshot) return snapshot[key]
@@ -78,7 +78,7 @@ async function getRequiredJSON(path) {
 
   let res
   try {
-    res = await fetch(`${API_BASE}${path}`, { signal: AbortSignal.timeout(8000) })
+    res = await fetch(`${API_BASE}${path}`, { signal: AbortSignal.timeout(timeoutMs) })
   } catch (error) {
     throw new Error(`GET ${path} failed: ${error instanceof Error ? error.message : String(error)}`)
   }
