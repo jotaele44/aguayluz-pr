@@ -37,10 +37,9 @@ SNAPSHOTS = {
 
 
 def _fetch(url: str) -> tuple[bytes, str]:
-    request = urllib.request.Request(
-        url,
-        headers={"User-Agent": "AguaYLuz-SourceIntelligence/1.0"},
-    )
+    # www.eia.gov answers 403 to this project's custom User-Agent string (seen
+    # 2026-12-20) and 200 to urllib's default, so no header is overridden.
+    request = urllib.request.Request(url)
     with urllib.request.urlopen(request, timeout=60) as response:
         final_url = response.geturl()
         parsed = urlparse(final_url)

@@ -59,7 +59,7 @@ from ..hazard_adapters.stage_iv_qpe import (
     heavy_rain_severity,
 )
 from ..hazard_plane import HazardRecord
-from ..hydro_watershed import WatershedIndex
+from ..hydro_watershed import BoundaryCheck, WatershedIndex
 from ..hydromet.store import current_by_event, revision_chains
 from ..impact import AssetIndex, in_alert_bounds, link_impact, merge_asset_ids
 from ..water_alerts import _centroid, _slug
@@ -97,6 +97,10 @@ class HydrometInputs:
     #: ``features_intake``, ``features_treatment_plant``): links each rise alert to the
     #: located intakes and treatment plants in the gauge's HUC10. ``None`` = not loaded.
     watershed: WatershedIndex | None = None
+    #: Full-resolution HUC10 boundary check of those placements
+    #: (``data/hydro/huc10_boundary_check.json``): each rise alert's note states its verdict
+    #: on the gauge and the linked placements. ``None`` = no check committed.
+    watershed_boundary: BoundaryCheck | None = None
 
 
 @dataclass(frozen=True)

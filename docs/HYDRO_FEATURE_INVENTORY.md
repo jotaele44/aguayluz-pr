@@ -301,6 +301,11 @@ Where it is shown:
   every other HUC10.
 - New `SAME_WATERSHED` edges record the verdict as `spatial_state`
   ([`RIVER_RISE_MONITORING.md`](RIVER_RISE_MONITORING.md#the-same-relationship-on-the-hydromet-plane)).
+- Each river-rise **alert**'s note gains one sentence with the check's verdict on its gauge
+  and linked intakes and plants. The **alert detail page** marks each linked intake and plant
+  that is not clear, from `GET /hydro/huc10-check`
+  ([`RIVER_RISE_MONITORING.md`](RIVER_RISE_MONITORING.md#the-full-resolution-check-on-the-alert)).
+  Both flag; neither removes a link.
 
 When any input changes, the check is **stale**:
 
@@ -410,9 +415,9 @@ That is a property of the server, not of the wells, and the page says so.
 | Claims, features, links, conflicts, receipts (committed) | `data/hydro/` |
 | Aquifer polygons, WGS84 (committed) | `data/geo/pr_aquifers.geojson` |
 | Stream, waterbody, watershed and wetland geometry (committed) | `data/geo/streams/`, `data/geo/pr_waterbodies.geojson`, `data/geo/pr_watersheds.geojson`, `data/geo/wetlands/` |
-| API | `server/backend/hydro_inventory_api.py`: `/hydro/aquifer-series`, `/hydro/points.geojson`, `/hydro/geo/{name}.geojson`, `/hydro/stream-tiles`, `/hydro/inventory/summary`, `/hydro/features`, `/hydro/features/{id}`, `/hydro/aquifer-wells`, `/hydro/conflicts`, `/hydro/candidates`, `/hydro/aquifers.geojson`. The summary and each placed feature's detail carry `huc10_check`; it is `null` when no check is committed |
+| API | `server/backend/hydro_inventory_api.py`: `/hydro/aquifer-series`, `/hydro/points.geojson`, `/hydro/geo/{name}.geojson`, `/hydro/stream-tiles`, `/hydro/inventory/summary`, `/hydro/features`, `/hydro/features/{id}`, `/hydro/aquifer-wells`, `/hydro/conflicts`, `/hydro/candidates`, `/hydro/aquifers.geojson`, `/hydro/huc10-check`. The summary and each placed feature's detail carry `huc10_check`; it is `null` when no check is committed. `/hydro/huc10-check?ids=A,B` (1 to 100 ids, else 422) returns `check` (path, SHA-256, date, band, `current`; `null` with no check) and `verdicts`, each the feature detail's `huc10_check` or `null` for an id the inventory does not hold or place |
 | Page | **Hydro Inventory** (`/hydro-inventory`, under Water & Weather): `dashboard/src/pages/HydroInventoryPage.jsx`; the open feature is in the URL, so `/hydro-inventory?feature=<id>` opens its detail (river-rise alerts link their intakes and plants this way) |
-| Watershed consumers (stdlib only) | `src/aguayluz/hydro_watershed.py` reads `features_gauge.jsonl`, `features_intake.jsonl` and `features_treatment_plant.jsonl` for river-rise alert links and the hydromet plane's `SAME_WATERSHED` edges, which cite those files by SHA-256 ([`RIVER_RISE_MONITORING.md`](RIVER_RISE_MONITORING.md#the-same-relationship-on-the-hydromet-plane)). It also reads the boundary check (`load_boundary_check`), re-hashing each input to say whether the check is current. Test `tests/test_hydro_watershed.py` |
+| Watershed consumers (stdlib only) | `src/aguayluz/hydro_watershed.py` reads `features_gauge.jsonl`, `features_intake.jsonl` and `features_treatment_plant.jsonl` for river-rise alert links and the hydromet plane's `SAME_WATERSHED` edges, which cite those files by SHA-256 ([`RIVER_RISE_MONITORING.md`](RIVER_RISE_MONITORING.md#the-same-relationship-on-the-hydromet-plane)). It also reads the boundary check (`load_boundary_check`), re-hashing each input to say whether the check is current, and words a verdict (`boundary_phrase`) for both the edge method and the alert note. Test `tests/test_hydro_watershed.py` |
 | Monitoring | aquifer filter and aquifer depth anomaly (`dashboard/src/components/MonitoringCharts.jsx`, `AquiferSeriesChart.jsx`); map workspace (`HydroMapWorkspace.jsx` in `WaterMonitoringConsole.jsx`) |
 | GUI-parity capability | `hydro-feature-inventory` in `.federation/gui-capabilities.json` |
 | Tests | `tests/test_hydro_inventory.py`, `tests/test_ingest_hydro_sites.py`, `tests/test_ingest_hydro_names.py`, `tests/test_ingest_hydro_nhd.py`, `tests/test_ingest_hydro_infrastructure.py`, `tests/test_ingest_hydro_wetlands.py`, `tests/test_ingest_hydro_aquifers.py`, `tests/test_hydro_inventory_api.py`, `tests/test_check_hydro_huc10_boundaries.py`, `dashboard/src/pages/HydroInventoryPage.test.jsx`, `dashboard/src/lib/hydro-inventory-api.test.js`, `dashboard/tests/hydro-inventory.spec.mjs` |

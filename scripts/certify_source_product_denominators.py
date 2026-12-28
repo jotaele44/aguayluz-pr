@@ -18,6 +18,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlparse
 
 USER_AGENT = "AguaYLuz-SourceIntelligence/1.0"
+EIA_HOSTS = {"www.eia.gov", "eia.gov"}
 LUMA_INDEX = "https://lumapr.com/monitoreo-de-bps/"
 EIA_EPM_INDEX = "https://www.eia.gov/electricity/monthly/"
 EIA_EPM_BACKISSUES = "https://www.eia.gov/electricity/monthly/backissues.php"
@@ -142,7 +143,12 @@ def fetch(
     allowed_hosts: set[str],
     max_bytes: int,
 ) -> tuple[bytes, str, str]:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    # www.eia.gov answers 403 to this project's User-Agent string (seen
+    # 2026-12-20) and 200 to urllib's default, so the header is sent only to
+    # hosts that accept it.
+    host = urlparse(url).hostname or ""
+    headers = {} if host in EIA_HOSTS else {"User-Agent": USER_AGENT}
+    request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=90) as response:
         final_url = response.geturl()
         parsed = urlparse(final_url)

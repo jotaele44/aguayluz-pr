@@ -149,3 +149,7 @@ python scripts/federation_export.py --mode test
 The Hub (`thehub-pr`) validates the stream against
 `schemas/federation_alert.schema.json`, aggregates it across producers, and
 correlates alerts to entities by municipality/location.
+
+Seeded alerts (`source_ref` starting `seed://`) are exported with
+`synthetic: true`. `--mode test` exports them; `--mode production` refuses the
+whole export (exit 1, nothing written) while any synthetic row is present.

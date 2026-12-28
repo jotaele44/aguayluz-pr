@@ -22,6 +22,7 @@ from aguayluz.hydro_watershed import (
     INVENTORY_FILES,
     NOT_CHECKED,
     SOURCE_SYSTEM,
+    boundary_phrase,
     load_boundary_check,
     load_watershed_index,
     usgs_gauge_feature_id,
@@ -162,3 +163,13 @@ def test_no_check_or_another_schema(tmp_path):
     hydro = _hydro_with_check(tmp_path, [], schema_version="aguayluz.hydro-huc10-boundary-check/v0")
     with pytest.raises(ValueError, match="expected aguayluz.hydro-huc10-boundary-check/v1"):
         load_boundary_check(hydro)
+
+
+def test_boundary_phrase_words_a_verdict_with_or_without_a_distance():
+    # Laguna Chiquita's gauge, as the committed check records it.
+    near = {"feature_id": "GAUGE:USGS:50011111", "state": "AGREES_NEAR_BOUNDARY", "distance_m": 10.9,
+            "nearest_other_huc10": "2101000404", "accuracy_m": 30.9}
+    assert boundary_phrase(near, 41.9) == "AGREES_NEAR_BOUNDARY, 10.9 m from HUC10 2101000404, coordinates ±30.9 m"
+    assert boundary_phrase({**near, "accuracy_m": None}, 41.9) == "AGREES_NEAR_BOUNDARY, 10.9 m from HUC10 2101000404"
+    # An unlisted feature carries no distance: the check found it farther than the band.
+    assert boundary_phrase({"feature_id": "X", "state": "AGREES"}, 41.9) == "farther than 41.9 m from another HUC10"

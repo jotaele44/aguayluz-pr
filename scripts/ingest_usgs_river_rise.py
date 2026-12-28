@@ -69,6 +69,7 @@ from aguayluz.hazard_plane import (  # noqa: E402
 from aguayluz.hydro_watershed import SOURCE_SYSTEM as INVENTORY_SYSTEM  # noqa: E402
 from aguayluz.hydro_watershed import (  # noqa: E402
     WatershedInputs,
+    boundary_phrase,
     load_watershed_index,
     usgs_gauge_feature_id,
 )
@@ -229,16 +230,6 @@ def _inventory_manifestations(inputs: WatershedInputs, now: datetime,
     }
 
 
-def _boundary_phrase(verdict: dict[str, Any], band_m: float) -> str:
-    """How far a placement is from another HUC10, as the full-resolution check found it."""
-    if verdict.get("distance_m") is None:
-        return f"farther than {band_m} m from another HUC10"
-    phrase = f"{verdict['state']}, {verdict['distance_m']} m from HUC10 {verdict['nearest_other_huc10']}"
-    if verdict.get("accuracy_m") is not None:
-        phrase += f", coordinates ±{verdict['accuracy_m']} m"
-    return phrase
-
-
 def _watershed_relationships(record: HazardRecord, inputs: WatershedInputs,
                              manifestations: dict[str, Manifestation]) -> list[HazardRelationship]:
     """``SAME_WATERSHED`` edges from a rise revision to the intakes and plants in its HUC10.
@@ -271,8 +262,8 @@ def _watershed_relationships(record: HazardRecord, inputs: WatershedInputs,
             verdict = check.boundary(facility.feature_id)
             clear = gauge_verdict["state"] == verdict["state"] == "AGREES"
             state = SpatialState.FULLY_WITHIN if clear else SpatialState.UNRESOLVED
-            method += (f"; full-resolution WBD check: gauge {_boundary_phrase(gauge_verdict, check.band_m)}; "
-                       f"{facility.feature_type} {_boundary_phrase(verdict, check.band_m)}")
+            method += (f"; full-resolution WBD check: gauge {boundary_phrase(gauge_verdict, check.band_m)}; "
+                       f"{facility.feature_type} {boundary_phrase(verdict, check.band_m)}")
             cites.append(manifestations[BOUNDARY_KEY].manifestation_id)
         edges.append(HazardRelationship(
             relationship_id=store.relationship_id(record.record_id, "SAME_WATERSHED", facility.feature_id),

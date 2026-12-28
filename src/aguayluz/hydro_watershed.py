@@ -206,6 +206,20 @@ def load_boundary_check(hydro_dir: Path, *, data_dir: Path | None = None,
     return BoundaryCheck(file, header, rows, tuple(inputs))
 
 
+def boundary_phrase(verdict: dict[str, Any], band_m: float) -> str:
+    """How far a placement is from another HUC10, as the full-resolution check found it.
+
+    Shared by the ``SAME_WATERSHED`` edge method and the river-rise alert note, so both
+    word a verdict the same way.
+    """
+    if verdict.get("distance_m") is None:
+        return f"farther than {band_m} m from another HUC10"
+    phrase = f"{verdict['state']}, {verdict['distance_m']} m from HUC10 {verdict['nearest_other_huc10']}"
+    if verdict.get("accuracy_m") is not None:
+        phrase += f", coordinates ±{verdict['accuracy_m']} m"
+    return phrase
+
+
 @dataclass(frozen=True)
 class WatershedInputs:
     """The HUC10 index plus the inventory files it was built from, by feature type.
@@ -255,6 +269,7 @@ __all__ = [
     "WatershedFacility",
     "WatershedIndex",
     "WatershedInputs",
+    "boundary_phrase",
     "build_watershed_index",
     "file_sha256",
     "load_boundary_check",

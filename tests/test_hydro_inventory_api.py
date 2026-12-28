@@ -178,3 +178,44 @@ def test_no_committed_check_means_no_check(data_dir):
     (data_dir / "hydro" / "huc10_boundary_check.json").unlink()
     assert client().get("/hydro/inventory/summary").json()["huc10_check"] is None
     assert client().get(f"/hydro/features/{PLANT}").json()["huc10_check"] is None
+
+
+INTAKE = "INTAKE:PRASA:WI0001386MCS0124"  # Toma La Plata Aibonito: placed, not listed by the check
+
+
+def test_huc10_check_returns_each_named_features_verdict(data_dir):
+    ids = [PLANT, INTAKE, GAUGE, "PLANT:PRASA:NOT_IN_INVENTORY", "AQ:USGS_AQFR:110SCPL"]
+    body = client().get("/hydro/huc10-check", params={"ids": ",".join(ids + [PLANT])}).json()
+    summary = client().get("/hydro/inventory/summary").json()["huc10_check"]
+    assert body["check"] == {"path": "data/hydro/huc10_boundary_check.json",
+                             "byte_sha256": summary["file"]["byte_sha256"], "generated_at": summary["generated_at"],
+                             "band_m": summary["band_m"], "current": True}
+    verdicts = body["verdicts"]
+    assert list(verdicts) == ids  # in request order, each id once
+    # The same verdict the feature detail carries.
+    for fid in (PLANT, INTAKE, GAUGE):
+        assert verdicts[fid] == client().get(f"/hydro/features/{fid}").json()["huc10_check"]
+    assert verdicts[PLANT]["state"] == "AGREES_NEAR_BOUNDARY" and verdicts[PLANT]["distance_m"] == 16.0
+    assert verdicts[INTAKE]["state"] == "AGREES"
+    # Unknown to the inventory, or a type it does not place: no verdict.
+    assert verdicts["PLANT:PRASA:NOT_IN_INVENTORY"] is None and verdicts["AQ:USGS_AQFR:110SCPL"] is None
+
+
+def test_huc10_check_says_when_the_check_is_stale_or_absent(data_dir):
+    geo = data_dir / "geo" / "pr_watersheds.geojson"
+    geo.write_text(json.dumps(json.loads(geo.read_text())))  # same polygons, other bytes
+    stale = client().get("/hydro/huc10-check", params={"ids": f"{PLANT},{INTAKE}"}).json()
+    assert stale["check"]["current"] is False
+    assert stale["verdicts"][INTAKE]["state"] == "NOT_CHECKED"
+    assert stale["verdicts"][PLANT]["state"] == "AGREES_NEAR_BOUNDARY" and stale["verdicts"][PLANT]["current"] is False
+    (data_dir / "hydro" / "huc10_boundary_check.json").unlink()
+    assert client().get("/hydro/huc10-check", params={"ids": PLANT}).json() == {"check": None, "verdicts": {PLANT: None}}
+
+
+def test_huc10_check_takes_one_to_a_hundred_ids(data_dir):
+    assert client().get("/hydro/huc10-check").status_code == 422
+    assert client().get("/hydro/huc10-check", params={"ids": " , "}).status_code == 422
+    many = ",".join(f"PLANT:X:{n}" for n in range(api.HUC10_CHECK_MAX_IDS + 1))
+    assert client().get("/hydro/huc10-check", params={"ids": many}).status_code == 422
+    most = ",".join(f"PLANT:X:{n}" for n in range(api.HUC10_CHECK_MAX_IDS))
+    assert len(client().get("/hydro/huc10-check", params={"ids": most}).json()["verdicts"]) == api.HUC10_CHECK_MAX_IDS

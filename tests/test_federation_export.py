@@ -115,3 +115,70 @@ def test_outdoor_conditions_become_entities_located_in_their_municipio():
     assert len(located) == 1
     target = next(e for e in streams["entities"] if e["entity_id"] == located[0]["target_entity_id"])
     assert target["entity_type"] == "municipality" and target["name"] == "San Juan"
+
+
+# --- production-mode checks (hub register C-017) ---------------------------------------
+
+_REAL_ALERT = {
+    "alert_id": "AYL_ALR_T1", "source_ref": "epa-sdwis", "source_hash": "h9",
+    "module_id": "CONTAMINATION", "event_type": "boil_water", "severity": "high",
+    "status": "active", "confidence": 80, "start_at": "2026-01-01T00:00:00Z",
+}
+_SEED_ALERT = {**_REAL_ALERT, "alert_id": "AYL_ALR_SEED", "status": "draft",
+               "source_ref": "seed://dormant/CONTAMINATION"}
+
+
+def _run_export(tmp_path, mode, alerts, assets=ASSETS):
+    """Run the exporter's main() on inputs confined to tmp_path; return (exit code, out dir)."""
+    import json
+
+    from federation_export import main
+
+    def write(name, rows):
+        path = tmp_path / name
+        path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        return str(path)
+
+    out = tmp_path / "out"
+    missing = str(tmp_path / "absent.jsonl")
+    code = main([
+        "--assets", write("assets.jsonl", assets), "--events", missing,
+        "--incidents", missing, "--live-incidents", missing,
+        "--alerts", write("alerts.jsonl", alerts), "--crosswalk", missing,
+        "--outdoor", missing, "--dep-edges", missing, "--env-entities", missing,
+        "--env-geometries", missing, "--solid-waste-receipts", missing,
+        "--out", str(out), "--no-outputs", "--mode", mode,
+    ])
+    return code, out
+
+
+def test_production_mode_refuses_synthetic_rows(tmp_path, capsys):
+    code, out = _run_export(tmp_path, "production", [_REAL_ALERT, _SEED_ALERT])
+    assert code == 1
+    assert "1 synthetic rows are not allowed in production mode" in capsys.readouterr().out
+    assert not (out / "manifest.json").exists()  # refused before anything is written
+
+
+def test_production_mode_exports_when_no_row_is_synthetic(tmp_path):
+    import json
+
+    code, out = _run_export(tmp_path, "production", [_REAL_ALERT])
+    assert code == 0
+    assert json.loads((out / "manifest.json").read_text())["mode"] == "production"
+
+
+def test_test_mode_still_exports_synthetic_rows(tmp_path):
+    import json
+
+    code, out = _run_export(tmp_path, "test", [_REAL_ALERT, _SEED_ALERT])
+    assert code == 0
+    assert json.loads((out / "manifest.json").read_text())["mode"] == "test"
+
+
+def test_empty_input_fails_only_in_production_mode(tmp_path, capsys):
+    code, out = _run_export(tmp_path, "production", [], assets=[])
+    assert code == 1
+    assert "FAIL" in capsys.readouterr().out
+    assert not (out / "manifest.json").exists()
+    code, _ = _run_export(tmp_path, "test", [], assets=[])
+    assert code == 0

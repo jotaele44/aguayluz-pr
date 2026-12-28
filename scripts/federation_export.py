@@ -797,6 +797,22 @@ def write_package(streams, out_dir: Path, mode: str, now: str) -> Path:
     return out_dir / "manifest.json"
 
 
+def _production_errors(streams: dict[str, list[dict[str, Any]]]) -> list[str]:
+    """Reasons a package must not be stamped ``production``; empty when it may be.
+
+    Same rule as the other production-capable producers: a production package carries
+    no row flagged ``synthetic``. Checked before anything is written.
+    """
+    per_stream = {
+        name: sum(1 for row in rows if row.get("synthetic")) for name, rows in streams.items()
+    }
+    total = sum(per_stream.values())
+    if not total:
+        return []
+    detail = ", ".join(f"{name}={n}" for name, n in sorted(per_stream.items()) if n)
+    return [f"FAIL — {total} synthetic rows are not allowed in production mode ({detail})"]
+
+
 def _load_jsonl(path: Path) -> list[dict[str, Any]]:
     if not path.exists():
         return []
@@ -1203,6 +1219,9 @@ def main(argv: list[str] | None = None) -> int:
         Path(args.env_entities), Path(args.env_geometries), Path(args.solid_waste_receipts)
     )
     if not assets and not events and not alerts and not landfill_sites:
+        if args.mode == "production":
+            print("FAIL — production export rejects empty input (no assets, events, alerts or landfill sites)")
+            return 1
         print("no input data (data/utility_assets.jsonl / service_events / aee_incidents / alert_events absent) — nothing to export")
         return 0
     now = now_dt.replace(microsecond=0).isoformat().replace("+00:00", "Z")
@@ -1210,6 +1229,11 @@ def main(argv: list[str] | None = None) -> int:
     streams = build_streams(assets, events, now, geo, crosswalk, alerts, dep_edges,
                             outdoor=outdoor, landfill_sites=landfill_sites)
     streams["source_monitors"] = build_source_monitors(now)
+    if args.mode == "production":
+        errors = _production_errors(streams)
+        if errors:
+            print("\n".join(errors))
+            return 1
     manifest_path = write_package(streams, Path(args.out), args.mode, now)
     counts = {k: len(v) for k, v in streams.items()}
     print(f"wrote {manifest_path} — {counts}")
