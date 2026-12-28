@@ -5,6 +5,13 @@ test.beforeEach(freshMap)
 
 const backendUrl = 'http://127.0.0.1:8000'
 
+// `/hydromet/river-rise` reads every recorded edge and grows with them: 348 edges on 2026-12-24, 1,017 on 2026-12-28,
+// when it took 1.5 to 2.5 seconds. Wait for the page's own request, so that the five seconds of each check below start
+// when the answer is there and not when the page begins to load.
+const riverRiseAnswered = (page) => page.waitForResponse(
+  (response) => new URL(response.url()).pathname === '/hydromet/river-rise', { timeout: 30_000 },
+)
+
 function trackRuntimeFailures(page) {
   const failures = []
   page.on('pageerror', (error) => failures.push(`page error: ${error.message}`))
@@ -205,7 +212,9 @@ test('River rise is listed on NWS Hydromet with its source health, calibration s
 test('river-rise episodes show the same-watershed intakes and plants the plane recorded, with cited files', async ({ page, request }) => {
   const failures = trackRuntimeFailures(page)
   const rise = await (await request.get(`${backendUrl}/hydromet/river-rise`)).json()
+  const answered = riverRiseAnswered(page)
   await page.goto('/hydromet', { waitUntil: 'domcontentloaded' })
+  await answered
 
   const note = page.getByTestId('river-rise-watershed')
   await expect(note).toContainText(`${rise.watershed.edges_recorded} edge`)
@@ -238,7 +247,9 @@ test('river-rise links carry the full-resolution HUC10 check: a plant near a bou
   const failures = trackRuntimeFailures(page)
   const rise = await (await request.get(`${backendUrl}/hydromet/river-rise`)).json()
   const check = rise.watershed.boundary_check
+  const answered = riverRiseAnswered(page)
   await page.goto('/hydromet', { waitUntil: 'domcontentloaded' })
+  await answered
   const line = page.getByTestId('river-rise-boundary-check')
   if (!check) {
     await expect(line).toContainText('No full-resolution HUC10 boundary check on this server')
