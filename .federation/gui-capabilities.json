@@ -452,7 +452,26 @@
           "dashboard/src/pages/SystemPage.jsx",
           "dashboard/src/components/MonitoringCharts.jsx",
           "dashboard/src/components/IncidentOperationsConsole.jsx",
-          "dashboard/src/components/WaterMonitoringConsole.jsx",
+          "dashboard/src/components/monitoring/ChoiceGroup.jsx",
+          "dashboard/src/components/monitoring/CustomTabDialog.jsx",
+          "dashboard/src/components/monitoring/DetailPanel.jsx",
+          "dashboard/src/components/monitoring/DomainView.jsx",
+          "dashboard/src/components/monitoring/MonitoringBoard.jsx",
+          "dashboard/src/components/monitoring/StreamPanel.jsx",
+          "dashboard/src/components/monitoring/Strip.jsx",
+          "dashboard/src/components/monitoring/TabPane.jsx",
+          "dashboard/src/components/monitoring/TimeCursor.jsx",
+          "dashboard/src/components/monitoring/domains/coastal.jsx",
+          "dashboard/src/components/monitoring/domains/groundwater.jsx",
+          "dashboard/src/components/monitoring/domains/incidents.jsx",
+          "dashboard/src/components/monitoring/domains/map.jsx",
+          "dashboard/src/components/monitoring/domains/power.jsx",
+          "dashboard/src/components/monitoring/domains/rain.jsx",
+          "dashboard/src/components/monitoring/domains/reservoirs.jsx",
+          "dashboard/src/components/monitoring/domains/rivers.jsx",
+          "dashboard/src/lib/monitoring-board.js",
+          "dashboard/src/lib/monitoring-domains.js",
+          "dashboard/src/lib/monitoring-streams.js",
           "dashboard/src/lib/water-monitoring.js"
         ],
         "discoverability": [
@@ -473,10 +492,14 @@
           "tests/test_monitoring_phase3.py"
         ],
         "e2e": [
-          "dashboard/tests/gui-parity.spec.mjs"
+          "dashboard/tests/gui-parity.spec.mjs",
+          "dashboard/tests/monitoring-board.spec.mjs"
         ],
         "unit": [
           "dashboard/src/lib/water-monitoring.test.js",
+          "dashboard/src/lib/monitoring-board.test.js",
+          "dashboard/src/lib/monitoring-streams.test.js",
+          "dashboard/src/components/monitoring/MonitoringBoard.test.jsx",
           "dashboard/src/lib/contrast-classes.test.js"
         ]
       },
@@ -2538,7 +2561,7 @@
           "dashboard/src/components/AquiferSeriesChart.jsx",
           "dashboard/src/components/HydroMapWorkspace.jsx",
           "dashboard/src/components/MonitoringCharts.jsx",
-          "dashboard/src/components/WaterMonitoringConsole.jsx",
+          "dashboard/src/components/monitoring/domains/map.jsx",
           "dashboard/src/components/layout/Sidebar.jsx",
           "dashboard/src/lib/hydro-inventory-api.js",
           "dashboard/src/lib/hydro-inventory-hooks.js",
@@ -3483,6 +3506,27 @@
       "tests": {
         "contract": [
           "tests/test_federation_source_monitors.py",
+          "tests/test_gui_parity.py"
+        ]
+      }
+    },
+    {
+      "id": "federation-export-production-mode-checks",
+      "classification": "internal",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "Machine-to-machine guard inside the federation exporter: with --mode production it refuses to write a package when any row is flagged synthetic (today the seeded alert rows) or when there is no input at all, and exits 1 before anything is written. It is reached only when the exporter is invoked with --mode production, by a federation run or CI rather than by an operator in the GUI; this producer's declared export_canonical in federation.json currently runs --mode test, so nothing invokes it today. The GUI export action (POST /admin/run-export, system-tools capability) calls the exporter with no arguments, which is test mode, so no GUI path exercises these checks and they add no route, endpoint, control or operator workflow. Test-mode behaviour, which the GUI uses, is unchanged.",
+      "analysis": {
+        "files": [
+          "scripts/federation_export.py"
+        ],
+        "symbols": [
+          "scripts/federation_export.py:main"
+        ]
+      },
+      "tests": {
+        "contract": [
+          "tests/test_federation_export.py",
           "tests/test_gui_parity.py"
         ]
       }

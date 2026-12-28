@@ -1,16 +1,16 @@
 import ErrorBoundary from '@/components/ErrorBoundary'
 import PageHeader from '@/components/common/PageHeader'
-import WaterMonitoringConsole from '@/components/WaterMonitoringConsole'
+import MonitoringBoard from '@/components/monitoring/MonitoringBoard'
 
 export default function MonitoringPage() {
   return (
     <div className="flex flex-col h-full min-h-0">
       <PageHeader
-        title="Puerto Rico Water Monitoring"
-        subtitle="Rivers, reservoirs, rainfall, groundwater, coastal water, watersheds, extraction, and water quality — provenance-first and fail-closed"
+        title="Live monitoring"
+        subtitle="One tab for each kind of stream: water, rain, power and incidents. Observed values only, with their source and age."
       />
-      <ErrorBoundary label="Water monitoring">
-        <WaterMonitoringConsole />
+      <ErrorBoundary label="Live monitoring">
+        <MonitoringBoard />
       </ErrorBoundary>
     </div>
   )
