@@ -3,7 +3,7 @@ import { Search } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { MONITORING_SERIES_BY_KEY } from '@/lib/monitoring'
 import { themeStyle } from '@/lib/monitoring-domains'
-import { axisTicks, formatAge, formatMoment, formatObserved, formatSince, parseTime, readRow, scaleFor, timeWindow } from '@/lib/monitoring-board'
+import { axisTicks, formatAge, formatMoment, formatObserved, formatReported, formatSince, parseTime, readRow, scaleFor, timeWindow } from '@/lib/monitoring-board'
 import { useMonitoringHealth, useStationNames, useStream } from '@/lib/monitoring-streams'
 import ChoiceGroup from './ChoiceGroup'
 import DetailPanel from './DetailPanel'
@@ -179,7 +179,7 @@ export default function StreamPanel({ domain, stream: raw, range, onRange, site,
                       </button>
                       <div className="ayl-value">
                         <b>{reading.text}</b><span> {reading.unit}</span>
-                        <small>{reading.at == null ? 'nothing yet' : row.spans ? formatMoment(reading.at, now - reading.at) : formatSince(reading.point, live ? now : t, live ? 'ago' : 'earlier')}</small>
+                        <small>{reading.at == null ? 'nothing yet' : row.spans ? formatReported(reading.at, now - reading.at) : formatSince(reading.point, live ? now : t, live ? 'ago' : 'earlier')}</small>
                       </div>
                       <div className="ayl-strip" data-scrub>
                         {Backdrop && <Backdrop stream={stream} t0={t0} t1={t1} />}

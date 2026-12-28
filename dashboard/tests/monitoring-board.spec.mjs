@@ -21,7 +21,8 @@ test('every monitoring tab opens from the tab list and from its link', async ({ 
     await expect(page.getByRole('heading', { level: 2, name: title })).toBeVisible()
   }
   await page.getByRole('tab', { name: /Rivers/ }).click()
-  await expect(page).toHaveURL(/tab=rivers|\/monitoring$/)
+  await expect(page.getByRole('heading', { level: 2, name: 'Rivers and floods' })).toBeVisible()
+  expect(new URL(page.url()).searchParams.get('tab')).toBe('rivers')
   await page.goBack()
   await expect(page.getByRole('heading', { level: 2, name: 'Map and coverage' })).toBeVisible()
 })

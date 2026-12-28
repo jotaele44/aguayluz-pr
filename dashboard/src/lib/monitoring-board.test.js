@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { MONITORING_SERIES } from './monitoring'
 import { MONITORING_DOMAINS, STREAM_KEYS, findStream } from './monitoring-domains'
 import {
-  cleanCustomTabs, formatAge, loadCustomTabs, moveTab, parseTime, readBoardParams, readRow, readingRows,
+  cleanCustomTabs, formatAge, loadCustomTabs, moveTab, parseTime, readBoardParams, formatReported, readRow, readingRows,
   saveCustomTabs, scaleFor, segments, timeWindow, valueAt, windowed, writeBoardParams,
 } from './monitoring-board'
 
@@ -166,6 +166,13 @@ describe('ranges', () => {
   it('keeps small wobble small', () => {
     const [low, high] = scaleFor([P(0, 2.7), P(1, 2.71)], { minSpan: 0.5 })
     expect(high - low).toBeGreaterThanOrEqual(0.5)
+  })
+})
+
+describe('report times', () => {
+  it('shows no clock time for a report that only gave a date', () => {
+    expect(formatReported(parseTime('2026-12-14'), 0)).toBe('Dec 14, 2026')
+    expect(formatReported(parseTime('2026-12-14T15:30:00Z'), 0)).toMatch(/11:30/)
   })
 })
 

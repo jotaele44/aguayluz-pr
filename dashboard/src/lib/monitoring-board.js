@@ -30,6 +30,11 @@ export function formatSince(point, t, suffix) {
   return point.dateOnly ? DAY_YEAR.format(point.t) : `${formatAge(Math.max(0, t - point.t))} ${suffix}`
 }
 
+/** When a report started or ended. Midnight on the dot means the source gave only a date. */
+export function formatReported(ms, age) {
+  return (ms - parseTime('2000-01-01')) % 86_400_000 === 0 ? DAY_YEAR.format(ms) : formatMoment(ms, age)
+}
+
 export function formatAge(ms) {
   const minutes = Math.max(0, Math.round(ms / 60_000))
   if (minutes < 90) return `${minutes} min`

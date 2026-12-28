@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom'
 import Strip from './Strip'
-import { formatMoment, formatObserved, formatSince, formatValue, parseTime, readRow } from '@/lib/monitoring-board'
+import { formatMoment, formatObserved, formatReported, formatSince, formatValue, parseTime, readRow } from '@/lib/monitoring-board'
 
 const ISO = /^\d{4}-\d{2}-\d{2}T/
 const factText = (value) => {
   if (typeof value === 'number') return formatValue(value)
-  if (ISO.test(String(value))) return formatMoment(parseTime(value))
+  if (ISO.test(String(value))) return formatReported(parseTime(value))
   return String(value)
 }
 
@@ -27,7 +27,7 @@ export default function DetailPanel({ row, rows, stream, scale, domain, t0, t1, 
         {reading.at == null
           ? 'Nothing reported at or before this time.'
           : row.spans
-            ? `${reading.upcoming ? 'Starts' : 'Started'} ${formatMoment(reading.at, now - reading.at)}`
+            ? `${reading.upcoming ? 'Starts' : 'Started'} ${formatReported(reading.at, now - reading.at)}`
             : `Observed ${formatObserved(reading.point)}${reading.dateOnly ? '' : `, ${formatSince(reading.point, live ? now : t, live ? 'ago' : 'before the time line')}`}`}
         {reading.point?.provisional ? '. Provisional.' : ''}
       </p>
