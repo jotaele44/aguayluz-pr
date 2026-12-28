@@ -74,6 +74,15 @@ the backend, so they track the data rather than this file.
   Each tool states its precondition instead of failing at click time.
 - Header KPIs from `/health` + `outputs/hub_export.json` (coverage %, readiness).
 
+## Title fonts
+
+Page titles, section titles and big numbers use the `font-heading` class, and the
+page's domain picks the typeface: JetBrains Mono on the electricity, outage and
+alert pages, Instrument Serif everywhere else. `src/lib/page-font.js` maps a route
+to its font (new routes default to serif) and `src/index.css` defines the two.
+Everything else, including navigation, tables, buttons and field labels, stays in
+Inter. The tabs on the Monitoring board set their own font.
+
 ## Backend (`server/backend/main.py`)
 
 Reads `data/*.jsonl` (`utility_assets`, `service_events` + `aee_incidents`,

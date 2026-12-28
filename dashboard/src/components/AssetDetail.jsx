@@ -107,7 +107,7 @@ export default function AssetDetail({ asset: a, onClose }) {
                   {a.review_status === 'needs_review' ? 'Unflag' : 'Flag for review'}
                 </Button>
               </div>
-              <SheetTitle className="text-left text-slate-100">{a.asset_name}</SheetTitle>
+              <SheetTitle className="text-left font-heading font-normal text-slate-100">{a.asset_name}</SheetTitle>
               <SheetDescription className="text-left text-slate-400">
                 {a.asset_subtype || a.asset_type || 'utility asset'} · {a.municipality || 'municipio unavailable'}
               </SheetDescription>

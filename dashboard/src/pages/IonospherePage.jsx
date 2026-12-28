@@ -12,7 +12,7 @@ export default function IonospherePage() {
     },
   })
   return <main className="p-6 space-y-4">
-    <h1 className="text-2xl font-bold">Space weather / Clima espacial</h1>
+    <h1 className="font-heading text-2xl">Space weather / Clima espacial</h1>
     <p role="note">Preview: regional ionospheric context. No confirmed grid damage, service outage, or municipality measurements.</p>
     {query.isPending && <p role="status">Loading source audit…</p>}
     {query.isError && <p role="alert">Source audit unavailable: {query.error.message}</p>}
@@ -22,7 +22,7 @@ export default function IonospherePage() {
       <p>TEC: {query.data.tec.state} — {query.data.tec.reason}</p>
       <p>ROTI: {query.data.roti.state} — {query.data.roti.reason}</p>
       {query.data.roti.audit && <section aria-label="ROTI acquisition audit">
-        <h2 className="text-xl">ROTI source review / Revisión de fuente</h2>
+        <h2 className="font-heading text-xl">ROTI source review / Revisión de fuente</h2>
         <p>Captured interval: {query.data.roti.audit.interval_raw.start_time} to {query.data.roti.audit.interval_raw.end_time} UTC. Metadata only; not a live ROTI feed.</p>
         <p>{query.data.roti.audit.reported_link_feature_count} source-reported link points; {query.data.roti.audit.bbox_candidate_points} regional discovery candidates. Receiver locations and canonical geographic mappings remain unresolved.</p>
         <p>Matrix audit: {query.data.roti.audit.matrix_axis_diagnostic.unresolved_bins} unexplained occupied bins. Numeric rendering remains withheld.</p>
@@ -35,7 +35,7 @@ export default function IonospherePage() {
       <p>Acquisition audit: {query.data.acquisition_attempt.date}; HTTP {query.data.acquisition_attempt.http_status}. This is a historical attempt, not a live health check.</p>
       <a className="underline" href={query.data.source_url} target="_blank" rel="noreferrer">NOAA source documentation</a>
       {query.data.archive?.state === 'ARCHIVED_SNAPSHOT' && <section aria-label="Archived TEC context" className="space-y-2">
-        <h2 className="text-xl">Archived TEC model / Modelo TEC archivado</h2>
+        <h2 className="font-heading text-xl">Archived TEC model / Modelo TEC archivado</h2>
         <p>{query.data.archive.freshness}; observation UTC: {query.data.archive.observed_at}</p>
         <p>Regional discovery window only. Grid points are not municipality measurements. Quality flags are source-reported observation support, not confidence percentages.</p>
         <p>Selected {query.data.archive.selected_count}; excluded {query.data.archive.excluded_count}; total {query.data.archive.total_features}.</p>

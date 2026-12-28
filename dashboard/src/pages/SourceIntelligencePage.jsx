@@ -47,7 +47,7 @@ function Metric({ label, value, detail, icon: Icon }) {
         <Icon className="h-4 w-4" aria-hidden="true" />
         {label}
       </div>
-      <div className="mt-2 text-2xl font-semibold text-slate-100">{value}</div>
+      <div className="mt-2 font-heading text-2xl text-slate-100">{value}</div>
       <div className="mt-1 text-xs text-slate-400">{detail}</div>
     </div>
   )

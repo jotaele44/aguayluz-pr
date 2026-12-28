@@ -1,4 +1,4 @@
-import { Outlet, useMatch } from 'react-router-dom'
+import { Outlet, useLocation, useMatch } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import StatsBar from '@/components/StatsBar'
 import AiQueryPanel from '@/components/AiQueryPanel'
@@ -6,6 +6,7 @@ import { SidebarProvider, useSidebar } from '@/contexts/SidebarContext'
 import { PanelLeft } from 'lucide-react'
 import brandMark from "@/assets/icon-64.png?inline";
 import HomeBrand from "./HomeBrand.js"
+import { pageFont } from '@/lib/page-font'
 import { scrollRegion } from '@/lib/scrollRegion';
 
 function Inner() {
@@ -18,6 +19,7 @@ function Inner() {
   // On /map the map is a fixed full-window backdrop (MapPage) and this chrome
   // floats over it; every other page keeps the usual scrolling layout.
   const mapBackdrop = Boolean(useMatch('/map'))
+  const { pathname } = useLocation()
 
   return (
     <div
@@ -49,7 +51,7 @@ function Inner() {
         <div className="ayl-chrome shrink-0">
           <StatsBar />
         </div>
-        <main {...scrollRegion()} className={`flex-1 min-h-0 ${mapBackdrop ? 'overflow-hidden' : 'overflow-auto'}`}>
+        <main {...scrollRegion()} data-display={pageFont(pathname)} className={`flex-1 min-h-0 ${mapBackdrop ? 'overflow-hidden' : 'overflow-auto'}`}>
           <Outlet />
         </main>
       </div>

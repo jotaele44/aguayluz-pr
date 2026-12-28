@@ -13,7 +13,7 @@ export default function HydroIntelligencePage() {
   const { loading, data, error } = state
   return (
     <main className="p-6 space-y-5" data-testid="hydro-intelligence-readiness">
-      <h1 className="text-2xl font-semibold text-slate-100">Hydroelectric Intelligence</h1>
+      <h1 className="font-heading text-2xl text-slate-100">Hydroelectric Intelligence</h1>
       <p className="text-sm text-slate-400">Source acquisition readiness — not certified operational generation.</p>
       {loading && <p role="status">Loading authoritative source registry…</p>}
       {error && <p role="alert">Source readiness unavailable: {error}. No data was inferred.</p>}
