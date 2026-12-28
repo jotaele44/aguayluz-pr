@@ -233,6 +233,14 @@ export function createLayerRuntime(map, { registry, onStatus = () => {}, now = D
     sources.set(id, { tiles, features, refused })
   }
 
+  // The engine may take later what it refused once: it had lost its graphics context, or was short of memory. So what
+  // it refused of a layer is forgotten when the layer is hidden, and when somebody asks for it again (`redraw`).
+  function forget(layerId) {
+    for (const [partId, part] of parts) if (part.layerId === layerId && part.refused) parts.delete(partId)
+    const source = sources.get(layerId)
+    if (source?.refused) sources.set(layerId, { ...source, features: undefined, refused: false })
+  }
+
   // What was refused is offered again only when it has changed, and then as a whole.
   function putPart(layerId, { id, band, pick: _pick, ...part }, order) {
     const spec = { ...part, source: sourceId(layerId) }
@@ -259,6 +267,7 @@ export function createLayerRuntime(map, { registry, onStatus = () => {}, now = D
     const { id, visible, tiles } = thing
     let done = !thing.refused
     if (visible) done = succeeds(() => putSource(thing)) && !sources.get(id).refused && done
+    else forget(id)
     for (const part of thing.parts) done = putPart(id, part, order) && done
     if (tiles && visible) network.watch(sourceId(id), id)
     else network.forget(sourceId(id))
@@ -334,6 +343,15 @@ export function createLayerRuntime(map, { registry, onStatus = () => {}, now = D
     sync(next) {
       wanted = next
       draw()
+    },
+
+    /**
+     * Offers a layer to the map once more that it could not draw (`not_drawn`). Switching the layer off and on does the
+     * same. The answer comes through `onStatus`: `ready`, or nothing new when the map refuses it again.
+     */
+    redraw(layerId) {
+      forget(layerId)
+      if (wanted) draw()
     },
 
     /** The style layers a pointer can find, topmost first: `pin`, `bubble`, `line`, `area` or `municipio`. */

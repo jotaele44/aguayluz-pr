@@ -1,41 +1,28 @@
 import { API_BASE, getApiKey } from '@/lib/api'
-import { noteRead } from '@/lib/read-failures'
 
 // Client for the NWS hydromet plane (server/backend/hydromet_api.py).
 const OFFLINE = import.meta.env.VITE_OFFLINE === '1'
 
-// A failed read answers with `fallback`; `readFailure(path)` says that it failed.
-async function getJSON(path, fallback) {
-  if (OFFLINE) {
-    noteRead(path, 'offline')
-    return fallback
-  }
+// A failed read answers with `fallback`. With `REQUIRED` (read-failures.js) it throws instead.
+async function getJSON(path, fallback, { required = false } = {}) {
   try {
-    const response = await fetch(`${API_BASE}${path}`, { signal: AbortSignal.timeout(8000) })
-    if (!response.ok) {
-      noteRead(path, `http_${response.status}`)
-      return fallback
-    }
-    const data = await response.json()
-    noteRead(path)
-    return data
-  } catch {
-    noteRead(path, 'network')
+    return await getRequiredJSON(path)
+  } catch (error) {
+    if (required) throw error
     return fallback
   }
 }
 
-// Like getJSON, but a live request failure throws so the query reaches its error state
-// (and the panel shows it with a retry) instead of reading as "no data".
-async function getJSONOrThrow(path, offlineFallback) {
-  if (OFFLINE) {
-    noteRead(path, 'offline')
-    return offlineFallback
-  }
+async function getRequiredJSON(path) {
+  if (OFFLINE) throw new Error(`Offline snapshot does not include ${path.split('?')[0]}`)
   const response = await fetch(`${API_BASE}${path}`, { signal: AbortSignal.timeout(8000) })
   if (!response.ok) throw new Error(`HTTP ${response.status} from ${path}`)
   return response.json()
 }
+
+// Like getJSON, but a live request failure throws so the query reaches its error state
+// (and the panel shows it with a retry) instead of reading as "no data".
+const getJSONOrThrow = async (path, offlineFallback) => (OFFLINE ? offlineFallback : getRequiredJSON(path))
 
 const qs = (params) => {
   const pairs = Object.entries(params).filter(([, value]) => value != null && value !== '' && value !== false)
@@ -53,13 +40,13 @@ export const getRiverGauges = (filters = {}) => getJSON(
   { total: 0, items: [] },
 )
 
-export const getRiverGaugesGeojson = () => getJSON('/hydromet/gauges.geojson', EMPTY_FC)
+export const getRiverGaugesGeojson = (options) => getJSON('/hydromet/gauges.geojson', EMPTY_FC, options)
 
 // Stage IV rainfall per municipio for one window ('1day' | 'last7days' | 'last30days')
-// and data day (YYYY-MM-DD; omitted = latest).
-export const getRainfall = ({ window = '1day', date } = {}) => getJSONOrThrow(
+// and data day (YYYY-MM-DD; omitted = latest). A failed read throws, also in the offline
+// export, which carries no rainfall: that is not the same as "none ingested".
+export const getRainfall = ({ window = '1day', date } = {}) => getRequiredJSON(
   `/hydromet/rainfall${qs({ window, date })}`,
-  { window, data_date: null, available_dates: [], windows: [], thresholds: null, files: [], total: 0, items: [] },
 )
 
 // USGS river stage rate of rise per stream gauge, with rise episodes, thresholds and

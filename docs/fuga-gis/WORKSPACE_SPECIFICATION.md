@@ -305,6 +305,7 @@ A located record has either its **own location** or a **stand-in point**. Its ow
 |---|---|
 | Date, time and zone | An instant |
 | Date only | That calendar day in Puerto Rico (UTC−4). Never midnight UTC, which would show the day before |
+| Midnight UTC from a source that gives days | That calendar day. Two import scripts write a day so (`scripts/ingest_sdwis_violations.py`, `scripts/ingest_osha.py`); their records are known by `source_ref` (`EPA SDWIS VIOLATION`, `OSHA ENFORCEMENT`). For any other source midnight UTC is the instant. One rule, `recordDate` in `state/dates.js` |
 | Hazard window | The 30 days that end at the newest record that has already started |
 | Record that starts later | "Announced": listed and drawn as such, with a count of its own; it never ends the window |
 | No readable date | Left out of a time filter and counted: **the timeline, the legend, the charts and the table show how many records are left out because they have no readable date** |
@@ -357,9 +358,9 @@ Everything in the store is kept except `selection`, `group`, `mapOnly` and `stat
 | Part of the port | Definition |
 |---|---|
 | Interface | `createPersistence({ session, fetchImpl, storage })` → `{ kind, canWrite, reason, load(), save(snapshot) }`; `kind` is `file` or `browser` |
-| Read | `GET /gis-workspace/preferences` → `enabled`, `reason` (null, `no_user_workspace` or `stored_file_unusable`), `preferences`, `saved_at` |
-| Write | `POST` on the same address, behind the existing key check: `{ "contract_version": "aguayluz.gis-workspace-preferences/1.0", "preferences": { "version": 1, … } }` |
-| Refused | 413 above 256 KiB; 422 for invalid content, more than 8 levels or an unknown top-level key; 409 without a user workspace |
+| Read | `GET /gis-workspace/preferences` → `enabled`, `reason` (null, `no_user_workspace` or `stored_file_unusable`), `preferences`, `saved_at`. The page keeps the reason `no_user_workspace` and can say that the arrangement is saved in this browser only |
+| Write | `POST` on the same address, behind the existing key check: `{ "contract_version": "aguayluz.gis-workspace-preferences/1.0", "preferences": { "version": 1, … } }`, with `"based_on"`: the `saved_at` of the file the save was worked out from, or null for none |
+| Refused | 413 above 256 KiB; 422 for invalid content, more than 8 levels or an unknown top-level key; 409 without a user workspace; 412 when the stored file is no longer the one named in `based_on` (the page reads again and saves once more, three times at most) |
 | Browser storage key | `aguayluz.gis-workspace.v1` |
 | Timing | Saved 600 ms after the last change and when the page is left. Opening the page saves nothing |
 | Damaged or old state | Unknown layers, modes, panels and impossible numbers are dropped and reported. It never stops the page |
@@ -434,6 +435,7 @@ Frozen on 2026-12-23. A later correction keeps the number and gets a date and a 
 
 ### 11.1 Corrections
 
+- 2026-12-28, before any receipt was written. No requirement changed. §8.3 gained one row: two import scripts write a day as midnight UTC, and such a record is read as that calendar day, not as the evening before; P-19 follows it. §10 now says what the finished server does when two windows save at once: a write names the file it was worked out from (`based_on`), and a write that names an older file is refused with 412 and made again.
 - 2026-12-24, before any receipt was written. No requirement changed. §4 and §10 now say what the finished server does: when `bbox` is null, that no scale range is set, and the second reason for missing settings.
 - 2026-12-23, before any receipt was written. P-45 to P-48 were added: the approved plan and the handoff ask for them, and the first list left them out. P-02, P-13 and P-43 were made more exact. No requirement was dropped or weakened.
 

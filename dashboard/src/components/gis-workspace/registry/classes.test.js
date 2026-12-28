@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { createExpression } from '@maplibre/maplibre-gl-style-spec'
 import { describe, expect, it } from 'vitest'
 import { alertSeverityMeta, droughtCategoryMeta, typeMeta } from '../../../lib/format'
@@ -17,7 +19,7 @@ describe('a class set', () => {
   it.each(sets)('%s: says the same class for a record as the map', (_, classes) => {
     const limits = classes.items.flatMap((item) => (item.min === undefined ? [] : [item.min, item.min - 0.001, item.min + 0.001]))
     const values = [
-      ...classes.items.flatMap((item) => [item.value, `${item.value}1`, ` ${item.value}`]), ...limits,
+      ...classes.items.flatMap((item) => [item.value, `${item.value}1`, ` ${item.value}`, ...(item.also ?? [])]), ...limits,
       null, undefined, '', 'something else', '3', 'null', -5, 0, 0.5, 1e9, true, false,
     ]
     for (const value of values) {
@@ -55,6 +57,17 @@ describe('a class set', () => {
     const values = { 72113: 250, 72001: 0 }
     const classOf = (geoid) => CLASSES.status_event_density.classOf({ geoid, name: 'x' }, values)
     expect([classOf('72113'), classOf('72001'), classOf('72999')]).toEqual(['events_200', 'events_none', 'other'])
+  })
+
+  it('begins at the number that the legend names', () => {
+    // The top class of the rainfall begins at the heavy-rain limit of the server (HEAVY_RAIN_MEAN_IN, 3 inches).
+    const limits = {
+      rainfall: [[0, 'rain_0'], [0.1, 'rain_0_1'], [0.5, 'rain_0_5'], [1, 'rain_1'], [2, 'rain_2'], [2.99, 'rain_2'], [3, 'rain_3']],
+      event_density: [[0, 'events_none'], [1, 'events_1'], [79, 'events_1'], [80, 'events_80'], [200, 'events_200'], [449, 'events_200'], [450, 'events_450']],
+    }
+    for (const [subject, values] of Object.entries(limits)) {
+      for (const [value, id] of values) expect(CLASSES[`status_${subject}`].classOf({ subject, value }), `${subject} ${value}`).toBe(id)
+    }
   })
 })
 
@@ -100,6 +113,25 @@ describe('the colours of a class set', () => {
     }
     expect(CLASSES.drought_footprint.items.map((item) => [english(item), item.color]))
       .toEqual(CLASSES.status_drought.items.slice(1).map((item) => [english(item), item.color]))
+  })
+
+  it('name every kind of power asset that the asset file has, so that no plant is an unnamed "other"', () => {
+    const assets = readFileSync(resolve(process.cwd(), '../data/utility_assets.jsonl'), 'utf8').split('\n')
+      .filter((line) => line.includes('"asset_type": "power"')).map((line) => JSON.parse(line))
+    const names = Object.fromEntries(assets.map((asset) => [
+      asset.asset_subtype, english(listClasses(CLASSES.power_assets).find(({ id }) => id === CLASSES.power_assets.classOf(asset))),
+    ]))
+    expect(names).toEqual({
+      Substation: 'Substation',
+      'Transmission Corridor': 'Transmission corridor',
+      'Generation (Water)': 'Hydroelectric plant',
+      'Generation (Natural Gas)': 'Natural gas plant',
+      'Generation (Fuel Oil)': 'Fuel oil plant',
+      'Generation (Fuel Oil/Gas)': 'Fuel oil and gas plant',
+      'Generation (Coal)': 'Coal plant',
+      'Generation (Solar PV)': 'Solar plant',
+      'Generation (Solar+Battery)': 'Solar plant',
+    })
   })
 
   it('keep the colour that each type of asset has everywhere else on its most common kind', () => {

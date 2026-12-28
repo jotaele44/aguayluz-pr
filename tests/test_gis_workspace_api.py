@@ -1185,6 +1185,74 @@ def test_writers_at_the_same_time_leave_one_whole_document(client, home):
     assert os.listdir(home / "preferences") == ["gis-workspace.json"]
 
 
+def _based_on(settings: dict[str, Any], seen: Any) -> dict[str, Any]:
+    return {**_envelope(settings), "based_on": seen}
+
+
+def test_a_save_that_names_an_older_file_is_refused_and_changes_nothing(client, home):
+    """Two windows read the same file. The first to save wins, and the other is told to read again."""
+    first = client.post(PREFERENCES, json=_based_on({"version": 1, "mode": "energy"}, None))
+    assert first.status_code == 200
+    seen = first.json()["saved_at"]
+    assert client.post(PREFERENCES, json=_based_on({"version": 1, "views": [{"id": "one"}]}, seen)).status_code == 200
+    before = _stored(home).read_bytes()
+
+    for stale in (seen, None, "2000-01-01T00:00:00.000Z", ""):
+        refused = client.post(PREFERENCES, json=_based_on({"version": 1, "mode": MARK}, stale))
+        assert refused.status_code == 412
+        assert MARK not in refused.text
+    assert _stored(home).read_bytes() == before
+
+    now = client.get(PREFERENCES).json()
+    assert now["preferences"] == {"version": 1, "views": [{"id": "one"}]}
+    merged = {"version": 1, "views": [{"id": "one"}, {"id": "other"}]}
+    assert client.post(PREFERENCES, json=_based_on(merged, now["saved_at"])).status_code == 200
+    assert client.get(PREFERENCES).json()["preferences"] == merged
+
+
+def test_a_save_that_names_no_file_replaces_whatever_is_stored(client, home):
+    """As before there was such a name: the packaged app's own check and a closing page save this way."""
+    for mode in ("energy", "terrain"):
+        assert client.post(PREFERENCES, json=_envelope({"version": 1, "mode": mode})).status_code == 200
+    assert client.get(PREFERENCES).json()["preferences"] == {"version": 1, "mode": "terrain"}
+
+
+@pytest.mark.parametrize("seen", [5, True, ["2026-12-28T00:00:00.000Z"], {"saved_at": None}])
+def test_what_a_save_is_based_on_is_a_time_or_nothing(client, home, seen):
+    assert client.post(PREFERENCES, json=_based_on({"version": 1}, seen)).status_code == 422
+    assert not _stored(home).exists()
+
+
+def test_a_save_over_a_file_that_cannot_be_read_names_nothing(client, home):
+    _stored(home).parent.mkdir(parents=True)
+    _stored(home).write_bytes(b"[]")
+    assert client.get(PREFERENCES).json()["saved_at"] is None
+    assert client.post(PREFERENCES, json=_based_on({"version": 1, "mode": "terrain"}, None)).status_code == 200
+    assert client.get(PREFERENCES).json()["preferences"] == {"version": 1, "mode": "terrain"}
+
+
+def test_of_many_saves_based_on_one_file_one_is_taken(client, home):
+    seen = client.post(PREFERENCES, json=_envelope({"version": 1})).json()["saved_at"]
+    documents = [{"version": 1, "mode": f"m{n}", "favourites": [f"f{n}"] * 2000} for n in range(12)]
+    with ThreadPoolExecutor(8) as pool:
+        answers = list(pool.map(lambda settings: client.post(PREFERENCES, json=_based_on(settings, seen)).status_code, documents))
+    assert sorted(answers) == [200] + [412] * 11
+    assert client.get(PREFERENCES).json()["preferences"] == documents[answers.index(200)]
+
+
+def test_two_saves_in_one_millisecond_have_two_times(client, home, monkeypatch):
+    """Otherwise a save based on the first would be taken for one based on the second."""
+    class Stopped(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> datetime:
+            return datetime(2026, 12, 28, 12, 0, 0, tzinfo=timezone.utc)
+
+    monkeypatch.setattr(api, "datetime", Stopped)
+    times = [client.post(PREFERENCES, json=_envelope({"version": 1, "mode": mode})).json()["saved_at"] for mode in "abc"]
+    assert times == ["2026-12-28T12:00:00.000Z", "2026-12-28T12:00:00.001Z", "2026-12-28T12:00:00.002Z"]
+    assert client.post(PREFERENCES, json=_based_on({"version": 1}, times[1])).status_code == 412
+
+
 @pytest.mark.parametrize("damage", [
     b"", b'{"contract_version": "Quebrada-Honda-4711', b"\xff\xfe", b"[]",
     json.dumps(_envelope({"version": 1})).encode(), json.dumps({**_envelope({"version": 7, "mode": MARK}), "saved_at": "x"}).encode(),

@@ -533,6 +533,33 @@ def parse_preferences(body: bytes) -> dict[str, Any]:
     return _checked_document(body, {"contract_version", "preferences"})["preferences"]
 
 
+#: The key of a request body that names the stored settings a save was worked out from.
+BASED_ON = "based_on"
+
+
+class _Whatever:
+    def __repr__(self) -> str:
+        return "ANY_SAVED"
+
+
+#: In place of a ``saved_at``: the save does not depend on what is stored.
+ANY_SAVED: Any = _Whatever()
+
+
+def parse_save(body: bytes) -> tuple[dict[str, Any], Any]:
+    """Settings to save and what they are based on, checked, or ``PreferencesError``.
+
+    The second value is the ``saved_at`` the sender read before it worked out these settings, None when it found
+    nothing stored, and ``ANY_SAVED`` when the body does not say. Two windows that read the same file would otherwise
+    each put back what they read, and the later one would take away what the earlier one added.
+    """
+    document = _checked_document(body, {"contract_version", "preferences"}, {BASED_ON})
+    based_on = document.get(BASED_ON, ANY_SAVED)
+    if based_on is not ANY_SAVED and based_on is not None and not isinstance(based_on, str):
+        raise PreferencesError(f"{BASED_ON} must be a time or null.")
+    return document["preferences"], based_on
+
+
 def stored_preferences(raw: bytes) -> tuple[dict[str, Any], str]:
     """Settings and time of saving from the stored file, or ``PreferencesError``."""
     document = _checked_document(raw, {"contract_version", "saved_at", "preferences"})
@@ -563,7 +590,7 @@ def _whole(text: str) -> int:
     return int(text)
 
 
-def _checked_document(raw: bytes, names: set[str]) -> dict[str, Any]:
+def _checked_document(raw: bytes, names: set[str], optional: frozenset[str] | set[str] = frozenset()) -> dict[str, Any]:
     try:
         document = json.loads(raw.decode("utf-8"), parse_constant=_refuse_constant, parse_float=_finite, parse_int=_whole)
         # A lone surrogate survives parsing but can be neither stored nor sent.
@@ -574,7 +601,7 @@ def _checked_document(raw: bytes, names: set[str]) -> dict[str, Any]:
         raise PreferencesError("The document is nested too deeply.") from None
     except ValueError:
         raise PreferencesError("The document is not valid JSON in UTF-8.") from None
-    if not isinstance(document, dict) or set(document) != names:
+    if not isinstance(document, dict) or set(document) - optional != names:
         raise PreferencesError("The document must be an object with contract_version and preferences, and nothing else.")
     if document["contract_version"] != CONTRACT_PREFERENCES:
         raise PreferencesError(f"contract_version must be {CONTRACT_PREFERENCES}.")

@@ -768,7 +768,7 @@ describe('what a person saves', () => {
   })
 
   it('saves a view with everything that decides what the map shows', () => {
-    const { actions, state, layer, basemap } = setUp()
+    const { store, actions, state, layer, basemap } = setUp()
     actions.setCamera(CAMERA)
     actions.setLayerFilter('water_infrastructure', { text: 'dam' })
     actions.setAreaFilter({ type: 'municipio', id: 'Ponce', name: 'Ponce' })
@@ -777,6 +777,7 @@ describe('what a person saves', () => {
     actions.setSubject('municipio_status', 'rainfall')
     const id = actions.saveView('Dams near Ponce')
     expect(state().views[0]).toMatchObject({ id: 'view-1', name: 'Dams near Ponce', savedAt: STAMP, mode: 'overview', basemap: 'satellite', camera: CAMERA })
+    expect({ ...store.getView(), id, name: 'Dams near Ponce' }).toEqual(state().views[0])
     const before = state()
     actions.resetAll()
     actions.setCamera({ ...CAMERA, zoom: 12 })
@@ -856,6 +857,19 @@ describe('what counts as a change of a person', () => {
     expect(store.getRevision()).toBe(1)
   })
 
+  it('puts a state that is loaded under the links that were followed before', () => {
+    const stored = { version: 1, mode: 'hazards', camera: { ...CAMERA, zoom: 8 }, favourites: ['wells'] }
+    const { store, actions, state } = setUp()
+    store.quietly(() => actions.applyView({ mode: 'hydrology' }))
+    store.quietly(() => actions.applyView({ camera: CAMERA }))
+    // The map has reported where it is. That is no link.
+    store.quietly(() => actions.setCamera({ ...CAMERA, zoom: 3 }))
+    expect(store.load(stored)).toEqual([])
+    expect(state()).toMatchObject({ mode: 'hydrology', camera: CAMERA, favourites: ['wells'] })
+    expect(store.getRevision()).toBe(0)
+    expect(store.draft(stored).preferences).toBe(stored)
+  })
+
   it('replaces a state with nonsense by the start', () => {
     const { actions, state } = setUp({ mode: 'hydrology' })
     expect(actions.replace('nonsense')).toEqual(['state'])
@@ -913,6 +927,202 @@ describe('a saved state that arrives after the first change', () => {
     expect(later.state().customGroups.map(({ id }) => id)).toEqual(['group-1', 'group-3'])
     store.complete({ customGroups: Array.from({ length: LIMITS.saved }, (_, number) => ({ id: `old-${number}`, name: 'Old', layers: [] })) })
     expect(state().customGroups).toHaveLength(LIMITS.saved)
+  })
+})
+
+describe('what is written in place of what is stored', () => {
+  const STORED = (() => {
+    const { actions, state } = setUp()
+    actions.setLayerOpacity('water_infrastructure', 0.2)
+    actions.setMode('hydrology')
+    actions.setLayerOpacity('wells', 0.2)
+    actions.setAreaFilter({ type: 'municipio', id: 'Ponce', name: 'Ponce' })
+    actions.setTime('density', { from: '2024-01-01', to: '2024-12-31' })
+    actions.setCamera(CAMERA)
+    actions.openPanel('layers')
+    actions.toggleFavourite('barrios')
+    actions.saveView('Mine')
+    return JSON.parse(JSON.stringify(persistedState(state())))
+  })()
+  const LINK = { mode: 'overview', camera: { ...CAMERA, zoom: 14 }, layers: { municipios: { visible: true, opacity: 0.3 } } }
+
+  /** A window that has opened with what is stored. */
+  function opened(stored = STORED) {
+    const parts = setUp()
+    parts.store.load(stored)
+    return parts
+  }
+  const read = ({ preferences }) => JSON.parse(JSON.stringify(preferences))
+
+  it('is the state on the screen when only this window writes', () => {
+    const { store, actions, state } = opened()
+    actions.setMode('hazards')
+    actions.resetMode('hydrology')
+    actions.removeView('view-1')
+    actions.addGroup({ name: 'Mine', layers: ['wells'] })
+    const { preferences, settle } = store.draft(STORED)
+    expect(preferences).toEqual(persistedState(state()))
+    settle()
+    expect(store.draft(preferences).preferences).toBe(preferences)
+    actions.setRailCollapsed(true)
+    expect(store.draft(preferences).preferences).toEqual({ ...preferences, rail: { collapsed: true } })
+  })
+
+  it('has nothing of a link, only what the person did in its view', () => {
+    const { store, actions, layer } = opened()
+    store.quietly(() => actions.applyView(LINK))
+    expect(store.draft(STORED).preferences).toBe(STORED)
+
+    actions.setCamera({ ...CAMERA, zoom: 15 })
+    expect(read(store.draft(STORED))).toEqual({ ...STORED, camera: { ...CAMERA, zoom: 15 } })
+    actions.setLayerVisible('barrios', true)
+    actions.setLayerOpacity('municipios', 0.6)
+    expect(read(store.draft(STORED)).overrides).toEqual({
+      ...STORED.overrides,
+      overview: { layers: { water_infrastructure: { opacity: 0.2 }, barrios: { visible: true }, municipios: { opacity: 0.6 } } },
+    })
+    // Back at the opacity of the link. The person wanted this one.
+    actions.setLayerOpacity('municipios', 0.3)
+    expect(layer('municipios').opacity).toBe(0.3)
+    expect(read(store.draft(STORED)).overrides.overview.layers).not.toHaveProperty('municipios')
+  })
+
+  it('has everything that another window wrote, and every window ends with the same', () => {
+    const [here, there] = [opened(), opened()]
+    there.actions.setMode('hazards')
+    there.actions.setLayerVisible('barrios', true)
+    there.actions.saveView('There')
+    there.actions.setAreaFilter(null)
+    const first = there.store.draft(STORED)
+    first.settle()
+
+    here.actions.setLayerOpacity('wells', 0.7)
+    here.actions.saveView('Here')
+    here.actions.toggleFavourite('wells')
+    const shown = here.state()
+    const second = here.store.draft(first.preferences)
+    second.settle()
+    expect(second.preferences).toMatchObject({
+      mode: 'hazards',
+      filters: { area: null },
+      overrides: { hydrology: { layers: { wells: { opacity: 0.7 } } }, hazards: { layers: { barrios: { visible: true } } } },
+      favourites: ['barrios', 'wells'],
+    })
+    expect(second.preferences.views.map(({ id, name }) => `${id} ${name}`)).toEqual(['view-1 Mine', 'view-2 There', 'view-3 Here'])
+    // The list of what was saved is the person's own. How this window is arranged stays as it is.
+    expect(here.state().views).toEqual(second.preferences.views)
+    for (const key of ['mode', 'overrides', 'filters', 'camera']) expect(here.state()[key], key).toBe(shown[key])
+    expect(here.store.getRevision()).toBe(3)
+
+    there.actions.removeView('view-1')
+    const third = there.store.draft(second.preferences)
+    third.settle()
+    expect(third.preferences.views.map(({ name }) => name)).toEqual(['There', 'Here'])
+    expect(third.preferences.overrides).toEqual(second.preferences.overrides)
+    expect(here.store.draft(third.preferences).preferences).toBe(third.preferences)
+    expect(here.state().views).toEqual(third.preferences.views)
+  })
+
+  it('still has a change that was made while the write was on its way, and one that was not written', () => {
+    const { store, actions } = opened()
+    actions.setMode('hazards')
+    const first = store.draft(STORED)
+    actions.setRailCollapsed(true)
+    store.quietly(() => actions.setTime('hazard', { from: '2026-12-01', to: null }))
+    first.settle()
+    const second = store.draft(first.preferences)
+    expect(read(second)).toEqual({ ...read(first), rail: { collapsed: true } })
+    // The answer got lost: the next draft holds both changes again.
+    actions.setBasemap('local')
+    expect(store.draft(first.preferences).preferences).toMatchObject({ rail: { collapsed: true }, overrides: { hazards: { basemap: 'local' } } })
+  })
+
+  it('is the start and the changes when nothing is stored', () => {
+    const { store, actions } = setUp({ mode: 'hydrology' })
+    store.quietly(() => actions.applyView(LINK))
+    expect(store.draft(null).preferences).toMatchObject({ mode: 'hydrology', overrides: {}, camera: null })
+    actions.setCamera(CAMERA)
+    expect(store.draft(null).preferences).toMatchObject({ mode: 'hydrology', overrides: {}, camera: CAMERA })
+  })
+
+  it('has all of what was stored when that arrived late, with the clicks before it', () => {
+    const { store, actions } = setUp()
+    actions.setLayerVisible('barrios', true)
+    store.complete(STORED)
+    expect(read(store.draft(STORED))).toEqual({
+      ...STORED,
+      overrides: { ...STORED.overrides, overview: { layers: { ...STORED.overrides.overview.layers, barrios: { visible: true } } } },
+    })
+  })
+
+  // A link hides how the person had arranged the mode. What they do with the whole mode is meant for all of it.
+  it.each([
+    ['is reset', ({ resetMode }) => resetMode(), undefined],
+    ['is reset with every other', ({ resetAll }) => resetAll(), undefined],
+    ['is reset and changed again', ({ resetMode, setLayerOpacity }) => { resetMode(); setLayerOpacity('municipios', 0.3) },
+      { layers: { municipios: { opacity: 0.3 } } }],
+    ['shows a preset', ({ applyPreset }) => applyPreset('boundaries'),
+      { layers: { barrios: { visible: true, opacity: 0.5 }, water_infrastructure: { visible: false } } }],
+    ['shows a saved view', ({ applyView }) => applyView({ mode: 'overview', layers: { water_infrastructure: { visible: true } } }),
+      { layers: Object.fromEntries(['municipios', 'municipio_status', 'water_monitoring_sites', 'river_gauges'].map((id) => [id, { visible: false }])) }],
+  ])('has nothing left of how a mode was arranged before when it %s', (_, act, overview) => {
+    const { store, actions, state } = opened()
+    store.quietly(() => actions.applyView(LINK))
+    act(actions)
+    expect(state().overrides.overview).toEqual(overview)
+    const { preferences, settle } = store.draft(STORED)
+    expect(preferences.overrides.overview).toEqual(overview)
+    // What was done since the write is still to be written, and nothing twice.
+    settle()
+    actions.setLayerOpacity('water_infrastructure', 0.4)
+    const other = { ...read({ preferences }), overrides: { overview: { layers: { barrios: { opacity: 0.7 } } } } }
+    expect(store.draft(other).preferences.overrides.overview.layers).toEqual({ barrios: { opacity: 0.7 }, water_infrastructure: { opacity: 0.4 } })
+  })
+
+  it('has nothing left of one layer that is reset, and the rest of the mode as it was', () => {
+    const stored = { ...STORED, overrides: { overview: { layers: { water_infrastructure: { opacity: 0.2 }, barrios: { opacity: 0.4 } } } } }
+    const { store, actions } = opened(stored)
+    store.quietly(() => actions.applyView(LINK))
+    actions.resetMode('overview', 'water_infrastructure')
+    expect(store.draft(stored).preferences.overrides).toEqual({ overview: { layers: { barrios: { opacity: 0.4 } } } })
+  })
+
+  it('has what a person took back, also when it was written in the meantime', () => {
+    for (const isWritten of [false, true]) {
+      const { store, actions, state } = opened()
+      const before = state()
+      actions.resetAll()
+      let stored = STORED
+      if (isWritten) {
+        const { preferences, settle } = store.draft(STORED)
+        settle()
+        stored = read({ preferences })
+        expect(stored.overrides).toEqual({})
+      }
+      // This is how a reset is undone: the older state, and then a change that is the person's own.
+      actions.replace({ ...before, rail: { collapsed: true } })
+      expect(store.getRevision()).toBe(1)
+      actions.setRailCollapsed(false)
+      expect(read(store.draft(stored)), String(isWritten)).toEqual(STORED)
+    }
+  })
+
+  it('has a view that was shown just before a reset that was taken back', () => {
+    const { store, actions, state } = opened()
+    actions.applyView('view-1')
+    const before = state()
+    actions.resetMode()
+    actions.replace({ ...before, rail: { collapsed: true } })
+    actions.setRailCollapsed(false)
+    expect(store.draft(STORED).preferences).toEqual(persistedState(before))
+  })
+
+  it('leaves out what is not known any more, once there is something to write', () => {
+    const older = { ...STORED, theme: 'dark', overrides: { ...STORED.overrides, gone: { layers: {} } } }
+    const { store, actions } = opened(older)
+    expect(store.draft(older).preferences).toBe(older)
+    actions.setMode('hazards')
+    expect(read(store.draft(older))).toEqual({ ...STORED, mode: 'hazards' })
   })
 })
 
@@ -1012,5 +1222,40 @@ describe('any sequence of actions', () => {
       expect(told, what).toBe(changes)
     }
     expect(changes).toBeGreaterThan(1500)
+  })
+
+  it('in two windows leaves in the store what both did, and in one window what is on its screen', () => {
+    const chance = randomFrom(20261224)
+    const pick = (list) => list[Math.floor(chance() * list.length)]
+    const windows = [setUp(), setUp()]
+    const names = Object.keys(windows[0].actions).filter((name) => name !== 'replace')
+    let stored = persistedState(windows[0].state())
+    const isWaiting = new Map()
+    for (let step = 0; step < 600; step += 1) {
+      // First one window alone, then with links, then both windows in turn.
+      const { store, actions, state } = windows[step < 400 ? 0 : step % 2]
+      const isLink = step >= 200 && chance() < 0.05
+      const act = () => {
+        const name = pick(names)
+        actions[name](...argumentsFor(name, pick, chance))
+        return name
+      }
+      const what = `${step} ${isLink ? store.quietly(act) : act()}`
+      const before = stored
+      const { preferences, settle } = store.draft(stored)
+      if (step < 200) expect(preferences, what).toEqual(persistedState(state()))
+      if (isLink && !isWaiting.get(store)) expect(preferences, what).toBe(before)
+      const isWritten = chance() < 0.7
+      // Now and then the person goes on while the write is on its way.
+      const isBusy = chance() < 0.3
+      if (isBusy) act()
+      isWaiting.set(store, isBusy || (!isWritten && (isWaiting.get(store) || !isLink)))
+      if (isWritten) {
+        settle()
+        stored = JSON.parse(JSON.stringify(preferences))
+      }
+      expect(sanitize(stored, FIXTURE), what).toEqual({ state: stored, dropped: [] })
+      if (!isBusy) expect(state().views, what).toEqual(preferences.views)
+    }
   })
 })

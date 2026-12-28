@@ -1,8 +1,9 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { WorkspaceDataProvider } from './gis-workspace/data/WorkspaceData'
+import { MapApiProvider, WorkspaceDataProvider } from './gis-workspace/data/WorkspaceData'
 import { NO_INSETS } from './gis-workspace/frame/overlayParts'
+import { t } from './gis-workspace/messages'
 import { REGISTRY } from './gis-workspace/registry'
 import { WorkspaceProvider } from './gis-workspace/state/WorkspaceProvider'
 import { createWorkspaceStore } from './gis-workspace/state/workspaceStore'
@@ -52,22 +53,25 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-function show({ on = [] } = {}) {
+function show({ on = [], api = null } = {}) {
   store = createWorkspaceStore({ registry: REGISTRY })
   for (const id of on) store.actions.setLayerVisible(id, true)
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={queries}>
       <WorkspaceProvider store={store}>
-        <WorkspaceDataProvider active>
-          <LeftCards insets={NO_INSETS} toolsOpen={false} onToggleTools={() => {}} />
-          <IntelCard />
-        </WorkspaceDataProvider>
+        <MapApiProvider api={api}>
+          <WorkspaceDataProvider active>
+            <LeftCards insets={NO_INSETS} toolsOpen={false} onToggleTools={() => {}} />
+            <IntelCard />
+          </WorkspaceDataProvider>
+        </MapApiProvider>
       </WorkspaceProvider>
     </QueryClientProvider>,
   )
 }
 const button = (name) => screen.getByRole('button', { name })
+const rgb = (hex) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`
 const legend = () => screen.getByRole('group', { name: 'Map legend' })
 const settings = (id) => store.select.layer(store.getState(), id)
 const setStatus = (id, status) => act(() => store.actions.setStatus(id, status))
@@ -144,6 +148,28 @@ describe('the filters', () => {
   })
 })
 
+describe('a button', () => {
+  it('switches terrain on, and off again', () => {
+    show()
+    for (const isOn of [true, false]) {
+      fireEvent.click(button('Terrain'))
+      expect(store.select.terrain(store.getState())).toBe(isOn)
+      expect(button('Terrain')).toHaveAttribute('aria-pressed', String(isOn))
+    }
+  })
+
+  it('of two layers does the same to both, also when only one was on', async () => {
+    show()
+    await screen.findByText('4/4')
+    const both = () => ['water_infrastructure', 'water_monitoring_sites'].map((id) => settings(id).visible)
+    act(() => store.actions.setLayerVisible('water_monitoring_sites', false))
+    fireEvent.click(button('Water 3'))
+    expect(both()).toEqual([false, false])
+    fireEvent.click(button('Water 3'))
+    expect(both()).toEqual([true, true])
+  })
+})
+
 describe('a layer that cannot be shown', () => {
   it('says why, and is read again on request', async () => {
     server['/barrios.geojson'] = 503
@@ -156,6 +182,62 @@ describe('a layer that cannot be shown', () => {
     server['/barrios.geojson'] = SERVER['/barrios.geojson']
     fireEvent.click(within(problem).getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(problem).not.toBeInTheDocument())
+  })
+
+  it.each([
+    ['/assets.geojson', 'power_assets'], ['/municipios.geojson', 'municipios'], ['/events', 'service_events'],
+    ['/alerts.geojson', 'hazard_alerts'], ['/hydromet/gauges.geojson', 'river_gauges'],
+    // It has no button here. A link or another mode shows it.
+    ['/hydro/points.geojson', 'springs'],
+  ])('is named when %s cannot be read', async (path, id) => {
+    server[path] = 503
+    show({ on: [id] })
+    const problem = (await screen.findByText(t(REGISTRY.layerById[id].titleKey), { selector: 'span' })).parentElement
+    expect(problem).toHaveTextContent('Could not load. The source answered with error 503.')
+  })
+
+  it('says that a part of it is missing, beside what is shown, until that part has been read', async () => {
+    // The rows hold the assets without a place. The map file, which holds the others, arrived.
+    server['/assets'] = 503
+    show()
+    const problem = (await screen.findByText('Wastewater assets', { selector: 'span' })).parentElement
+    expect(problem).toHaveTextContent('Part of this data is missing. The source answered with error 503.')
+    expect(button('Wastewater 0')).toHaveAttribute('aria-pressed', 'true')
+
+    server['/assets'] = ASSETS
+    fireEvent.click(within(problem).getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(problem).not.toBeInTheDocument())
+  })
+
+  it('offers what the map refused to the map again, and does not read the same data once more', async () => {
+    const api = { redraw: vi.fn() }
+    const asked = []
+    const answer = fetch
+    vi.stubGlobal('fetch', (address) => {
+      asked.push(new URL(address, 'http://localhost').pathname)
+      return answer(address)
+    })
+    show({ on: ['barrios'], api })
+    await waitFor(() => expect(button('Barrios')).toHaveAttribute('aria-pressed', 'true'))
+    setStatus('barrios', { state: 'error', reason: 'not_drawn' })
+    const problem = (await screen.findByText('Barrios', { selector: 'span' })).parentElement
+    expect(problem).toHaveTextContent('Could not load. The map could not draw this layer.')
+    const reads = asked.length
+    fireEvent.click(within(problem).getByRole('button', { name: 'Try again' }))
+    expect(api.redraw.mock.calls).toEqual([['barrios']])
+    expect(asked).toHaveLength(reads)
+    // The map says how it went. Until then the note stays.
+    expect(problem).toBeInTheDocument()
+    setStatus('barrios', { state: 'ready' })
+    await waitFor(() => expect(problem).not.toBeInTheDocument())
+  })
+
+  it('offers no second try for it while there is no map to ask', async () => {
+    show({ on: ['barrios'] })
+    await waitFor(() => expect(button('Barrios')).toHaveAttribute('aria-pressed', 'true'))
+    setStatus('barrios', { state: 'error', reason: 'not_drawn' })
+    const problem = (await screen.findByText('Barrios', { selector: 'span' })).parentElement
+    expect(within(problem).queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('says it for the drought as well, where the map was just empty before', async () => {
@@ -202,11 +284,52 @@ describe('the municipio fill', () => {
     expect(within(legend()).getByText('Event density (full corpus)')).toBeInTheDocument()
   })
 
+  it('says when the rainfall could not be read, which is not the same as none yet', async () => {
+    server['/hydromet/rainfall'] = 503
+    show()
+    fireEvent.click(button('Rainfall'))
+    expect(await screen.findByText(/^Rainfall unavailable \(.*error 503.*\); no fill is shown\.$/)).toBeInTheDocument()
+    expect(screen.queryByText(/No Stage IV rainfall ingested yet/)).not.toBeInTheDocument()
+  })
+
+  it('says when the drought file has no records', async () => {
+    server['/readings'] = { items: [] }
+    show()
+    expect(await screen.findByText(/No records/)).toBeInTheDocument()
+  })
+
+  it('says that the density is on its way', async () => {
+    server['/municipios/event_density'] = 'never'
+    show()
+    fireEvent.click(button('Density'))
+    expect(await screen.findByText('Loading full-corpus density…')).toBeInTheDocument()
+  })
+
   it('says when there is no rainfall yet', async () => {
     server['/hydromet/rainfall'] = { data_date: null, items: [] }
     show()
     fireEvent.click(button('Rainfall'))
     expect(await screen.findByText('No Stage IV rainfall ingested yet; refresh it from the NWS Hydromet page.')).toBeInTheDocument()
+  })
+
+  it('says that the rainfall is on its way, which is not the same as none yet', () => {
+    server['/hydromet/rainfall'] = 'never'
+    show()
+    fireEvent.click(button('Rainfall'))
+    expect(screen.getByText('Loading rainfall…')).toBeInTheDocument()
+    expect(screen.queryByText(/No Stage IV rainfall ingested yet/)).not.toBeInTheDocument()
+  })
+
+  it('says when the rainfall on the map is from an earlier read', async () => {
+    show()
+    fireEvent.click(button('Rainfall'))
+    await screen.findByText('2026-12-21 12Z')
+    server['/hydromet/rainfall'] = 503
+    // The person comes back to this window, so the page reads its data again.
+    act(() => { focusManager.setFocused(false); focusManager.setFocused(true) })
+    expect(await screen.findByText(/not updated \(.*error 503.*\)/)).toBeInTheDocument()
+    expect(screen.getByText('2026-12-21 12Z')).toBeInTheDocument()
+    focusManager.setFocused(undefined)
   })
 })
 
@@ -222,6 +345,31 @@ describe('the legend', () => {
     expect(within(legend()).getByText('Ring: approximate place')).toBeInTheDocument()
   })
 
+  it('shows each class in the colour that the map gives it', async () => {
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Alerts 4' }))
+    fireEvent.click(button('River gauges 1'))
+    const { hazard_alerts: alerts, river_gauges: gauges, municipio_status: fill } = REGISTRY.layerById
+    await within(legend()).findByText('Drought (USDM)')
+    for (const [classes, side] of [[alerts.classes, 'borderColor'], [gauges.classes, 'background'], [fill.subjects.drought.classes, 'background']]) {
+      for (const { labelKey, color } of classes.items) {
+        const rows = within(legend()).getAllByText(t(labelKey))
+        expect(rows.some((row) => row.firstElementChild?.style[side] === rgb(color)), labelKey).toBe(true)
+      }
+    }
+  })
+
+  it('explains the colour of a municipio without a value, as long as there is one', async () => {
+    // Bayamón is not among the readings.
+    const { unmount } = show()
+    expect(await within(legend()).findByText('No data')).toBeInTheDocument()
+    unmount()
+    server['/readings'] = { items: ['72113', '72021'].map((site_no) => ({ site_no, value: 2, observed_date: '2026-12-16' })) }
+    show()
+    await within(legend()).findByText('Drought (USDM)')
+    expect(within(legend()).queryByText('No data')).not.toBeInTheDocument()
+  })
+
   it('explains alerts and gauges only while they are shown', async () => {
     show()
     await screen.findByRole('button', { name: 'River gauges 1' })
@@ -231,6 +379,14 @@ describe('the legend', () => {
     for (const text of ['Alert severity', 'River gauges (NWS NWPS)', 'Minor flood', 'Number: alerts that share one point']) {
       expect(within(legend()).getByText(text)).toBeInTheDocument()
     }
+  })
+
+  it('names under each layer only the kinds that are on the map now', async () => {
+    show()
+    await screen.findByText('4/4')
+    const kinds = [...legend().querySelectorAll('details')].map((layer) => [...layer.querySelectorAll('summary + div > div')].map((row) => row.textContent.trim()))
+    expect(kinds).toEqual([['power.other'], ['water.reservoir'], ['monitoring.lake', 'monitoring.other'], ['event.other']]
+      .map((names) => names.map((name) => t(`class.${name}`))))
   })
 })
 
@@ -245,6 +401,8 @@ describe('pictures from the network', () => {
     setStatus('nws_radar', { state: 'ready', at: '2026-12-24T10:00:00Z' })
     expect(screen.getByText(/^NWS radar: live · tiles loaded \d/)).toBeInTheDocument()
     setStatus('nws_radar', { state: 'error', reason: 'network' })
+    // It is said there, and not once more in the list of layers.
+    expect(screen.queryByText(t(REGISTRY.layerById.nws_radar.titleKey), { selector: 'span' })).not.toBeInTheDocument()
     expect(screen.getByText('NWS radar: unavailable from NWS (The source did not answer.)')).toBeInTheDocument()
   })
 
@@ -257,6 +415,16 @@ describe('pictures from the network', () => {
     expect(screen.queryByText(/Could not load/)).not.toBeInTheDocument()
     setStatus('satellite', { state: 'error', reason: 'network' })
     expect(screen.getByText('Satellite imagery (Esri)').parentElement).toHaveTextContent('Could not load. The source did not answer.')
+  })
+
+  it('are switched one by one', () => {
+    show()
+    const both = () => ['nws_radar', 'nws_warnings'].map((id) => settings(id).visible)
+    fireEvent.click(button('NWS warnings'))
+    expect(both()).toEqual([false, true])
+    fireEvent.click(button('NWS radar'))
+    fireEvent.click(button('NWS warnings'))
+    expect(both()).toEqual([true, false])
   })
 })
 

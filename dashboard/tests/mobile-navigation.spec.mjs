@@ -559,6 +559,15 @@ test.describe("the navigation panel over the map, from 768px", () => {
     });
   }
 
+  test("with reduced motion nothing around the map slides either", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await start(page);
+    const still = () => page.evaluate(() => [".ayl-strip", ".gw-host", ".ayl-brand"].map((s) => getComputedStyle(document.querySelector(s)).transitionProperty));
+    expect(await still()).toEqual(["none", "none", "none"]);
+    await closeButton(page).click();
+    expect(await still()).toEqual(["none", "none", "none"]);
+  });
+
   test("a panel of the map closes it for a while, and the remembered choice stays as it was", async ({ page }) => {
     await start(page);
     await expect.poll(() => choice(page)).toBe(true);

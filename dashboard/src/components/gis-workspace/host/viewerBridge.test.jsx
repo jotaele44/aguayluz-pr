@@ -2,6 +2,8 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const print = vi.hoisted(() => vi.fn(async () => {}))
+const toast = vi.hoisted(() => vi.fn())
+vi.mock('../../ui/use-toast', () => ({ useToast: () => ({ toast }) }))
 vi.mock('../../../lib/gis/printMap.js', async (original) => ({ ...(await original()), printMap: print }))
 vi.mock('maplibre-gl', async () => ({
   setWorkerUrl: vi.fn(),
@@ -13,7 +15,7 @@ vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url', () => ({ default: 
 
 import { readLink } from '../state/urlState.js'
 import { REGISTRY } from '../registry/index.js'
-import { callsOf, renderMap } from '../../../test/renderMap.jsx'
+import { callsOf, click, renderMap } from '../../../test/renderMap.jsx'
 
 const CATALOG = {
   layers: [
@@ -35,6 +37,7 @@ beforeEach(() => {
       : new Response('{}', { status: 404 })
   })
   print.mockClear()
+  toast.mockClear()
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -57,6 +60,16 @@ describe('the shared viewer on the map of the workspace', () => {
     expect(screen.queryByRole('slider')).not.toBeInTheDocument()
   })
 
+  // The page has read the address. The second is a damaged link, which the page refuses and the viewer takes for a place.
+  it.each(['#map=12.00/18/-66.6/0/0&layers=barrios:0.5', '#map=////&layers='])('does not follow the address on its own: %s', (hash) => {
+    window.history.replaceState(null, '', `/map${hash}`)
+    const onCamera = vi.fn()
+    const { map } = renderMap({ initialCamera: { ...PONCE, zoom: 9 }, onCamera })
+    expect(callsOf(map, 'jumpTo')).toEqual([])
+    expect(map.getZoom()).toBe(9)
+    expect(onCamera).not.toHaveBeenCalled()
+  })
+
   it('goes back and forward between the views', () => {
     const { map } = openControls()
     expect(button('Back')).toBeDisabled()
@@ -66,6 +79,30 @@ describe('the shared viewer on the map of the workspace', () => {
     expect(map.getZoom()).toBe(12)
     fireEvent.click(button('Forward'))
     expect(map.getZoom()).toBe(9)
+  })
+
+  // The list of the shared viewer keeps no tilt and no turn, and Home takes both away.
+  it('finds a view again as it was, tilted and turned', () => {
+    const onApi = vi.fn()
+    const { map } = openControls({ onApi })
+    act(() => map.jumpTo(PONCE))
+    act(() => map.easeTo({ pitch: 55, bearing: 30 }))
+    fireEvent.click(button('Home'))
+    expect(map.camera).toMatchObject({ bearing: 0, pitch: 0 })
+    const home = map.camera
+    fireEvent.click(button('Back'))
+    expect(map.camera).toEqual({ ...PONCE, bearing: 30, pitch: 55 })
+    // The buttons of the panels take the same steps.
+    expect(onApi.mock.lastCall[0]).toMatchObject({ canBack: true, canForward: true })
+    act(() => onApi.mock.lastCall[0].forward())
+    expect(map.camera).toEqual(home)
+    expect(button('Forward')).toBeDisabled()
+    act(() => onApi.mock.lastCall[0].back())
+    expect(map.camera).toEqual({ ...PONCE, bearing: 30, pitch: 55 })
+    // Tilting the map in its place was no view of its own.
+    fireEvent.click(button('Back'))
+    expect(map.camera).toMatchObject({ center: map.options.bounds[0].map((west, axis) => (west + map.options.bounds[1][axis]) / 2) })
+    expect(button('Back')).toBeDisabled()
   })
 
   it('goes home into the part that no panel covers', () => {
@@ -103,6 +140,20 @@ describe('what its controls say about layers', () => {
   })
 })
 
+describe('the query of an area', () => {
+  it('offers its answer as a file, for the layers that the server gives away', async () => {
+    const layers = [{ layer_id: 'power_assets', matched_count: 1 }, { layer_id: 'alerts', matched_count: 2 }]
+    answers['/gis/query'] = { total_matched: 3, layers, evidence_state: 'OBSERVED' }
+    const { map } = openControls()
+    fireEvent.click(button('Polygon query'))
+    for (const [lng, lat] of [[10, 10], [20, 10], [20, 20]]) await click(map, lng, lat)
+    fireEvent.click(button('Run query'))
+    expect(await screen.findByRole('button', { name: 'Export GeoJSON' })).toBeInTheDocument()
+    expect(screen.getByText(/^power_assets: 1/)).not.toHaveTextContent('not exportable')
+    expect(screen.getByText(/^alerts: 2/)).toHaveTextContent('not exportable')
+  })
+})
+
 describe('bookmarks', () => {
   const field = () => screen.getByPlaceholderText('Bookmark name')
 
@@ -115,6 +166,59 @@ describe('bookmarks', () => {
     const [saved] = JSON.parse(localStorage.getItem('spiderweb_gis_bookmarks'))
     expect(saved).toMatchObject({ name: 'Ponce', state: { center: [-66.6, 18], zoom: 12, layers: { power_assets: 0.5 } } })
     expect(Object.keys(saved.state.layers)).not.toContain('water_infrastructure')
+  })
+
+  const visible = (store) => store.select.layers(store.getState()).filter((layer) => layer.visible)
+    .map(({ id, opacity, filter, style }) => ({ id, opacity, filter, style }))
+
+  const MODES = REGISTRY.modes.filter(({ selectable }) => selectable).map(({ id }) => id)
+  it.each(MODES)('open the picture that was saved in the mode %s', (mode) => {
+    const { map, store } = openControls()
+    const { actions, select, getState } = store
+    act(() => {
+      actions.setMode(mode)
+      actions.setLayerVisible('water_infrastructure', false)
+      actions.setLayerVisible('barrios', true)
+      actions.setLayerOpacity('barrios', 0.5)
+      actions.setLayerFilter('power_assets', { text: 'costa' })
+      actions.setBasemap('local')
+      actions.setAreaFilter({ type: 'municipio', id: 'Ponce', name: 'Ponce' })
+      map.jumpTo(PONCE)
+    })
+    const saved = { layers: visible(store), filters: getState().filters }
+    fireEvent.change(field(), { target: { value: 'My view' } })
+    fireEvent.click(button('Save bookmark'))
+    act(() => {
+      actions.resetAll()
+      actions.setMode(MODES.find((id) => id !== mode))
+      actions.setBasemap('satellite')
+      map.jumpTo({ ...PONCE, zoom: 7 })
+    })
+    fireEvent.click(button('My view'))
+    expect({ layers: visible(store), filters: getState().filters }).toEqual(saved)
+    expect(getState()).toMatchObject({ mode, camera: PONCE })
+    expect(select.basemap(getState())).toBe('local')
+    expect(toast).not.toHaveBeenCalled()
+  })
+
+  it('that were saved before the workspace change only what they name', () => {
+    localStorage.setItem('spiderweb_gis_bookmarks', JSON.stringify([
+      { name: 'Alerts', saved_at: '2026-01-01T00:00:00Z', state: { ...PONCE, layers: { alerts: 0.3, municipios: 1, flights: 1 } } },
+    ]))
+    const { store } = openControls()
+    act(() => {
+      store.actions.setMode('water_infrastructure')
+      store.actions.setLayerVisible('water_infrastructure', false)
+      store.actions.setBasemap('satellite')
+    })
+    const before = visible(store)
+    fireEvent.click(button('Alerts'))
+    expect(store.getState().mode).toBe('water_infrastructure')
+    expect(store.select.basemap(store.getState())).toBe('satellite')
+    const now = visible(store).map(({ id }) => id)
+    expect(now).not.toContain('water_infrastructure')
+    expect(now).toEqual(expect.arrayContaining([...before.map(({ id }) => id), 'other_alerts', 'hazard_alerts', 'municipios']))
+    expect(toast.mock.calls).toEqual([[{ title: 'This view also names something that this map does not have: flights. The rest is shown.' }]])
   })
 
   it('that were saved before the workspace are opened by the store, and can be deleted', () => {

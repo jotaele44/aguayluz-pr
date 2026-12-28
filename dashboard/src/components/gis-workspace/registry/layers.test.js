@@ -69,6 +69,10 @@ describe('the style layers', () => {
     }
   })
 
+  it('asks the street map for no tiles closer than it has, so that the map does not lose it at the closest zooms', () => {
+    expect(BASEMAPS.find(({ id }) => id === 'osm').source.maxzoom).toBe(19)
+  })
+
   it('are new objects every time, so that a caller can change what it got', () => {
     for (const [name, layer, subject] of cases) {
       const [first, second] = [0, 1].map(() => layer.style({ style: {}, subject }))
@@ -166,6 +170,19 @@ describe('the legend shows what the map draws', () => {
         expect(drawn(dot, 'circle-opacity', { ...properties, placement: 'own_location' }), layer.id).toBeGreaterThan(0.2)
       }
     }
+  })
+
+  it('draws a river gauge as before: its flood category in the colour of old, a light thick ring in a flood, faint when its reading is old', () => {
+    const { dot } = partsOf(layerOf('river_gauges'))
+    const look = (properties) => ['circle-color', 'circle-opacity', 'circle-stroke-color', 'circle-stroke-width'].map((name) => drawn(dot, name, properties))
+    const colours = {
+      major: '#d946ef', moderate: '#ef4444', minor: '#f97316', action: '#facc15', no_flooding: '#22c55e', low_threshold: '#38bdf8',
+    }
+    for (const [category, fill] of Object.entries(colours)) {
+      expect(look({ flood_category: category }), category).toEqual([color(fill), 0.9, color('#020617'), 1])
+    }
+    expect(look({ flood_category: 'major', flooding: true })).toEqual([color('#d946ef'), 0.9, color('#fef3c7'), 2.4])
+    expect(look({ flood_category: 'action', observation_stale: true })).toEqual([color('#facc15'), 0.35, color('#020617'), 1])
   })
 
   it('keeps a critical alert thicker, ring or not', () => {

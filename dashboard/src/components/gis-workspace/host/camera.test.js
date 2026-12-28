@@ -118,6 +118,20 @@ describe('home and the opening view', () => {
       .toEqual({ bounds, fitBoundsOptions: { padding: options.padding } })
   })
 
+  // A phone on its side, with the navigation and the assets list beside the map: 80 px between them. The whole of Puerto
+  // Rico needs 129 px when the map is as far out as it goes, and the engine would open next to it.
+  it('take no notice of panels that leave less room than the extent needs', () => {
+    const window = { width: 844, height: 390 }
+    const covered = { top: 96, right: 464, bottom: 0, left: 300 }
+    expect(openingView({ insets: covered, size: window }).fitBoundsOptions.padding).toEqual({ top: 136, right: 0, bottom: 40, left: 0 })
+    const map = fakeMap(window)
+    home(map, { insets: covered })
+    expect(map.fitBounds.mock.calls[0][1].padding).toEqual({ top: 136, right: 0, bottom: 40, left: 0 })
+    // A municipio has room there.
+    fitExtent(map, [-66.7, 17.9, -66.5, 18.1], { insets: covered })
+    expect(map.fitBounds.mock.calls[1][1].padding).toEqual({ top: 136, right: 484, bottom: 40, left: 320 })
+  })
+
   it('open on the stored camera when there is one, whatever is covered', () => {
     const camera = { center: PLACE, zoom: 11.3, bearing: 12, pitch: 20 }
     expect(openingView({ camera, insets: PANELS })).toEqual(camera)

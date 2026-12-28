@@ -9,17 +9,18 @@ import ErrorBoundary from '@/components/ErrorBoundary'
 import { CardData, countOf, located, useAssetLayers, useSelectedMunicipio } from '@/components/MapCards'
 import { useToast } from '@/components/ui/use-toast'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { outcomeOf } from '@/components/gis-workspace/data/layerData'
 import { MapApiProvider, WorkspaceDataProvider, useDrawnFeatures } from '@/components/gis-workspace/data/WorkspaceData'
 import { recordTarget } from '@/components/gis-workspace/data/recordTarget'
 import { NO_INSETS, sameInsets } from '@/components/gis-workspace/frame/overlayParts'
 import { cameraOf } from '@/components/gis-workspace/host/camera'
 import { HOME_EXTENT } from '@/components/gis-workspace/host/extent'
-import { useWorkspaceMessages } from '@/components/gis-workspace/messages'
+import { namesText, reasonText, useWorkspaceMessages } from '@/components/gis-workspace/messages'
 import { REGISTRY } from '@/components/gis-workspace/registry'
 import { setShell } from '@/components/gis-workspace/shell'
 import { connectPersistence, createPersistence } from '@/components/gis-workspace/state/persistence'
 import { selectionOf } from '@/components/gis-workspace/state/selection'
-import { readLink } from '@/components/gis-workspace/state/urlState'
+import { isLink, readLink } from '@/components/gis-workspace/state/urlState'
 import {
   WorkspaceProvider, useWorkspace, useWorkspaceActions, useWorkspaceStore,
 } from '@/components/gis-workspace/state/WorkspaceProvider'
@@ -79,10 +80,13 @@ const GROUP = (state) => state.group
 const MAP_ONLY = (state) => state.mapOnly
 
 // A link to one place: `?flyTo=ASSET_ID&lat=...&lon=...`, set by AssetDetail "Show on map".
+// `{ place, isLost }`: where to go, and whether there is such a link that leads nowhere.
 function placeOf(search) {
   const params = new URLSearchParams(search)
-  const place = [parseFloat(params.get('lon')), parseFloat(params.get('lat'))]
-  return params.has('flyTo') && place.every(Number.isFinite) ? place : null
+  const [lon, lat] = ['lon', 'lat'].map((key) => parseFloat(params.get(key)))
+  // The engine throws at a latitude beyond a pole.
+  const place = params.has('flyTo') && Math.abs(lon) <= 180 && Math.abs(lat) <= 90 ? [lon, lat] : null
+  return { place, isLost: params.has('flyTo') && !place }
 }
 
 /**
@@ -105,16 +109,18 @@ function useCamera() {
     agreed.current ??= cameraOf(ready)
     setMap(ready)
   }, [])
-  const onCamera = useCallback((next) => {
+  const onCamera = useCallback((next, command) => {
     agreed.current = next
-    actions.setCamera(next)
-  }, [actions])
+    // Where a link or a stored view has brought the map is no change of the person.
+    if (command?.type === 'flyTo' || command?.type === 'restore') store.quietly(() => actions.setCamera(next))
+    else actions.setCamera(next)
+  }, [store, actions])
   // The store hears of the place at once: a stored view that arrives later must not pull the map away from it.
   const flyTo = useCallback((center) => {
     agreed.current = { center, zoom: 14, bearing: 0, pitch: 0 }
-    actions.setCamera(agreed.current)
+    store.quietly(() => actions.applyView({ camera: agreed.current }))
     setCommand({ type: 'flyTo', center })
-  }, [actions])
+  }, [store, actions])
   const centerOn = useCallback((center) => setCommand({ type: 'center', center }), [])
 
   useEffect(() => {
@@ -141,6 +147,7 @@ function useCamera() {
  */
 function useLinks({ active, openingKey, flyTo }) {
   const location = useLocation()
+  const navigate = useNavigate()
   const store = useWorkspaceStore()
   const { t } = useWorkspaceMessages()
   const { toast } = useToast()
@@ -150,12 +157,38 @@ function useLinks({ active, openingKey, flyTo }) {
     if (!active || followed.current === location.key) return
     const isOpening = followed.current === null && location.key === openingKey
     followed.current = location.key
-    const { kind, view } = readLink(location, REGISTRY)
+    const { kind, view, dropped, isCut } = readLink(location, REGISTRY)
+    const { place, isLost } = placeOf(location.search)
     if (view && !isOpening) store.quietly(() => store.actions.applyView(view))
-    if (kind && !view) toast({ title: t('map.link_unreadable') })
-    const place = placeOf(location.search)
     if (place) flyTo(place)
+    // A link can be cut short and name something unknown as well. Both are said, in one note.
+    const unknown = dropped.length ? t('map.partly_known', { names: namesText(dropped) }) : null
+    if ((kind && !view) || isLost) toast({ title: t('map.link_unreadable') })
+    else if (isCut) toast({ title: t('map.link_cut'), ...(unknown && { description: unknown }) })
+    else if (unknown) toast({ title: unknown })
   }, [active, location, openingKey, store, flyTo, toast, t])
+
+  // With the first change of the person a link leaves the address. Else it would come back over that change when the
+  // page is loaded again. "Save view to URL" writes to the address without telling the router, so both are looked at.
+  useEffect(() => {
+    if (!active) return undefined
+    let revision = store.getRevision()
+    let isLeft = false
+    return store.subscribe(() => {
+      if (store.getRevision() === revision) return
+      revision = store.getRevision()
+      // The view of a link is not the person's own, so it is not saved and a reload will not show it again. It stays
+      // one step back in the history, and the person is told. A place was flown to once, and nothing of it is left.
+      // One step, also when a second change comes before the page has heard of its new address: a second one would
+      // lie between the person and the link.
+      if (isLink(location) && readLink(location, REGISTRY).view) {
+        if (isLeft) return
+        isLeft = true
+        navigate('/map')
+        toast({ title: t('map.link_left') })
+      } else if (isLink(location) || isLink(window.location)) navigate('/map', { replace: true })
+    })
+  }, [active, location, store, navigate, toast, t])
 }
 
 const ASSET_LAYERS = REGISTRY.layers.filter(({ dataKey }) => dataKey === 'assets')
@@ -170,14 +203,38 @@ const selectionOfRow = (row) => {
   return selectionOf(ASSET_LAYERS.find(({ include }) => include(feature)), feature)
 }
 
+// ── The assets list ──
+
+const NO_ASSETS = []
+
+/** The rows of the list: `{ assets, reason, isLoading, retry }`. `reason` says why there is no list. */
+function useAssetRows(active) {
+  const { data, error, isFetching, refetch } = useAssets({}, { active })
+  const { answer, reason } = outcomeOf('asset_rows', { data, error })
+  return { assets: answer ?? NO_ASSETS, reason: answer ? null : reason, isLoading: !answer && isFetching, retry: refetch }
+}
+
+function ListFailure({ reason, onRetry }) {
+  const { lang, t } = useWorkspaceMessages()
+  return (
+    <div className="flex h-40 flex-col items-center justify-center gap-2 px-4 text-center text-sm text-slate-400">
+      <p role="status">{t('status.error')}. {reasonText(reason, lang)}</p>
+      <button type="button" onClick={() => onRetry()} className="min-h-8 text-sky-300 underline max-md:min-h-11">{t('status.retry')}</button>
+    </div>
+  )
+}
+
 // ── The page ──
 
-function useInsets({ frameRef, panelRef, listOpen, isMobile }) {
-  const [insets, setInsets] = useState(NO_INSETS)
+/** What covers the map, or null before the map has been the page. */
+function useInsets({ active, frameRef, panelRef, listOpen, isMobile }) {
+  const [insets, setInsets] = useState(null)
   useLayoutEffect(() => {
+    // Behind another page the frame has the box of that page, which says nothing about the map.
+    if (!active) return undefined
     const update = () => setInsets((current) => {
       const next = measureInsets(frameRef.current, panelRef.current, { listOpen, isMobile })
-      return sameInsets(current, next) ? current : next
+      return current && sameInsets(current, next) ? current : next
     })
     update()
     window.addEventListener('resize', update)
@@ -193,7 +250,7 @@ function useInsets({ frameRef, panelRef, listOpen, isMobile }) {
       window.removeEventListener('resize', update)
       observer?.disconnect()
     }
-  }, [frameRef, panelRef, listOpen, isMobile])
+  }, [active, frameRef, panelRef, listOpen, isMobile])
   return insets
 }
 
@@ -226,7 +283,8 @@ function MapView({ active, isOpen, openingKey }) {
   const frameRef = useRef(null)
   const panelRef = useRef(null)
   const listId = useId()
-  const insets = useInsets({ frameRef, panelRef, listOpen, isMobile })
+  const measured = useInsets({ active, frameRef, panelRef, listOpen, isMobile })
+  const insets = measured ?? NO_INSETS
 
   const layers = useWorkspace(LAYERS)
   const basemap = useWorkspace(BASEMAP)
@@ -239,7 +297,7 @@ function MapView({ active, isOpen, openingKey }) {
   useLinks({ active: active && isOpen, openingKey, flyTo })
   const [api, setApi] = useState(null)
 
-  const { data: assets = [], isLoading } = useAssets({}, { active })
+  const { assets, reason, isLoading, retry } = useAssetRows(active)
   const assetsById = useMemo(() => new Map(assets.map((asset) => [asset.asset_id, asset])), [assets])
 
   // The asset in the drawer: `{ selection, id, record }`. The drawer is open as long as that selection holds, and
@@ -286,8 +344,9 @@ function MapView({ active, isOpen, openingKey }) {
   return (
     <MapApiProvider api={api}>
       <div className="ayl-map-host" data-testid="map-backdrop">
-        {/* Not before the stored arrangement is known, or the map would open in one place and jump to another. */}
-        {isOpen && (
+        {/* Not before the stored arrangement and the free part of the window are known, or the map would open in one
+            place and jump to another. */}
+        {isOpen && measured && (
           <AssetMap
             layers={layers}
             data={data}
@@ -342,6 +401,7 @@ function MapView({ active, isOpen, openingKey }) {
                 <AssetsTable
                   assets={assets}
                   isLoading={isLoading}
+                  failure={reason && <ListFailure reason={reason} onRetry={retry} />}
                   active={active}
                   selectedId={isDrawerOpen ? drawer.id : selection?.recordType === 'asset' ? selection.recordId : undefined}
                   onSelect={selectRow}
@@ -379,12 +439,19 @@ export default function MapPage({ active = true }) {
     view: readLink(location, REGISTRY).view,
   }))
   const [isOpen, setOpen] = useState(false)
+  const { t } = useWorkspaceMessages()
+  const { toast } = useToast()
+  const tell = useRef(null)
+  tell.current = (dropped) => {
+    if (dropped.length) toast({ title: t('map.settings_partly_known', { names: namesText(dropped) }) })
+  }
 
   // As a layout effect it runs before the effects that ask for data. The map waits for this answer, so it should not
   // wait behind megabytes.
   useLayoutEffect(() => {
-    const { ready, disconnect } = connectPersistence(store, persistence, { view })
+    const { ready, loaded, disconnect } = connectPersistence(store, persistence, { view })
     ready.then(() => setOpen(true))
+    loaded.then((dropped) => tell.current(dropped))
     return () => {
       disconnect()
       persistence.destroy()

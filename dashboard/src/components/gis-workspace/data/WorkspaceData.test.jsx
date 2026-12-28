@@ -62,9 +62,12 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function open(hook, { active = true, mode = 'overview', visible = [], client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: MINUTE } } }), initialProps } = {}) {
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: MINUTE } } })
+
+function open(hook, { active = true, mode = 'overview', visible = [], hidden = [], client = newClient(), initialProps } = {}) {
   const store = createWorkspaceStore({ registry: REGISTRY, initial: { mode } })
   for (const id of visible) store.actions.setLayerVisible(id, true)
+  for (const id of hidden) store.actions.setLayerVisible(id, false)
   const state = { active }
   const wrapper = ({ children }) => (
     <QueryClientProvider client={client}>
@@ -77,6 +80,44 @@ function open(hook, { active = true, mode = 'overview', visible = [], client = n
 const settled = (client) => waitFor(() => expect(client.isFetching()).toBe(0))
 
 describe('what is read', () => {
+  it('follows the dates that a person chose for the events', async () => {
+    // The server is asked from the first midnight UTC of the year: two sources write their days so, and to the
+    // server the first of January would lie before a year that begins at 4:00 UTC.
+    const year = '/events?limit=500&since=2024-01-01T00%3A00%3A00.000Z&until=2025-01-01T03%3A59%3A59.999Z'
+    const event = (id, start, source) => ({ event_id: id, linked_asset_ids: ['A1'], start_time: start, source_ref: source })
+    const items = [
+      // A day of the next year, and an evening of the year before: the wider question brings both.
+      event('E7', '2025-01-01T00:00:00Z', 'EPA SDWIS VIOLATION pwsid=PR1 violation_id=7'),
+      event('E8', '2024-01-01T02:00:00Z', 'urn:oid:8'),
+      event('E9', '2024-05-06T12:00:00Z', 'urn:oid:9'),
+      event('E10', '2024-01-01T00:00:00Z', 'EPA SDWIS VIOLATION pwsid=PR1 violation_id=10'),
+    ]
+    answers[year] = { total: 1734, offset: 0, items }
+    const { result, client, store } = open(() => useLayer('service_events'))
+    await settled(client)
+    expect(result.current).toMatchObject({ status: 'ready', total: 5, totalInTime: null })
+    act(() => store.actions.setTime('density', { from: '2024-01-01', to: '2024-12-31' }))
+    // 1734 is the server's count for more than the year, and it sent the newest only: how many the year has is not known.
+    await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', total: 5, totalInTime: null, raw: { length: 4 } }))
+    expect(result.current.features.map(({ properties }) => properties.event_id)).toEqual(['E9', 'E10'])
+    act(() => store.actions.setTime('density', { from: null, to: null }))
+    await settled(client)
+    expect(result.current.totalInTime).toBeNull()
+    expect([timesAsked('/events?limit=500'), timesAsked(year)]).toEqual([1, 1])
+
+    // When the server sent all that it counted, the events of the year are counted here.
+    const june = '/events?limit=500&since=2024-06-01T00%3A00%3A00.000Z&until=2024-07-01T03%3A59%3A59.999Z'
+    answers[june] = { total: 4, offset: 0, items }
+    act(() => store.actions.setTime('density', { from: '2024-06-01', to: '2024-06-30' }))
+    await waitFor(() => expect(timesAsked(june)).toBe(1))
+    await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', totalInTime: 0, features: [] }))
+    const half = '/events?limit=500&since=2024-01-01T00%3A00%3A00.000Z&until=2024-07-01T03%3A59%3A59.999Z'
+    answers[half] = { total: 4, offset: 0, items }
+    act(() => store.actions.setTime('density', { from: '2024-01-01', to: '2024-06-30' }))
+    await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', totalInTime: 2 }))
+    expect(result.current.features.map(({ properties }) => properties.event_id)).toEqual(['E9', 'E10'])
+  })
+
   it('is the data of the layers that are shown, and nothing else', async () => {
     const { client, store } = open(() => useLayers())
     await settled(client)
@@ -127,7 +168,7 @@ describe('what is read', () => {
   })
 
   it('is not read a second time when another page has it, or the other way round', async () => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: MINUTE } } })
+    const client = newClient()
     const wrapper = ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
     const drought = { kind: 'drought', metric: 'drought_category' }
     renderHook(() => {
@@ -169,7 +210,141 @@ describe('what is read', () => {
       store.actions.setTime('density', { from: '2026-12-01', to: null })
     })
     await settled(client)
-    expect(asked.at(-1)).toBe('/municipios/event_density?since=2026-12-01T04%3A00%3A00.000Z')
+    // The server counts by the written instant, and two sources write a day as midnight UTC: to it the first of
+    // December lies before a window that begins at 4:00 UTC. So that midnight is asked for as well and added.
+    const DENSITY = '/municipios/event_density'
+    const first = `${DENSITY}?since=2026-12-01T00%3A00%3A00.000Z&until=2026-12-01T00%3A00%3A00.000Z`
+    expect(asked.filter((path) => path.startsWith(DENSITY)).sort()).toEqual([first, `${DENSITY}?since=2026-12-01T04%3A00%3A00.000Z`])
+
+    const month = (since, until) => `${DENSITY}?since=${encodeURIComponent(since)}&until=${encodeURIComponent(until)}`
+    answers[month('2026-11-01T04:00:00.000Z', '2026-12-01T03:59:59.999Z')] = {
+      by_geoid: { 72113: 5, 72001: 2 }, unresolved_by_name: { __NULL__: 1, Poncee: 1 }, matched_count: 7, unresolved_count: 2, total_events: 9,
+    }
+    answers[month('2026-11-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z')] = { by_geoid: { 72113: 40 }, unresolved_by_name: { __NULL__: 3 } }
+    answers[month('2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z')] = { by_geoid: { 72113: 4, 72001: 2 }, unresolved_by_name: { Poncee: 1 } }
+    act(() => store.actions.setTime('density', { from: '2026-11-01', to: '2026-11-30' }))
+    await waitFor(() => expect(result.current.payload).toMatchObject({
+      by_geoid: { 72113: 41 }, unresolved_by_name: { __NULL__: 4 }, matched_count: 41, unresolved_count: 4, total_events: 45,
+    }))
+    expect(Object.keys(result.current.payload.by_geoid)).toEqual(['72113'])
+    expect(result.current.features[0].properties).toMatchObject({ geoid: '72113', value: 41 })
+
+    // One of the three that fails is a failed read: a count with a part missing is no count.
+    answers[month('2026-10-01T04:00:00.000Z', '2026-11-01T03:59:59.999Z')] = { by_geoid: { 72113: 5 }, unresolved_by_name: {} }
+    answers[month('2026-10-01T00:00:00.000Z', '2026-10-01T00:00:00.000Z')] = 503
+    act(() => store.actions.setTime('density', { from: '2026-10-01', to: '2026-10-31' }))
+    await waitFor(() => expect(result.current).toMatchObject({ status: 'error', error: 'http_503' }))
+  })
+})
+
+describe('the window of the Hazards mode', () => {
+  const START = Date.parse('2026-12-24T03:00:00Z')
+  const ROWS = '/alerts?limit=500'
+  const alert = (alert_id, start_at) => ({ alert_id, event_type: 'hazard', severity: 2, start_at })
+  const openHazards = async (options) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: START })
+    answers['/alerts.geojson'] = collection(point(alert('X1', '2026-12-20T00:00:00Z')))
+    // Two alerts without a place: only the rows know them.
+    answers[ROWS] = { total: 3, offset: 0, items: [alert('LATER', '2026-12-24T04:00:00Z'), alert('NOWHERE', '2026-12-23T10:30:00Z')] }
+    const all = open(() => ({ time: useEffectiveTime(), hazards: useLayer('hazard_alerts') }), { mode: 'hazards', ...options })
+    await settled(all.client)
+    return all
+  }
+
+  it('ends at the newest alert that has started, wherever it is, and moves on while the page is open', async () => {
+    const { result } = await openHazards()
+    await waitFor(() => expect(result.current.time.hazard.to).toBe('2026-12-23T10:30:00.000Z'))
+    const { time } = result.current
+    await act(() => vi.advanceTimersByTimeAsync(50 * MINUTE))
+    expect(result.current.time).toBe(time)
+    await act(() => vi.advanceTimersByTimeAsync(11 * MINUTE))
+    expect(result.current.time.hazard.to).toBe('2026-12-24T04:00:00.000Z')
+    expect(timesAsked(ROWS)).toBe(1)
+  })
+
+  // The river gauges are read again every five minutes, which draws the page again by the way. Without them only the
+  // clock is left to say that an announced alert has begun.
+  it('moves on by the clock alone, when no read is repeated', async () => {
+    const { result } = await openHazards({ hidden: ['river_gauges'] })
+    await waitFor(() => expect(result.current.time.hazard.to).toBe('2026-12-23T10:30:00.000Z'))
+    const reads = asked.length
+    await act(() => vi.advanceTimersByTimeAsync(59 * MINUTE))
+    expect(result.current.time.hazard.to).toBe('2026-12-23T10:30:00.000Z')
+    await act(() => vi.advanceTimersByTimeAsync(2 * MINUTE))
+    expect(result.current.time.hazard.to).toBe('2026-12-24T04:00:00.000Z')
+    expect(asked).toHaveLength(reads)
+  })
+
+  it('stands still behind another page, and is right again on the way back', async () => {
+    const { result, setActive } = await openHazards()
+    await waitFor(() => expect(result.current.time.hazard.to).toBe('2026-12-23T10:30:00.000Z'))
+    setActive(false)
+    await act(() => vi.advanceTimersByTimeAsync(6 * 60 * MINUTE))
+    expect(result.current.time.hazard.to).toBe('2026-12-23T10:30:00.000Z')
+    setActive(true)
+    expect(result.current.time.hazard.to).toBe('2026-12-24T04:00:00.000Z')
+  })
+
+  it('asks for the rows only while it is in force', async () => {
+    const { client, store } = open(() => useLayer('hazard_alerts'), { visible: ['hazard_alerts'] })
+    await settled(client)
+    act(() => store.actions.setTime('hazard', { from: '2026-12-01', to: null }))
+    act(() => store.actions.setMode('hazards'))
+    await settled(client)
+    expect(timesAsked(ROWS)).toBe(0)
+    act(() => store.actions.setTime('hazard', null))
+    await settled(client)
+    expect(timesAsked(ROWS)).toBe(1)
+  })
+})
+
+describe('a damaged answer', () => {
+  it.each([[{}], [null], [{ layers: 5 }], [{ layers: [null] }], [{ layers: [{ title: 'no id' }] }]])('about the files is no answer: %j', async (document) => {
+    const good = answers['/gis-workspace/manifest']
+    answers['/gis-workspace/manifest'] = document
+    const { result, client } = open(() => ({ manifest: useManifest(), power: useLayer('power_assets') }))
+    await settled(client)
+    expect(result.current.manifest).toMatchObject({ status: 'error', error: 'unreadable', manifest: null })
+    expect(result.current.power).toMatchObject({ status: 'ready', total: 2 })
+    answers['/gis-workspace/manifest'] = good
+    act(() => { result.current.manifest.retry() })
+    await waitFor(() => expect(result.current.manifest.status).toBe('ready'))
+  })
+
+  it.each([
+    ['one file of the streams', 'streams_canals', '/hydro/geo/streams-T2.geojson', { hello: 1 }],
+    ['the list of these files', 'streams_canals', '/hydro/stream-tiles', { tiles: 'T1' }],
+    ['the springs', 'springs', '/hydro/points.geojson?type=spring', null],
+    ['the asset file', 'power_assets', '/assets.geojson', { features: null }],
+    ['the events', 'service_events', '/events?limit=500', { total: 2 }],
+  ])('is an error of its layer and not an empty layer: %s', async (_, layerId, path, answer) => {
+    answers[path] = answer
+    const { result, client } = open(() => useLayer(layerId), { visible: [layerId] })
+    await settled(client)
+    expect(result.current).toMatchObject({ status: 'error', error: 'unreadable', located: null })
+    answers = { ...SERVER }
+    act(() => result.current.retry())
+    await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', error: null }))
+  })
+
+  it('takes nothing away from the one before it', async () => {
+    const { result, client } = open(() => useLayer('hazard_alerts'), { visible: ['hazard_alerts'] })
+    await settled(client)
+    answers['/alerts.geojson'] = { features: 'gone' }
+    await act(() => client.refetchQueries({ queryKey: ['alerts.geojson', {}] }))
+    await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', error: 'unreadable', located: 1 }))
+  })
+
+  it('is read again as a whole when nothing else can be blamed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    answers['/events?limit=500'] = { total: 1, items: [{ event_id: 'E1', linked_asset_ids: 'A1' }] }
+    const { result, client } = open(() => useLayer('service_events'))
+    await settled(client)
+    expect(result.current).toMatchObject({ status: 'error', error: 'unreadable' })
+    answers = { ...SERVER }
+    act(() => result.current.retry())
+    await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', located: 1 }))
+    vi.restoreAllMocks()
   })
 })
 
@@ -211,14 +386,112 @@ describe('a read that failed', () => {
     expect(result.current.features).toBe(features)
   })
 
-  it('is known also when another page made it, which hides failures from its own list', async () => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: MINUTE } } })
-    answers['/alerts.geojson'] = 502
-    renderHook(() => hooks.useAlertsGeojson(), { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> })
+  // Every hook of another page that shares its answer with the map, and a layer that is drawn from it.
+  const DROUGHT = { kind: 'drought', metric: 'drought_category' }
+  const SHARED = [
+    ['the asset file', 'power_assets', null, () => hooks.useAssetsGeojson()],
+    ['the municipios', 'municipios', null, () => hooks.useMunicipiosGeojson()],
+    ['the barrios', 'barrios', null, () => hooks.useBarriosGeojson()],
+    ['the events', 'service_events', null, () => hooks.useEvents()],
+    ['the alerts', 'hazard_alerts', null, () => hooks.useAlertsGeojson()],
+    ['the river gauges', 'river_gauges', null, () => hydrometHooks.useRiverGaugesGeojson()],
+    ['the drought areas', 'drought_footprint', null, () => droughtHooks.useDroughtFootprint()],
+    ['the drought readings', 'municipio_status', 'drought', () => hooks.useReadingsEnvelope(DROUGHT)],
+    ['the event count', 'municipio_status', 'event_density', () => hooks.useEventDensity({})],
+    ['the rainfall', 'municipio_status', 'rainfall', () => hydrometHooks.useRainfall({ window: '1day' })],
+  ]
+
+  it.each(SHARED)('is no empty layer when another page made it: %s', async (_, layerId, subject, useHook) => {
+    const client = newClient()
+    for (const path of Object.keys(answers)) if (path !== '/gis-workspace/manifest') answers[path] = 502
+    const page = renderHook(useHook, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> })
     await settled(client)
+    expect(page.result.current.data).toBeUndefined()
+
+    const seen = []
+    const { result, store } = open(() => {
+      const view = useLayer(layerId)
+      seen.push(view)
+      return view
+    }, { client, visible: [layerId] })
+    if (subject) act(() => store.actions.setSubject(layerId, subject))
+    await settled(client)
+    const isError = { status: 'error', error: 'http_502', located: null }
+    expect(result.current).toMatchObject(isError)
+    act(() => result.current.retry())
+    await settled(client)
+    expect(result.current).toMatchObject(isError)
+
+    // The server is well again, and the person is impatient.
+    answers = { ...SERVER }
+    act(() => {
+      result.current.retry()
+      result.current.retry()
+    })
+    await settled(client)
+    expect(result.current).toMatchObject({ status: 'ready', error: null })
+    expect(seen.filter(({ status, located }) => status === 'empty' || located === 0)).toEqual([])
+  })
+
+  it('takes nothing away when the page that repeats the read is another one', async () => {
+    const client = newClient()
     const { result } = open(() => useLayer('hazard_alerts'), { client, visible: ['hazard_alerts'] })
     await settled(client)
-    expect(result.current).toMatchObject({ status: 'error', error: 'http_502' })
+    const page = renderHook(() => hooks.useAlertsGeojson(), { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> })
+    answers['/alerts.geojson'] = 502
+    await act(() => page.result.current.refetch())
+    expect(page.result.current.data.features).toHaveLength(1)
+    await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', error: 'http_502', located: 1 }))
+  })
+
+  it('is asked for once, however often a person presses "Try again" while the answer is on its way', async () => {
+    const { result, client } = open(() => useLayer('service_events'))
+    await settled(client)
+    answers['/events?limit=500'] = 503
+    answers['/gis-workspace/manifest'] = 503
+    await act(() => client.refetchQueries({ predicate: ({ queryKey }) => ['events', 'gis-workspace'].includes(queryKey[0]) }))
+    await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', error: 'http_503' }))
+    let letGo
+    const isOpen = new Promise((resolve) => { letGo = resolve })
+    const { fetch } = globalThis
+    vi.stubGlobal('fetch', vi.fn(async (...request) => {
+      await isOpen
+      return fetch(...request)
+    }))
+    answers = { ...SERVER }
+    for (let press = 0; press < 3; press += 1) act(() => result.current.retry())
+    letGo()
+    await settled(client)
+    expect(result.current).toMatchObject({ status: 'ready', error: null, located: 1 })
+    // The first read, the one that failed, and one for all three presses.
+    expect([timesAsked('/events?limit=500'), timesAsked('/gis-workspace/manifest')]).toEqual([3, 3])
+  })
+
+  it('is told beside what is shown when it only completes the layer', async () => {
+    answers['/assets'] = 503
+    const { result, client } = open(() => useLayer('power_assets'))
+    await settled(client)
+    // One asset is on the map. Whether there are others without a place is not known, and that is not "none".
+    expect(result.current).toMatchObject({ status: 'ready', error: null, partial: 'http_503', located: 1, unlocated: [], total: 5 })
+    answers = { ...SERVER }
+    act(() => result.current.retry())
+    await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', partial: null, total: 2 }))
+    expect(result.current.unlocated).toHaveLength(1)
+    expect(timesAsked('/assets.geojson')).toBe(1)
+  })
+
+  // The list of the page /alerts completes the hazard layer under that page's key. An empty list that the page had
+  // left there would end the window too early, and nobody would be told.
+  it('is told as well when another page made the read that completes the layer', async () => {
+    const client = newClient()
+    answers['/alerts?limit=500'] = 502
+    const page = renderHook(() => hooks.useAlerts(), { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> })
+    await settled(client)
+    expect(page.result.current.data).toBeUndefined()
+
+    const { result } = open(() => useLayer('hazard_alerts'), { client, mode: 'hazards' })
+    await settled(client)
+    expect(result.current).toMatchObject({ status: 'ready', error: null, partial: 'http_502', located: 1 })
   })
 
   it('does not take away what was read before, when another reader of the same address fails later', async () => {

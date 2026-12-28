@@ -34,7 +34,7 @@ export const GROUND = [
   {
     id: NAMES, type: 'symbol', source: NAMES,
     // Where two names do not both fit, the wider municipio keeps its name.
-    layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'symbol-sort-key': ['-', 0, ['get', 'name_width']] },
+    layout: { 'text-field': ['get', 'name'], 'text-size': 12, 'symbol-sort-key': ['-', 0, ['get', 'name_width']] },
     paint: { 'text-color': '#cbd5e1', 'text-halo-color': SEA, 'text-halo-width': 1.2 },
   },
 ]

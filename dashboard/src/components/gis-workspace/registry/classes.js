@@ -5,9 +5,11 @@
 // with the old colour on the most common kind.
 
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value)
+// `also`: further values that belong to the class, so that a rare kind needs no colour of its own.
+const valuesOf = ({ value, also = [] }) => [value, ...also].map(String)
 
 function classSet({ field, type, items, fallback = null }) {
-  const idByValue = new Map(items.map((item) => [String(item.value), item.id]))
+  const idByValue = new Map(items.flatMap((item) => valuesOf(item).map((value) => [value, item.id])))
   const idOf = {
     single: () => items[0].id,
     match: (value) => idByValue.get(String(value)),
@@ -79,7 +81,8 @@ export const CLASSES = {
     { id: 'natural_gas', value: 'Generation (Natural Gas)', labelKey: 'class.power.natural_gas', color: '#f97316' },
     { id: 'fuel_oil', value: 'Generation (Fuel Oil)', labelKey: 'class.power.fuel_oil', color: '#b45309' },
     { id: 'coal', value: 'Generation (Coal)', labelKey: 'class.power.coal', color: '#ca8a04' },
-    { id: 'solar', value: 'Generation (Solar PV)', labelKey: 'class.power.solar', color: '#fef08a' },
+    { id: 'fuel_oil_gas', value: 'Generation (Fuel Oil/Gas)', labelKey: 'class.power.fuel_oil_gas', color: '#fdba74' },
+    { id: 'solar', value: 'Generation (Solar PV)', also: ['Generation (Solar+Battery)'], labelKey: 'class.power.solar', color: '#fef08a' },
   ], { labelKey: 'class.power.other', color: '#64748b' }),
 
   water_infrastructure: match('asset_subtype', [
@@ -212,7 +215,7 @@ function classExpression({ field, type, items, fallback }, output) {
   if (type === 'single') return output(items[0])
   if (type === 'match') {
     return ['match', ['to-string', ['get', field]],
-      ...items.flatMap((item) => [String(item.value), output(item)]), output(fallback)]
+      ...items.flatMap((item) => valuesOf(item).flatMap((value) => [value, output(item)])), output(fallback)]
   }
   if (type === 'prefix') {
     const begins = ({ value }) => ['==', ['slice', ['to-string', ['get', field]], 0, value.length], value]

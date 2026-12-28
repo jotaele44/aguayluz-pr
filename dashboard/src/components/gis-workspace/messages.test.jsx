@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { MESSAGES, pageLanguage, reasonText, t, useWorkspaceMessages } from './messages.js'
+import { MESSAGES, namesText, pageLanguage, reasonText, t, useWorkspaceMessages } from './messages.js'
 import { REASONS } from './state/persistence.js'
 
 const page = document.documentElement
@@ -46,6 +46,14 @@ describe('the texts', () => {
   })
 })
 
+describe('names from a link', () => {
+  it('are shown whole when there are few, and never fill the page', () => {
+    expect(namesText(['flights'])).toBe('flights')
+    expect(namesText(['basemap=bing', 'flights', 'ships'])).toBe('basemap=bing, flights, ships')
+    expect(namesText(['a', 'b', 'c', 'd', 'e'])).toBe('a, b, c, …')
+    expect(namesText(Array(500).fill('word_'.repeat(500))).length).toBeLessThan(140)
+  })
+})
 describe('t', () => {
   it('fills in values, with numbers written the way of the language', () => {
     expect(t('count.placed', { placed: 1234, total: 15930 })).toBe('1,234 of 15,930 on the map')

@@ -3,25 +3,29 @@
 // made before there were panels.
 
 import { NO_INSETS, insetOffset, insetPadding } from '../frame/overlayParts.js'
-import { HOME_EXTENT } from './extent.js'
+import { HOME_EXTENT, MIN_ZOOM } from './extent.js'
 
 const MARGIN = 40 // px kept free around an extent
-const LEAST = 40 // px an extent needs; the engine gives up on a fit that leaves it nothing
+const LEAST = 40 // px a fit needs; the engine gives up on one that leaves it nothing
+const WORLD = 512 * 2 ** MIN_ZOOM // px of the whole world when the map is as far out as it goes
 
 const isCovered = (insets) => Object.values(insetPadding(insets)).some((edge) => edge > 0)
 
 // How much to keep free at both ends of one axis. In a very small box the margin shrinks, then the panels are ignored.
-function edges(size, start, end) {
+function edges(size, start, end, least = LEAST) {
   const free = size - start - end
-  if (free < LEAST) return [0, 0]
-  const margin = Math.min(MARGIN, (free - LEAST) / 2)
+  if (free < least) return [0, 0]
+  const margin = Math.min(MARGIN, (free - least) / 2)
   return [start + margin, end + margin]
 }
 
-/** The `padding` of a fit: the covered edges plus a margin. `size` is the map's box in px. */
-export function fitPadding(insets, { width = Infinity, height = Infinity } = {}) {
+/**
+ * The `padding` of a fit: the covered edges plus a margin. `size` is the map's box in px. `degrees`: how wide the extent
+ * is. In less room than that takes when the map is as far out as it goes, the engine would show a place beside it.
+ */
+export function fitPadding(insets, { width = Infinity, height = Infinity } = {}, degrees = 0) {
   const covered = insetPadding(insets ?? NO_INSETS)
-  const [left, right] = edges(width, covered.left, covered.right)
+  const [left, right] = edges(width, covered.left, covered.right, Math.max(LEAST, (degrees / 360) * WORLD))
   const [top, bottom] = edges(height, covered.top, covered.bottom)
   return [left, right, top, bottom].every((edge) => edge === MARGIN) ? MARGIN : { top, right, bottom, left }
 }
@@ -33,6 +37,7 @@ function sizeOf(map) {
 }
 
 const corners = ([west, south, east, north]) => [[west, south], [east, north]]
+const widthOf = ([west, , east]) => east - west
 
 /** Goes to one place, such as a "Show on map" link. */
 export function flyToPoint(map, center, { insets, zoom = 14, duration = 1200 } = {}) {
@@ -58,7 +63,7 @@ export async function openBubble(map, bubble, { insets } = {}) {
 
 /** Fits `[west, south, east, north]` into the uncovered part of the map. */
 export function fitExtent(map, extent, { insets, maxZoom = 15, ...options } = {}) {
-  map.fitBounds(corners(extent), { padding: fitPadding(insets, sizeOf(map)), maxZoom, ...options })
+  map.fitBounds(corners(extent), { padding: fitPadding(insets, sizeOf(map), widthOf(extent)), maxZoom, ...options })
 }
 
 /** The opening view again: the whole extent, north up and flat, because a tilted map does not show all of it. */
@@ -80,7 +85,7 @@ export function restore(map, { center, zoom, bearing = 0, pitch = 0 }) {
 /** Constructor options for the first view: the camera to return to, or the home extent. */
 export function openingView({ camera, insets, size, extent = HOME_EXTENT } = {}) {
   if (camera) return { center: camera.center, zoom: camera.zoom, bearing: camera.bearing ?? 0, pitch: camera.pitch ?? 0 }
-  return { bounds: corners(extent), fitBoundsOptions: { padding: fitPadding(insets, size) } }
+  return { bounds: corners(extent), fitBoundsOptions: { padding: fitPadding(insets, size, widthOf(extent)) } }
 }
 
 /**

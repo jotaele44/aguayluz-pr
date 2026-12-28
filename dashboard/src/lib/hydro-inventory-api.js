@@ -1,4 +1,5 @@
 import { API_BASE } from '@/lib/api'
+import { unreadable } from '@/lib/read-failures'
 
 // Client for the Puerto Rico hydrologic feature inventory (server/backend/hydro_inventory_api.py).
 // Read-only: the ingests are run by a maintainer, so there is no refresh route to call.
@@ -42,7 +43,13 @@ export const getAquiferWells = async (aquifer, includePolygon) => (OFFLINE
 export const getAquiferSeries = async (aquifer, includePolygon) => (OFFLINE
   ? { aquifer, readings_present: false, points: [], provisional_points: [], members: [], contributing_wells: [] }
   : get('/hydro/aquifer-series', { aquifer, include_polygon: includePolygon ? 'true' : undefined }))
-export const getStreamTiles = async () => (OFFLINE ? { tiles: [] } : get('/hydro/stream-tiles'))
+export const getStreamTiles = async () => {
+  if (OFFLINE) return { tiles: [], wetland_tiles: [] }
+  const list = await get('/hydro/stream-tiles')
+  // Kept as it is for as long as the page is open, so a damaged list has to be a failed read.
+  if (!Array.isArray(list?.tiles) || !Array.isArray(list.wetland_tiles)) throw unreadable('/hydro/stream-tiles')
+  return list
+}
 // The full-resolution HUC10 check's verdict on several features (an alert's linked intakes and
 // plants). Offline there is no check, and the page says so rather than marking them clear.
 export const getHuc10Check = async (ids) => (OFFLINE ? { check: null, verdicts: {} } : get('/hydro/huc10-check', { ids: ids.join(',') }))
@@ -55,7 +62,9 @@ export const hydroAquifersUrl = () => `${API_BASE}/hydro/aquifers.geojson`
 // largest are some megabytes. The offline export has none of them, and says so instead of showing an empty layer.
 const getMapFile = async (path, params) => {
   if (OFFLINE) throw new Error(`Offline snapshot does not include ${path}`)
-  return get(path, params, 30_000)
+  const file = await get(path, params, 30_000)
+  if (!Array.isArray(file?.features)) throw unreadable(path)
+  return file
 }
 export const getHydroGeo = (name) => getMapFile(`/hydro/geo/${name}.geojson`)
 // Streams and wetlands come in one file per subbasin (`/hydro/stream-tiles` names them); here they are one again.

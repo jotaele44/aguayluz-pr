@@ -8,6 +8,7 @@ import {
   getRiverRise,
   postHydrometRefresh,
 } from '@/lib/hydromet-api'
+import { REQUIRED } from '@/lib/read-failures'
 
 // Every read takes `active`. The map view stays mounted behind the other pages and passes
 // `active: false` there, so nothing is polled for a map that nobody sees. What was already
@@ -37,9 +38,10 @@ export const useRiverGauges = (filters = {}, { active = true } = {}) => useQuery
   refetchInterval: GAUGE_REFETCH_MS,
 })
 
+// The map shares this answer: a failed read has to be an error, not an empty list.
 export const useRiverGaugesGeojson = ({ active = true } = {}) => useQuery({
   queryKey: ['hydromet', 'gauges.geojson'],
-  queryFn: getRiverGaugesGeojson,
+  queryFn: () => getRiverGaugesGeojson(REQUIRED),
   enabled: active,
   refetchInterval: GAUGE_REFETCH_MS,
 })

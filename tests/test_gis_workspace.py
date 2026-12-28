@@ -773,6 +773,27 @@ def test_other_documents_are_refused_and_the_message_repeats_nothing(name: str):
     assert str(refusal.value) and MARK not in str(refusal.value)
 
 
+def test_a_save_says_what_it_is_based_on_or_nothing():
+    assert gw.parse_save(_body()) == (SETTINGS, gw.ANY_SAVED)
+    assert gw.parse_save(_body(based_on=None)) == (SETTINGS, None)
+    assert gw.parse_save(_body(based_on="2026-12-23T12:00:00.000Z")) == (SETTINGS, "2026-12-23T12:00:00.000Z")
+    for wrong in (5, True, [], {}):
+        with pytest.raises(gw.PreferencesError, match="based_on"):
+            gw.parse_save(_body(based_on=wrong))
+
+
+@pytest.mark.parametrize("name", REFUSED)
+def test_a_save_is_refused_like_any_other_document(name: str):
+    with pytest.raises(gw.PreferencesError) as refusal:
+        gw.parse_save(REFUSED[name])
+    assert str(refusal.value) and MARK not in str(refusal.value)
+
+
+def test_a_reader_of_the_settings_alone_takes_no_other_key():
+    with pytest.raises(gw.PreferencesError):
+        gw.parse_preferences(_body(based_on=None))
+
+
 def test_a_stored_file_needs_its_time():
     with pytest.raises(gw.PreferencesError):
         gw.stored_preferences(_body())

@@ -1,5 +1,5 @@
 import { lazy, useState } from 'react'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import WorkspaceHost from './WorkspaceHost'
 
@@ -125,6 +125,18 @@ describe('a map view that breaks', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(screen.getByText('map')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('loads the page again on "Try again" when the code of the map did not arrive, and never by itself', async () => {
+    const reload = vi.fn()
+    vi.stubGlobal('location', { reload })
+    // React keeps this answer for as long as the page lives.
+    const Missing = lazy(() => Promise.reject(new TypeError('Failed to fetch dynamically imported module')))
+    render(inMain(<WorkspaceHost page={Missing} active />))
+    const again = await screen.findByRole('button', { name: 'Try again' })
+    expect(reload).not.toHaveBeenCalled()
+    fireEvent.click(again)
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce())
   })
 
   it('says it in Spanish on a Spanish page', () => {

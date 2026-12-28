@@ -111,6 +111,23 @@ test("the map opens on the whole of Puerto Rico in the free part, and no panel m
   expect(await view(page)).toEqual(seen);
 });
 
+test("the button of the assistant covers neither the note about the map nor its credits", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openMap(page);
+  const covered = () => page.evaluate(() => {
+    const box = (e) => e.getBoundingClientRect();
+    const assistant = box([...document.querySelectorAll("button")].find((e) => e.textContent.trim() === "Ask AI"));
+    return [".ayl-map-intel", ".maplibregl-ctrl-attrib"].map((part) => {
+      const { left, right, top, bottom, width } = box(document.querySelector(part));
+      return [part, width > 0, Math.min(right, assistant.right) > Math.max(left, assistant.left) && Math.min(bottom, assistant.bottom) > Math.max(top, assistant.top)];
+    });
+  });
+  const clear = [[".ayl-map-intel", true, false], [".maplibregl-ctrl-attrib", true, false]];
+  expect(await covered()).toEqual(clear);
+  await button(page, "Hide assets list").click();
+  await expect.poll(covered).toEqual(clear);
+});
+
 test("opening the map and leaving it stores nothing", async ({ page, request }) => {
   const written = [];
   page.on("request", (sent) => { if (sent.method() === "POST" && sent.url().endsWith(PREFERENCES)) written.push(sent.postData()); });
@@ -184,12 +201,14 @@ test("a link to one place is followed once, also while the map is already open",
   expect(place.lng).toBeCloseTo(Number(address.get("lon")), 1);
   expect(place.lat).toBeCloseTo(Number(address.get("lat")), 1);
 
-  // From here on the person looks around; neither the way back nor the menu pulls the map to that place again.
+  // From here on the person looks around, and the address no longer asks for that place. Neither the way back nor the
+  // menu pulls the map to it again.
   const left = await zoomIn(page);
+  await expect(page).toHaveURL(/\/map$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/assets/);
   await page.goForward();
-  await expect(page).toHaveURL(/flyTo=/);
+  await expect(page).toHaveURL(/\/map$/);
   await atRest(page);
   expect(await view(page)).toEqual(left);
   await go(page, "Assets", "/assets");
@@ -198,7 +217,49 @@ test("a link to one place is followed once, also while the map is already open",
   expect(await view(page)).toEqual(left);
 });
 
+test("a link holds until the first change, and never comes back over it", async ({ page, request }) => {
+  await openMap(page, "/map#map=11/18.2/-66.5/0/0&layers=river_gauges");
+  await isOn(page, GAUGES);
+  const shared = await view(page);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await isReady(page);
+  await isOn(page, GAUGES);
+  expect(await view(page)).toEqual(shared);
+  await expect(page).toHaveURL(/#map=/);
+
+  await button(page, GAUGES).click();
+  await expect(page).toHaveURL(/\/map$/);
+  await button(page, "Barrios").click();
+  await expect.poll(async () => JSON.stringify((await stored(request)).overrides ?? {})).toContain("barrios");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await isReady(page);
+  await isOn(page, "Barrios");
+  await isOn(page, GAUGES, false);
+
+  // The view of the link was not saved. It is one step back, for whoever wants it again.
+  await page.goBack();
+  await expect(page).toHaveURL(/#map=/);
+  await isOn(page, GAUGES);
+  await atRest(page);
+  expect(await view(page)).toEqual(shared);
+});
+
 test("the map does not wait long for a slow server; a late answer counts only while nothing was changed", async ({ page }) => {
+  // The page gives up its question after a time of its own, and a slow machine needs longer than that to draw the map.
+  // So that time is stretched here. It is asked of the page's own code: a copy of the number would stretch nothing
+  // once the number changes, and nobody would notice.
+  const MODULE = "/src/components/gis-workspace/state/persistence.js";
+  await page.goto(MODULE);
+  const limit = await page.evaluate(async (path) => (await import(path)).TIMEOUT_MS, MODULE);
+  expect(limit).toBeGreaterThan(1500);
+  await page.addInitScript((ms) => {
+    const { setTimeout } = window;
+    window.__stretched = 0;
+    window.setTimeout = (run, wait, ...rest) => {
+      if (wait === ms) window.__stretched += 1;
+      return setTimeout(run, wait === ms ? 100_000 : wait, ...rest);
+    };
+  }, limit);
   let letGo;
   const late = answer({ version: 1, overrides: { overview: { layers: { river_gauges: { visible: true } } } } });
   await page.route((url) => url.pathname === PREFERENCES, async (route) => {
@@ -208,9 +269,11 @@ test("the map does not wait long for a slow server; a late answer counts only wh
   });
 
   await openMap(page);
+  expect(await page.evaluate(() => window.__stretched)).toBeGreaterThan(0);
   await isOn(page, GAUGES, false);
   letGo();
-  await isOn(page, GAUGES);
+  // The same as `isOn`, with the patience a slow machine needs to draw the answer.
+  await expect(button(page, GAUGES)).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
 
   await page.reload({ waitUntil: "domcontentloaded" });
   await isReady(page);

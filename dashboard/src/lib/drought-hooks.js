@@ -7,6 +7,7 @@ import {
   getDroughtReservoirReadings,
   getDroughtSummary,
 } from '@/lib/drought-api'
+import { REQUIRED } from '@/lib/read-failures'
 
 // Every read takes `active`: the map view stays mounted behind the other pages and passes
 // `active: false` there, so nothing is polled for a map that nobody sees.
@@ -21,9 +22,10 @@ export const useDroughtSummary = ({ active = true } = {}) => useQuery({
   refetchInterval: WEEKLY_CHECK_MS,
 })
 
+// The map shares this answer: a failed read has to be an error, not an empty list.
 export const useDroughtFootprint = ({ active = true } = {}) => useQuery({
   queryKey: ['drought-operations', 'footprint'],
-  queryFn: getDroughtFootprint,
+  queryFn: () => getDroughtFootprint(REQUIRED),
   enabled: active,
   refetchInterval: WEEKLY_CHECK_MS,
 })

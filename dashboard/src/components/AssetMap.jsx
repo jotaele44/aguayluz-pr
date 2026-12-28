@@ -65,8 +65,9 @@ const [ASSETS, EVENTS, ALERTS] = ['assets', 'events', 'alerts'].map(layersReadin
  *
  * `onReady(map)`: the style has loaded. `onApi(api)`: what panels may ask of the map (`createMapApi`); it is given again
  * when the views to go back to change. `onSelect(hit)`: a selection for the store with the `kind` of what was hit and
- * the record's `properties`, or null when a person closes a record. `onCamera(camera)`: the camera has come to rest
- * somewhere else. `onStatus(id, status)`: see `createLayerRuntime`. `onContextMenu({ point, lngLat, hits })`.
+ * the record's `properties`, or null when a person closes a record. `onCamera(camera, command)`: the camera has come to rest
+ * somewhere else; `command` is the `cameraCommand` that brought it there, or null. `onStatus(id, status)`: see
+ * `createLayerRuntime`. `onContextMenu({ point, lngLat, hits })`.
  */
 export default function AssetMap({
   layers, data, basemap, terrain, selection = null, group = null, insets = NO_INSETS, homeExtent, initialCamera = null,
@@ -78,6 +79,7 @@ export default function AssetMap({
   const mapRef = useRef(null)
   const runtimeRef = useRef(null)
   const pointingRef = useRef(null)
+  const commandRef = useRef(null)
   const ownLockRef = useRef(false)
   const lockRef = toolLockRef ?? ownLockRef
   const [mapReady, setMapReady] = useState(false)
@@ -169,10 +171,12 @@ export default function AssetMap({
     // The engine also says that it moved when only its box has changed.
     let camera = cameraOf(map)
     map.on('moveend', () => {
+      const command = commandRef.current
+      commandRef.current = null
       const next = cameraOf(map)
       if (sameCamera(next, camera)) return
       camera = next
-      latest.current.onCamera?.(next)
+      latest.current.onCamera?.(next, command)
     })
 
     // Hover previews at once; nothing previews while a spatial tool holds the map.
@@ -231,7 +235,11 @@ export default function AssetMap({
   }, [layers, data, basemap, terrain, selection, group, active])
 
   useEffect(() => {
-    if (mapReady && cameraCommand) move(mapRef.current, cameraCommand, { insets: getInsets() })
+    if (!mapReady || !cameraCommand) return
+    // The move that is still going on ends here. Its end is not the end of this command.
+    mapRef.current.stop()
+    commandRef.current = cameraCommand
+    move(mapRef.current, cameraCommand, { insets: getInsets() })
   }, [mapReady, cameraCommand, getInsets])
 
   const canvasName = t('map.canvas')
@@ -246,6 +254,7 @@ export default function AssetMap({
     onApi?.(createMapApi({
       map: mapRef.current, registry: REGISTRY, pickAt: pointingRef.current.pickAt, getInsets, history, pointer,
       getFeatures: (layerId) => latest.current.data[layerId] ?? [],
+      redraw: (layerId) => runtimeRef.current?.redraw(layerId),
     }))
   }, [mapReady, history, pointer, getInsets, onApi])
 
@@ -334,12 +343,13 @@ export default function AssetMap({
               <X className="h-3 w-3" aria-hidden="true" /> {t('map.close_tools')}
             </button>
             <div className="pointer-events-auto min-h-0 space-y-2 overflow-y-auto">
-              {/* The viewer's controls bring no layout of their own. */}
+              {/* First, for this is what the button opens. The viewer's controls are longer than the free part of the map. */}
+              <SpatialToolsPanel {...spatialTools} />
+              {/* They bring no layout of their own. */}
               <div
                 ref={setViewerSlot}
                 className="rounded-xl border border-slate-700/70 bg-slate-950/85 p-3 text-[11px] text-slate-300 [&_.row]:flex [&_.row]:flex-wrap [&_.row]:gap-x-3 [&_label:has([type=range])]:flex [&_label:has([type=range])]:items-center [&_label:has([type=range])]:justify-between [&_[type=range]]:w-24"
               />
-              <SpatialToolsPanel {...spatialTools} />
             </div>
           </div>
         )}

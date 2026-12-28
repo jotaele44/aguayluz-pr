@@ -3,7 +3,7 @@
 import { useId, useMemo, useState } from 'react'
 import { Activity, ChevronDown, ChevronRight, Layers, MapPinned, Satellite } from 'lucide-react'
 import NwsOverlayToggles from './NwsOverlayToggles'
-import { useLayer, useSelectedRecord } from './gis-workspace/data/WorkspaceData.jsx'
+import { useLayer, useLayers, useMapApi, useSelectedRecord } from './gis-workspace/data/WorkspaceData.jsx'
 import { reasonText, useWorkspaceMessages } from './gis-workspace/messages.js'
 import { classesFor } from './gis-workspace/registry/index.js'
 import { listClasses } from './gis-workspace/registry/classes.js'
@@ -82,17 +82,25 @@ function LayerButton({ layers, tone, children }) {
   )
 }
 
-/** A layer that is switched on and cannot be shown says why, and offers to read it again when that can help. */
-function Problem({ title, status, error, retry }) {
+/**
+ * A layer that is switched on and cannot be shown, or only in part, says why, and offers another try. What the map
+ * refused (`not_drawn`) is offered to the map again: its data is here, so reading it again would change nothing.
+ */
+function Problem({ id, title, status, error, partial, retry }) {
   const { lang, t } = useWorkspaceMessages()
+  const api = useMapApi()
   const reason = error && reasonText(error, lang)
+  const isInPart = partial && !isDown({ status })
+  const isRefused = status === 'error' && error === 'not_drawn'
+  const again = isRefused ? id && api?.redraw && (() => api.redraw(id)) : retry
   return (
     <div aria-live="polite" className="mt-1.5 rounded border border-slate-800 bg-slate-950/60 p-1.5 text-[10px] leading-relaxed text-slate-400">
       <span className="text-red-300">{title}</span>
       {': '}
-      {status === 'unavailable' && reason ? t('status.unavailable_because', { reason }) : [t(`status.${status}`), reason].filter(Boolean).join('. ')}
-      {status === 'error' && retry && (
-        <button type="button" onClick={retry} className="ml-1 text-sky-300 underline">{t('status.retry')}</button>
+      {isInPart && t('status.partial', { reason: reasonText(partial, lang) })}
+      {!isInPart && (status === 'unavailable' && reason ? t('status.unavailable_because', { reason }) : [t(`status.${status}`), reason].filter(Boolean).join('. '))}
+      {(isInPart || status === 'error') && again && (
+        <button type="button" onClick={again} className="ml-1 text-sky-300 underline">{t('status.retry')}</button>
       )}
     </div>
   )
@@ -244,7 +252,9 @@ function LayerCard({ startsOpen, toolsOpen, toolsButtonRef, onToggleTools }) {
   const bothAlerts = [hazards, alerts]
   const [criticalOnly, toggleCritical] = useFilterMark(bothAlerts, 'criticalOnly')
   const [reviewOnly, toggleReview] = useFilterMark(assets, 'needsReview')
-  const problems = [...assets, municipios, barrios, events, ...bothAlerts, gauges].filter((layer) => layer.visible && isDown(layer))
+  // Also of layers without a button here, which a link or another mode shows. Three have a note of their own.
+  const problems = useLayers()
+    .filter((layer) => layer.visible && ![fill.id, radar.id, warnings.id].includes(layer.id) && (isDown(layer) || layer.partial))
 
   return (
     <div style={{ width: isOpen ? CARD_WIDTH : undefined }} className="pointer-events-auto flex min-h-0 max-w-full flex-col rounded-xl border border-slate-700/70 bg-slate-950/85 p-3 shadow-xl backdrop-blur">
@@ -275,8 +285,8 @@ function LayerCard({ startsOpen, toolsOpen, toolsButtonRef, onToggleTools }) {
           <ControlButton active={terrain} tone="border-teal-500/40 text-teal-300" onClick={() => setTerrain(!terrain)}>Terrain</ControlButton>
           <ControlButton ref={toolsButtonRef} active={toolsOpen} tone="border-pink-500/40 text-pink-300" onClick={onToggleTools}>Spatial tools</ControlButton>
         </div>
-        {problems.map(({ id, layer, status, error, retry }) => (
-          <Problem key={id} title={t(layer.titleKey)} status={status} error={error} retry={retry} />
+        {problems.map(({ id, layer, status, error, partial, retry }) => (
+          <Problem key={id} id={id} title={t(layer.titleKey)} status={status} error={error} partial={partial} retry={retry} />
         ))}
         <MunicipioFill fill={fill} />
         {/* After the density status so the retry control keeps its place above the legend. */}

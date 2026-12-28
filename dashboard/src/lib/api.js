@@ -1,7 +1,7 @@
 // REST client for the AguaYLuz-PR FastAPI backend.
 // Backend: server/backend/main.py  (uvicorn server.backend.main:app --port 8000)
 // Reads the module's REAL canonical JSONL + GeoJSON + outputs.
-import { noteRead } from './read-failures'
+import { unreadable } from './read-failures'
 import snapshot from './snapshot.json' // {} in normal builds; populated for VITE_OFFLINE exports
 export const API_BASE = import.meta.env.VITE_API_BASE ?? 'http://localhost:8000'
 
@@ -56,24 +56,18 @@ const authFailureMessage = () =>
     ? 'Rejected: the API key set in System & Tools is not accepted by this backend.'
     : 'Refused: API key auth is enabled on the backend. Set the key in System & Tools.'
 
-// A failed read answers with `fallback`, so that the page goes on; `readFailure(path)` says that it failed.
-async function getJSON(path, fallback = null) {
+// A failed read answers with `fallback`, so that the page goes on. With `REQUIRED` (read-failures.js) it throws instead.
+async function getJSON(path, fallback = null, { required = false } = {}) {
+  if (required) return getRequiredJSON(path)
   if (OFFLINE) {
     const key = path.split('?')[0] // server-side filters degrade to the unfiltered snapshot
-    noteRead(path, key in snapshot ? null : 'offline')
     return key in snapshot ? snapshot[key] : fallback
   }
   try {
     const res = await fetch(`${API_BASE}${path}`, { signal: AbortSignal.timeout(8000) })
-    if (!res.ok) {
-      noteRead(path, `http_${res.status}`)
-      return fallback
-    }
-    const data = await res.json()
-    noteRead(path)
-    return data
+    if (!res.ok) return fallback
+    return await res.json()
   } catch {
-    noteRead(path, 'network')
     return fallback
   }
 }
@@ -81,7 +75,8 @@ async function getJSON(path, fallback = null) {
 async function getRequiredJSON(path, timeout = 8000) {
   const key = path.split('?')[0]
   if (OFFLINE) {
-    if (key in snapshot) return snapshot[key]
+    // The snapshot has one answer per path. An answer for all dates must not pass for one about the dates asked for.
+    if (key in snapshot && !/[?&](since|until)=/.test(path)) return snapshot[key]
     throw new Error(`Offline snapshot does not include ${key}`)
   }
 
@@ -99,24 +94,30 @@ async function getRequiredJSON(path, timeout = 8000) {
   }
 }
 
+// The list of an envelope. An answer without one says nothing about how many there are.
+function rowsOf(rows, { required = false } = {}) {
+  if (required && !Array.isArray(rows)) throw unreadable('a list')
+  return rows ?? []
+}
+
 const qs = (params) => {
   const p = Object.entries(params).filter(([, v]) => v != null && v !== '')
   return p.length ? '?' + new URLSearchParams(p).toString() : ''
 }
 
 export const getHealth = () => getJSON('/health', { status: 'down', counts: {}, readiness: {} })
-export const getAssets = (f = {}) => getJSON(`/assets${qs(f)}`, [])
-export const getAssetsGeojson = () => getJSON('/assets.geojson', { type: 'FeatureCollection', features: [] })
-export const getMunicipiosGeojson = () => getJSON('/municipios.geojson', { type: 'FeatureCollection', features: [] })
+export const getAssets = (f = {}, options) => getJSON(`/assets${qs(f)}`, [], options)
+export const getAssetsGeojson = (options) => getJSON('/assets.geojson', { type: 'FeatureCollection', features: [] }, options)
+export const getMunicipiosGeojson = (options) => getJSON('/municipios.geojson', { type: 'FeatureCollection', features: [] }, options)
 export const getMunicipiosSummary = () => getRequiredJSON('/municipios/summary')
-export const getBarriosGeojson = () => getJSON('/barrios.geojson', null)
+export const getBarriosGeojson = (options) => getJSON('/barrios.geojson', null, options)
 export const getEventDensity = (f = {}) => getRequiredJSON(`/municipios/event_density${qs(f)}`)
 // /events returns {total, offset, items}; getEvents unwraps to the array for backward compat.
-export const getEvents = async (f = {}) => {
-  const r = await getJSON(`/events${qs(f)}`, { items: [] })
-  return r?.items ?? r ?? []
+export const getEvents = async (f = {}, options) => {
+  const r = await getJSON(`/events${qs(f)}`, { items: [] }, options)
+  return rowsOf(r?.items ?? r, options)
 }
-export const getEventsPaged = (f = {}) => getJSON(`/events${qs(f)}`, { total: 0, offset: 0, items: [] })
+export const getEventsPaged = (f = {}, options) => getJSON(`/events${qs(f)}`, { total: 0, offset: 0, items: [] }, options)
 export const getGridStatus = () => getRequiredJSON('/grid/status')
 export const getLumaOutageStatus = (f = {}) => getJSON(
   `/outages/status${qs(f)}`,
@@ -124,7 +125,7 @@ export const getLumaOutageStatus = (f = {}) => getJSON(
 )
 export const getAssetEvents = (id) => getJSON(`/assets/${id}/events`, [])
 export const getMunicipioSummary = (name) => getJSON(`/municipios/${encodeURIComponent(name)}/summary`, null)
-export const getReadings = (f = {}) => getJSON(`/readings${qs(typeof f === 'string' ? { kind: f } : f)}`, [])
+export const getReadings = (f = {}, options) => getJSON(`/readings${qs(typeof f === 'string' ? { kind: f } : f)}`, [], options)
 // /review-queue returns {total, offset, items}
 export const getReviewQueue = async (f = {}) => {
   const r = await getJSON(`/review-queue${qs(f)}`, { items: [] })
@@ -149,14 +150,14 @@ export const getSourceIntelligenceRouteGovernance = () => getRequiredJSON('/sour
 
 // Operational alert layer (docs/ALERT_SYSTEM.md). /alerts returns {total, offset, items}
 // like /events; getAlerts unwraps to the array for panel-style consumers.
-export const getAlertsPaged = (f = {}) => getJSON(`/alerts${qs(f)}`, { total: 0, offset: 0, items: [] })
-export const getAlerts = async (f = {}) => {
-  const r = await getAlertsPaged(f)
-  return r?.items ?? []
+export const getAlertsPaged = (f = {}, options) => getJSON(`/alerts${qs(f)}`, { total: 0, offset: 0, items: [] }, options)
+export const getAlerts = async (f = {}, options) => {
+  const r = await getAlertsPaged(f, options)
+  return rowsOf(r?.items, options)
 }
 export const getAlert = (id) => getJSON(`/alerts/${encodeURIComponent(id)}`, null)
 export const getAlertFacets = () => getJSON('/alerts/facets', null)
-export const getAlertsGeojson = (f = {}) => getJSON(`/alerts.geojson${qs(f)}`, { type: 'FeatureCollection', features: [] })
+export const getAlertsGeojson = (f = {}, options) => getJSON(`/alerts.geojson${qs(f)}`, { type: 'FeatureCollection', features: [] }, options)
 export const getAlertDependencies = (f = {}) => getJSON(`/alerts/dependencies${qs(f)}`, [])
 export const getAlertGaps = () => getJSON('/alerts/gaps', [])
 export const postDecision = async (ref, decision) => {

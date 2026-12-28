@@ -44,9 +44,17 @@ the backend, so they track the data rather than this file.
   those leave uncovered. The layers and the view a person chose stay while another
   page is open and are there again after a reload: the installed app keeps them in
   its data folder, a server started from this repository leaves that to the
-  browser, and nothing is kept for a Guest. Data that cannot be read is called
-  unavailable, with the reason, and never shown as zero. The outlines and names of
-  the municipios come with the app, so there is a map without the network. Hovering
+  browser, and nothing is kept for a Guest. A link to the map shows what it names
+  and changes none of that; only what the person then changes is kept. With that
+  first change the address becomes `/map`, a note says that the view of the link
+  is not saved, and the link is one step back in the browser's history. Two
+  windows that save at the same moment keep each other's choices. Data that
+  cannot be read is called unavailable, with the reason, and never shown as zero;
+  a layer that the map could not draw can be offered to it again with "Try again".
+  A date that its source wrote as midnight UTC although it means a day (EPA's
+  water-quality violations, OSHA's inspections) counts as that day in Puerto Rico.
+  The outlines and names of the municipios come with the app, so there is a map
+  without the network. Hovering
   an asset, service event, alert or river gauge previews its whole record at once,
   on the side of the map with fewer pins (overlapping pins are stepped through with
   arrows or a list); clicking opens the full record: the asset drawer for an asset
@@ -96,10 +104,10 @@ and the layers and view the person left.
 `npm run build:export` (`VITE_OFFLINE=1`) writes a single self-contained
 `export-standalone/index.html` that opens over `file://`. It resolves data from
 the baked `src/lib/snapshot.json` instead of fetching; keys are API paths
-(`/health`, `/assets`, `/alerts`, …), and any path absent from the snapshot falls
-back to an empty result. The committed snapshot is `{}`, so a standalone export is
-only as populated as the snapshot you bake before building. On the map a layer whose
-path is absent says that the saved copy does not include its data. The basemap that ships
-with the app (land, outlines and names) is missing there too: a browser does not let a
-page opened from the disk read the files beside it. The desktop app is the one to use
+(`/health`, `/assets`, `/alerts`, …). The committed snapshot is `{}`, so a standalone
+export is only as populated as the snapshot you bake before building. Where a path is
+absent, a layer of the map says that the saved copy does not include its data, and the
+rainfall table says that it is unavailable; most other lists are empty. The basemap that
+ships with the app (land, outlines and names) is missing there too: a browser does not let
+a page opened from the disk read the files beside it. The desktop app is the one to use
 without a network.

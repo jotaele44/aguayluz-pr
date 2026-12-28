@@ -5,7 +5,7 @@
 // in front, so that a later format can take over.
 import { decodeMapState, encodeMapState } from '../../../lib/gis/mapState.js'
 import { registryIndex, selectorsFor } from './layerSettings.js'
-import { noteDropped } from './sanitize.js'
+import { cleanView, noteDropped } from './sanitize.js'
 
 const VERSION = 'v1.'
 
@@ -34,9 +34,11 @@ export function shareLink(state, registry, origin = '') {
 
 // The text of `encodeMapState` as `{ camera, layers, params }`, or null. `layers` is null when the text has no list.
 function decode(text, drop) {
+  const params = new URLSearchParams(text)
+  // The mirrored decoder reads an empty part of the place as 0, which is another place.
+  if (params.get('map')?.split('/').some((part) => part.trim() === '')) return null
   const known = decodeMapState(text)
   if (!known) return null
-  const params = new URLSearchParams(text)
   // The mirrored decoder leaves out what it cannot use without a word.
   for (const entry of (params.get('layers') ?? '').split(',')) {
     if (entry && !Object.hasOwn(known.layers, entry.split(':')[0])) drop(entry)
@@ -58,6 +60,9 @@ const shown = (layer, opacity) => ({ visible: true, ...(layer.controls.opacity !
 
 const firstMode = (index) => index.modes.keys().next().value
 
+// What `encodeView` always writes after the place. Where one is missing, the link was cut on its way.
+const ALWAYS = ['layers', 'mode', 'basemap']
+
 function readShare(value, registry, drop) {
   const text = value.startsWith(VERSION) ? value.slice(VERSION.length) : ''
   // Some programs write the value of a link a second time for an address. Reading one twice that was written once
@@ -65,20 +70,24 @@ function readShare(value, registry, drop) {
   const read = decode(decodeAddress(text), drop)
   if (!read) {
     drop('view')
-    return null
+    return { view: null }
   }
   const index = registryIndex(registry)
-  const pick = (key, isKnown, fallback) => {
+  const pick = (key, isKnown) => {
     const wanted = read.params.get(key)
-    if (wanted === null) return fallback
-    if (isKnown(wanted)) return wanted
+    if (wanted === null || isKnown(wanted)) return wanted
     drop(`${key}=${wanted}`)
-    return fallback
+    return null
   }
+  const mode = pick('mode', (id) => index.modes.has(id))
+  const basemap = pick('basemap', (id) => index.basemaps.includes(id))
+  const isCut = ALWAYS.some((key) => !read.params.has(key))
+  // Without the list nobody knows what the link showed, so the layers stay as they are.
+  if (!read.layers) return { view: { camera: read.camera, ...(mode && { mode }), ...(basemap && { basemap }) }, isCut }
+
   const hasSubject = (layer, id) => Object.hasOwn(layer.subjects ?? {}, id)
-  const mode = pick('mode', (id) => index.modes.has(id), firstMode(index))
-  const subject = pick('subject', (id) => registry.layers.some((layer) => hasSubject(layer, id)), null)
-  const layers = Object.entries(read.layers ?? {}).flatMap(([id, opacity]) => {
+  const subject = pick('subject', (id) => registry.layers.some((layer) => hasSubject(layer, id)))
+  const layers = Object.entries(read.layers).flatMap(([id, opacity]) => {
     const layer = index.layers.get(id)
     if (!layer) {
       drop(id)
@@ -86,48 +95,59 @@ function readShare(value, registry, drop) {
     }
     return [[id, { ...shown(layer, opacity), ...(subject !== null && hasSubject(layer, subject) && { subject }) }]]
   })
+  const shownMode = mode ?? firstMode(index)
   return {
-    mode,
-    layers: Object.fromEntries(layers),
-    basemap: pick('basemap', (id) => index.basemaps.includes(id), index.modes.get(mode).basemap),
-    camera: read.camera,
+    view: { mode: shownMode, layers: Object.fromEntries(layers), basemap: basemap ?? index.modes.get(shownMode).basemap, camera: read.camera },
+    isCut,
   }
 }
 
-// The layers that the older links and bookmarks could switch. The asset layers were always there and never listed, so
-// their absence from a link says nothing.
+// An older link or bookmark names catalog ids. Two of them, `water_assets` and `alerts`, stand for two layers each today.
+function legacyLayers(layers, registry, drop) {
+  const catalogIds = new Set(registry.layers.map(({ catalogId }) => catalogId))
+  for (const id of Object.keys(layers)) if (!catalogIds.has(id)) drop(id)
+  return Object.fromEntries(registry.layers
+    .filter(({ catalogId }) => catalogId !== null && Object.hasOwn(layers, catalogId))
+    .map((layer) => [layer.id, shown(layer, layers[layer.catalogId])]))
+}
+
+// The layers that the older links could switch. The asset layers were always there and never listed, so their absence
+// from a link says nothing.
 const LEGACY_IDS = ['municipios', 'barrios', 'alerts', 'river_gauges']
 
-/** An older link names catalog ids. Two of them, `water_assets` and `alerts`, stand for two layers each today. */
 function legacyView({ camera, layers }, registry, drop) {
   // Without a list the link is only a place.
   if (!layers) return { camera }
   const index = registryIndex(registry)
   const mode = firstMode(index)
-  const catalogIds = new Set(registry.layers.map((layer) => layer.catalogId))
-  for (const id of Object.keys(layers)) if (!catalogIds.has(id)) drop(id)
+  const always = registry.layers.filter(({ id, catalogId }) => !LEGACY_IDS.includes(catalogId) && index.declared.get(mode).get(id).visible)
   return {
     mode,
-    layers: Object.fromEntries(registry.layers.flatMap((layer) => {
-      const { id, catalogId } = layer
-      if (catalogId !== null && Object.hasOwn(layers, catalogId)) return [[id, shown(layer, layers[catalogId])]]
-      const stays = !LEGACY_IDS.includes(catalogId) && index.declared.get(mode).get(id).visible
-      return stays ? [[id, { visible: true }]] : []
-    })),
+    layers: { ...Object.fromEntries(always.map(({ id }) => [id, { visible: true }])), ...legacyLayers(layers, registry, drop) },
     basemap: index.modes.get(mode).basemap,
     camera,
   }
 }
 
 /**
+ * True when an address says what the map should show, also when nobody can read it. Takes a location of the router or
+ * of the browser; in the export that opens from a file the whole address stands behind a `#`.
+ */
+export const isLink = ({ search = '', hash = '' }) => /[?&#](view|mode|flyTo|map)=/.test(search + hash)
+
+/**
  * What an address asks for: `{ kind, view, dropped }`. `kind` is 'share', 'legacy', 'mode' (`/map?mode=hazards`, from
  * another page) or null when the address names no view. `view` is for `actions.applyView`; it is null when the link
- * cannot be read. `dropped` names what was left out. Takes a location, `{ search, hash }`.
+ * cannot be read. `dropped` names what was left out. `isCut` is true, and otherwise not there, when a part of a share
+ * link is missing. Takes a location, `{ search, hash }`.
  */
 export function readLink({ search = '', hash = '' }, registry) {
   const { drop, paths } = noteDropped()
   const params = new URLSearchParams(search)
-  if (params.has('view')) return { kind: 'share', view: readShare(params.get('view'), registry, drop), dropped: paths() }
+  if (params.has('view')) {
+    const { view, isCut } = readShare(params.get('view'), registry, drop)
+    return { kind: 'share', view, dropped: paths(), ...(isCut && { isCut }) }
+  }
   const text = hash.replace(/^#/, '')
   if (new URLSearchParams(text).has('map')) {
     const read = decode(text, drop)
@@ -141,9 +161,17 @@ export function readLink({ search = '', hash = '' }, registry) {
   return { kind: 'mode', view: isKnown ? { mode } : null, dropped: paths() }
 }
 
-/** A bookmark that the map stored before the workspace (`readBookmarks`), as `{ view, dropped }`. */
+/**
+ * A bookmark of the shared viewer (`readBookmarks`), as `{ view, dropped }`. One that was saved in the workspace has the
+ * whole view with it (host/viewerBridge.jsx). An older one names some layers: it switches those on and leaves every
+ * other one alone, as it always did.
+ */
 export function bookmarkView({ state }, registry) {
   const { drop, paths } = noteDropped()
-  const { layers, ...camera } = state
-  return { view: legacyView({ camera, layers }, registry, drop), dropped: paths() }
+  const { layers, view: saved, ...camera } = state
+  const whole = saved && cleanView(registryIndex(registry), saved, drop)
+  if (saved && !whole) drop('view')
+  // A bookmark is a place first. When its view has lost the place, the bookmark's own still leads there.
+  if (whole) return { view: { ...whole, camera: whole.camera ?? camera }, dropped: paths() }
+  return { view: { camera, layers: legacyLayers(layers, registry, drop), keepsOthers: true }, dropped: paths() }
 }

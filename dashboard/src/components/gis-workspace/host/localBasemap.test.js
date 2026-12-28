@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
+import { latest, normalizePropertyExpression, validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
 import { describe, expect, it, vi } from 'vitest'
 import { LOCAL_ORDER, SEA, mapStyle, namePoints, opaquePaint, placeNames } from './localBasemap.js'
 
@@ -35,6 +35,12 @@ describe('the style the map starts with', () => {
     expect(style.layers[0].paint['background-color']).toBe(SEA)
   })
 
+  // The design allows no text under 12 px, on the map as elsewhere.
+  it('writes no name smaller than 12 px', () => {
+    const sizes = style.layers.filter((layer) => layer.type === 'symbol').map((layer) => [layer.id, layer.layout['text-size']])
+    expect(sizes).toEqual([['local-names', 12]])
+  })
+
   it('never calls an administrative boundary a coast', () => {
     expect(JSON.stringify(style)).not.toMatch(/coast|costa|shore/i)
   })
@@ -54,6 +60,12 @@ describe('municipio names', () => {
       const [largest] = (type === 'Polygon' ? [coordinates] : [...coordinates]).sort((a, b) => size(b) - size(a))
       expect(inside(features[index].geometry.coordinates, largest)).toBe(true)
     })
+  })
+
+  it('are written as the name of the municipio, not as its census code', () => {
+    const { layout } = mapStyle().layers.find(({ id }) => id === 'local-names')
+    const text = normalizePropertyExpression(layout['text-field'], 'text-field', latest.layout_symbol['text-field'])
+    for (const point of namePoints(municipios).features) expect(String(text.evaluate({ zoom: 10 }, point))).toBe(point.properties.name)
   })
 
   it('stay out of a hole and in the wide part of a shape', () => {

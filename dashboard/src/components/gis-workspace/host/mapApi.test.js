@@ -11,8 +11,9 @@ function setUp(features = {}) {
   const history = { back: vi.fn(), forward: vi.fn(), canBack: true, canForward: false }
   const pointer = createPointer()
   const pickAt = vi.fn(() => ['hit'])
-  const api = createMapApi({ map, registry: REGISTRY, pickAt, history, pointer, getInsets: () => INSETS, getFeatures: (id) => features[id] ?? [] })
-  return { map, history, pointer, pickAt, api }
+  const redraw = vi.fn()
+  const api = createMapApi({ map, registry: REGISTRY, pickAt, history, pointer, redraw, getInsets: () => INSETS, getFeatures: (id) => features[id] ?? [] })
+  return { map, history, pointer, pickAt, redraw, api }
 }
 
 describe('extentOf', () => {
@@ -68,6 +69,12 @@ describe('the map for the panels', () => {
     expect(history.back).toHaveBeenCalledTimes(1)
     expect(api.pickAt([10, 20])).toEqual(['hit'])
     expect(pickAt).toHaveBeenCalledWith([10, 20])
+  })
+
+  it('passes on the wish to draw a layer once more', () => {
+    const { api, redraw } = setUp()
+    api.redraw('barrios')
+    expect(redraw.mock.calls).toEqual([['barrios']])
   })
 
   it('knows where the pointer is now, and tells who listens', () => {

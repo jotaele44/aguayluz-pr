@@ -72,6 +72,19 @@ describe('alerts at one point', () => {
     expect(recordsAtPoint(hazards, alerts, alerts[1])).toEqual([alerts[1]])
   })
 
+  it('are found at one point in any layer, also in one that draws no number on its pins', () => {
+    expect(sites.stack).toBeUndefined()
+    const here = ['A', 'B', 'C', 'D'].map((id) => point({ asset_id: id, asset_subtype: 'stream_gage', ...(id === 'B' && { is_critical: true }) }))
+    const elsewhere = point({ asset_id: 'E', asset_subtype: 'stream_gage' }, [-66.5, 18.2])
+    const records = recordsAtPoint(sites, [...here, elsewhere], here[0])
+    // The one that was asked for, then a critical one, then the later ones first.
+    expect(records.map(({ properties }) => properties.asset_id)).toEqual(['A', 'B', 'D', 'C'])
+    for (const layer of REGISTRY.layers.filter(({ stack }) => !stack)) {
+      const three = [1, 2, 3].map((id) => point({ id }))
+      expect(recordsAtPoint(layer, three, three[0]), layer.id).toHaveLength(3)
+    }
+  })
+
   it('all count, in the file this application ships', () => {
     const rows = readFileSync(resolve(process.cwd(), '../data/alert_events.jsonl'), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line))
     const located = rows.filter((row) => Number.isFinite(row.latitude) && Number.isFinite(row.longitude))

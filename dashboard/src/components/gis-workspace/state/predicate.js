@@ -1,6 +1,6 @@
 // The one test that decides which records of a layer are shown. Map, table, charts and legend counts all ask it, so
 // they show the same records and the same numbers.
-import { readDate, windowTest } from './dates.js'
+import { recordDate, recordDateValue, windowTest } from './dates.js'
 import { classIdsOf } from './layerSettings.js'
 import { featureIdOf, recordIdOf } from './selection.js'
 
@@ -26,7 +26,7 @@ export const needsReview = ({ review_status: review, status }) => REVIEW.include
 // Under 'class' and 'month' (its month in Puerto Rico, 'YYYY-MM') something worked out, else what is stored: a list.
 function valuesOf(layer, properties, field) {
   if (field === 'class') return [classIdOf(layer, properties)]
-  if (field === 'month') return [readDate(properties[layer.dateField])?.day.slice(0, 7)]
+  if (field === 'month') return [recordDate(properties, layer.dateField)?.day.slice(0, 7)]
   const stored = properties[field]
   const list = Array.isArray(stored) && stored.length ? stored : [stored]
   // "Salinas/Caguas" names two municipios.
@@ -145,7 +145,7 @@ export function buildPredicate({ layer, filter = layer.filter, filters, time, gr
     ...Object.entries(filter?.values ?? {}).map(([field, wanted]) => valueTest(layer, field, wanted)),
     filter?.needsReview && needsReview,
     filter?.criticalOnly && ((properties) => properties.is_critical === true),
-    inWindow && ((properties) => inWindow(properties[layer.dateField])),
+    inWindow && ((properties) => inWindow(recordDateValue(properties, layer.dateField))),
     group && group.layerId === layer.id && groupTest(layer, group),
     areaTest(layer, filters?.area, { areaIndex, shapeRecords }),
     // Last, because it reads the most.

@@ -23,20 +23,42 @@ const settle = (ms = 0) => vi.advanceTimersByTimeAsync(ms)
 /** The body of a page where data was expected. */
 const NOT_JSON = Symbol('not JSON')
 
-/** A server that answers with a script. A step is a status, `[status, body]`, 'dead', or 'silent' until `answer()`. */
+/** The start of a page whose rest never comes. */
+const STALLED = Symbol('stalled')
+
+/**
+ * A server that answers with a script. A step is a status, `[status, body]`, 'dead', or 'silent' until `answer()`. The
+ * steps are for the first request and for every write. A later read gives what is in the file by then, or a step of
+ * `laterReads`; `file.preferences` is also where another window can write.
+ *
+ * As the real one, it refuses a write (412) that names another file than the one that is there (`based_on`), and it
+ * says when it saved.
+ */
 function server(...script) {
   const requests = []
   const steps = [...script]
+  const laterReads = []
+  const file = { preferences: null, savedAt: null }
+  let saves = 0
   const fetchImpl = (url, init = {}) => new Promise((resolve, reject) => {
     const answer = (step) => {
       if (step === 'dead') reject(new TypeError('Failed to fetch'))
       else {
-        const [status, body] = Array.isArray(step) ? step : [step, {}]
-        const json = async () => {
-          if (body === NOT_JSON) throw new SyntaxError('Unexpected token <')
-          return body
-        }
-        resolve({ ok: status >= 200 && status < 300, status, json })
+        const isWrite = request.method === 'POST'
+        let [status, body] = Array.isArray(step) ? step : [step, {}]
+        if (isWrite && status === 200 && 'based_on' in request.body && request.body.based_on !== file.savedAt) status = 412
+        const ok = status >= 200 && status < 300
+        if (ok && isWrite) {
+          saves += 1
+          Object.assign(file, { preferences: request.body.preferences, savedAt: `save ${saves}` })
+          if (!Array.isArray(step)) body = { enabled: true, saved_at: file.savedAt }
+        } else if (ok && body?.preferences) Object.assign(file, { preferences: body.preferences, savedAt: body.saved_at ?? null })
+        const json = () => new Promise((give, fail) => {
+          if (body === NOT_JSON) fail(new SyntaxError('Unexpected token <'))
+          else if (body === STALLED) init.signal.addEventListener('abort', () => fail(new Error('aborted')))
+          else give(body)
+        })
+        resolve({ ok, status, json })
       }
     }
     const request = { url, method: init.method ?? 'GET', init, body: init.body && JSON.parse(init.body), answer, aborted: false }
@@ -44,13 +66,16 @@ function server(...script) {
       request.aborted = true
       reject(new Error('aborted'))
     })
+    const isLaterRead = request.method === 'GET' && requests.length > 0
     requests.push(request)
-    const step = steps.length ? steps.shift() : 200
+    const step = isLaterRead ? laterReads.shift() ?? [200, { ...ENABLED, preferences: file.preferences, saved_at: file.savedAt }] : steps.shift() ?? 200
     if (step !== 'silent') answer(step)
   })
   return {
     fetchImpl,
     requests,
+    laterReads,
+    file,
     writes: () => requests.filter(({ method }) => method === 'POST'),
     /** The modes that were sent, to tell the writes apart. */
     sent: () => requests.filter(({ method }) => method === 'POST').map(({ body }) => body.preferences.mode),
@@ -98,16 +123,25 @@ describe('which place is used', () => {
   })
 
   it('is this browser when the server has none, and a server without the route has none', async () => {
-    for (const answer of [[200, DISABLED], 404, [404, NOT_JSON]]) {
+    // The server says why it has none. A server that does not know the question says nothing.
+    for (const [answer, reason] of [[[200, DISABLED], 'no_user_workspace'], [[200, { enabled: false }], null], [404, null], [[404, NOT_JSON], null]]) {
       const storage = memory(kept({ mode: 'hydrology' }))
       const { persistence, requests } = setUp([answer], { storage })
       expect(await persistence.load()).toEqual({ mode: 'hydrology' })
-      expect(statusOf(persistence)).toEqual({ kind: 'browser', canWrite: true, reason: null })
+      expect(statusOf(persistence)).toEqual({ kind: 'browser', canWrite: true, reason })
       persistence.save(snapshot('hazards'))
       await settle(DELAY)
       expect(storedMode(storage)).toBe('hazards')
+      // Nothing went wrong with the write, and the reason is as true as before.
+      expect(statusOf(persistence)).toEqual({ kind: 'browser', canWrite: true, reason })
       expect(requests).toHaveLength(1)
     }
+  })
+
+  it('passes on no reason of the server that it has no words for', async () => {
+    const { persistence } = setUp([[200, { ...DISABLED, reason: 'Quebrada-Honda-4711' }]])
+    await persistence.load()
+    expect(statusOf(persistence)).toEqual({ kind: 'browser', canWrite: true, reason: null })
   })
 
   it('is this browser when the server does not answer, and the file is not touched', async () => {
@@ -137,6 +171,18 @@ describe('which place is used', () => {
     expect(loaded).toHaveBeenCalledWith(null)
     expect(requests[0].aborted).toBe(true)
     expect(persistence.reason).toBe('load_failed')
+  })
+
+  it('is this browser when the answer begins and never ends', async () => {
+    const { persistence, requests, storage } = setUp([[200, STALLED]], { storage: memory(kept({ mode: 'hydrology' })) })
+    persistence.save(snapshot('hazards'))
+    const loaded = persistence.load()
+    await settle(8000)
+    expect(requests[0].aborted).toBe(true)
+    expect(await loaded).toEqual({ mode: 'hydrology' })
+    expect(persistence.reason).toBe('load_failed')
+    await settle(DELAY)
+    expect(storedMode(storage)).toBe('hazards')
   })
 
   it('is this browser in an exported page, which asks no server', async () => {
@@ -175,14 +221,50 @@ describe('what was stored and cannot be read', () => {
       expect(persistence.reason, text).toBe('stored_file_unusable')
       persistence.save(snapshot('hazards'))
       await settle(DELAY)
-      expect([storedMode(storage), persistence.reason], text).toEqual(['hazards', null])
+      // Replaced. Why this browser is the place is what is left to say.
+      expect([storedMode(storage), persistence.reason], text).toEqual(['hazards', 'no_user_workspace'])
     }
   })
 
-  it('is not the same as nothing', async () => {
-    const { persistence } = setUp([[200, DISABLED]])
+  it('is also what another version of this page stored, which keeps it for that version', async () => {
+    const other = JSON.stringify({ contract_version: CONTRACT_VERSION, preferences: { version: 2, mode: 'hazards' } })
+    const storage = memory({ [STORAGE_KEY]: other })
+    const { persistence } = setUp([[200, DISABLED]], { storage })
     expect(await persistence.load()).toBeNull()
-    expect(persistence.reason).toBeNull()
+    expect(persistence.reason).toBe('stored_file_unusable')
+    expect([...storage.values.keys()]).toEqual([STORAGE_KEY]) // reading writes nothing
+    for (const mode of ['hydrology', 'overview']) {
+      persistence.save(snapshot(mode))
+      await settle(DELAY)
+    }
+    expect([storedMode(storage), persistence.reason]).toEqual(['overview', 'no_user_workspace'])
+    expect(storage.values.get(`${STORAGE_KEY}.unusable`)).toBe(other)
+
+    const file = setUp([[200, { ...ENABLED, preferences: { version: 2, mode: 'hazards' } }]])
+    expect(await file.persistence.load()).toBeNull()
+    expect(statusOf(file.persistence)).toEqual({ kind: 'file', canWrite: true, reason: 'stored_file_unusable' })
+  })
+
+  it('is replaced when there is no room to keep it', async () => {
+    const storage = memory({ [STORAGE_KEY]: '{' })
+    const { setItem } = storage
+    storage.setItem = (key, value) => {
+      if (key !== STORAGE_KEY) throw new DOMException('full', 'QuotaExceededError')
+      setItem(key, value)
+    }
+    const { persistence } = setUp([[200, DISABLED]], { storage })
+    await persistence.load()
+    persistence.save(snapshot('hazards'))
+    await settle(DELAY)
+    expect([storedMode(storage), persistence.reason]).toEqual(['hazards', 'no_user_workspace'])
+  })
+
+  it('is not the same as nothing', async () => {
+    for (const [answer, reason] of [[[200, DISABLED], 'no_user_workspace'], [404, null]]) {
+      const { persistence } = setUp([answer])
+      expect(await persistence.load()).toBeNull()
+      expect(persistence.reason).toBe(reason)
+    }
   })
 })
 
@@ -379,11 +461,12 @@ describe('a refused write', () => {
     await persistence.load()
     persistence.save(snapshot('hazards'))
     await settle(DELAY)
-    expect(statusOf(persistence)).toEqual({ kind: 'browser', canWrite: true, reason: null })
+    expect(statusOf(persistence)).toEqual({ kind: 'browser', canWrite: true, reason: 'no_user_workspace' })
     expect(storedMode(storage)).toBe('hazards')
     persistence.save(snapshot('hydrology'))
     await settle(DELAY)
     expect(storedMode(storage)).toBe('hydrology')
+    expect(persistence.reason).toBe('no_user_workspace')
     expect(writes()).toHaveLength(1)
   })
 
@@ -443,6 +526,324 @@ describe('a network that fails', () => {
     await settle(DELAY + 8000)
     expect(writes()[0].aborted).toBe(true)
     expect(persistence.reason).toBe('network')
+  })
+})
+
+// What the page saves with: a function that gets what is stored at that moment (see `draft` in workspaceStore.js).
+describe('writing a change into what is stored', () => {
+  /** Someone who turns modes into favourites, so that each write shows what it was given. */
+  function person() {
+    let added = []
+    const settled = []
+    const draft = vi.fn((stored) => {
+      const news = added.filter((name) => !stored?.favourites?.includes(name))
+      const preferences = news.length || !stored ? { ...stored, favourites: [...stored?.favourites ?? [], ...news] } : stored
+      const taken = [...added]
+      return { preferences, settle: () => { settled.push(taken); added = added.filter((name) => !taken.includes(name)) } }
+    })
+    return { draft, settled, add: (name) => { added.push(name) } }
+  }
+  const favourites = (writes) => writes.map(({ body }) => body.preferences.favourites)
+  const START = { version: 1, mode: 'hydrology', favourites: ['a'] }
+  const FILE = [200, { ...ENABLED, preferences: START }]
+
+  it('reads the file first, so that nothing of another window is lost', async () => {
+    const { persistence, requests, writes, file } = setUp([FILE])
+    const { draft, add, settled } = person()
+    await persistence.load()
+    file.preferences = { ...START, mode: 'hazards', favourites: ['a', 'there'] }
+    add('here')
+    persistence.save(draft)
+    await settle(DELAY)
+    // Once when the page opened, once when the change was made, and once right before the write.
+    expect(requests.map(({ method }) => method)).toEqual(['GET', 'GET', 'GET', 'POST'])
+    expect(writes()[0].body.preferences).toMatchObject({ mode: 'hazards', favourites: ['a', 'there', 'here'] })
+    expect(settled).toEqual([['here']])
+  })
+
+  // Looking first is not enough: two windows can both look before either writes. Then each would put back what it
+  // saw, and the later one would take away what the earlier one added.
+  it('keeps what two windows save at the same moment', async () => {
+    const one = setUp([FILE])
+    const windows = [one, setUp([], { fetchImpl: one.fetchImpl })].map((parts) => ({ ...parts, ...person() }))
+    for (const { persistence } of windows) await persistence.load()
+    // Each window looks when its change is made. The look right before the write stays open for both.
+    one.laterReads.push(null, null, 'silent', 'silent')
+    for (const [index, { persistence, draft, add }] of windows.entries()) {
+      add(`window ${index}`)
+      persistence.save(draft)
+    }
+    await settle(DELAY)
+    expect(one.writes()).toHaveLength(0)
+    for (const look of one.requests.slice(-2)) look.answer(FILE)
+    await settle()
+
+    // The first write is taken. The second names a file that is no longer the one there, so it is refused; that
+    // window looks again and lays its change over what it finds.
+    expect(one.writes().map(({ body }) => body.based_on)).toEqual([null, null, 'save 1'])
+    expect([...one.file.preferences.favourites].sort()).toEqual(['a', 'window 0', 'window 1'])
+    expect(windows.map(({ settled }) => settled)).toEqual([[['window 0']], [['window 1']]])
+    expect(windows.map(({ persistence }) => statusOf(persistence))).toEqual(Array(2).fill({ kind: 'file', canWrite: true, reason: null }))
+    await settle(LONG)
+    expect(one.writes()).toHaveLength(3)
+  })
+
+  it('goes on from the file that its own write left', async () => {
+    const { persistence, writes } = setUp([FILE])
+    const { draft, add } = person()
+    await persistence.load()
+    for (const name of ['one', 'two']) {
+      add(name)
+      persistence.save(draft)
+      await settle(DELAY)
+    }
+    expect(writes().map(({ body }) => body.based_on)).toEqual([null, 'save 1'])
+    expect(favourites(writes())).toEqual([['a', 'one'], ['a', 'one', 'two']])
+  })
+
+  it('gives up when it is refused three times, says so, and brings the change with the next one', async () => {
+    const { persistence, requests, writes } = setUp([FILE, 412, 412, 412])
+    const { draft, add, settled } = person()
+    await persistence.load()
+    add('one')
+    persistence.save(draft)
+    await settle(DELAY)
+    // A look when the change was made, and one before each write.
+    expect(requests.slice(1).map(({ method }) => method)).toEqual(['GET', 'GET', 'POST', 'GET', 'POST', 'GET', 'POST'])
+    expect(statusOf(persistence)).toEqual({ kind: 'file', canWrite: true, reason: 'server_error' })
+    expect(settled).toEqual([])
+    await settle(LONG)
+    expect(writes()).toHaveLength(3)
+    add('two')
+    persistence.save(draft)
+    await settle(DELAY)
+    expect(favourites(writes()).at(-1)).toEqual(['a', 'one', 'two'])
+    expect(persistence.reason).toBeNull()
+  })
+
+  it('takes a write for written when the server says so and nothing more', async () => {
+    for (const body of [NOT_JSON, STALLED, null]) {
+      const { persistence, writes } = setUp([FILE, [200, body]])
+      const { draft, add, settled } = person()
+      await persistence.load()
+      add('one')
+      persistence.save(draft)
+      await settle(DELAY + 8000)
+      expect([writes().length, settled, persistence.reason]).toEqual([1, [['one']], null])
+    }
+  })
+
+  it('names no file where nobody could look again: for a whole state, and when the page is left', async () => {
+    const { persistence, writes, leave } = setUp([FILE])
+    const { draft, add } = person()
+    await persistence.load()
+    persistence.save(snapshot('hazards'))
+    await settle(DELAY)
+    add('one')
+    persistence.save(draft)
+    leave()
+    await settle()
+    expect(writes()).toHaveLength(2)
+    expect(writes().map(({ body }) => 'based_on' in body)).toEqual([false, false])
+  })
+
+  it('counts the name of the file when it asks whether the server takes that much', async () => {
+    const room = 256 * 1024 - JSON.stringify({ based_on: null, contract_version: CONTRACT_VERSION, preferences: { version: 1, mode: '' } }).length
+    for (const [length, sent, reason] of [[room, 1, null], [room + 1, 0, 'too_large']]) {
+      const { persistence, writes } = setUp([[200, ENABLED]])
+      await persistence.load()
+      persistence.save(() => ({ preferences: { version: 1, mode: 'x'.repeat(length) }, settle() {} }))
+      await settle(DELAY)
+      expect([writes().length, persistence.reason], length).toEqual([sent, reason])
+      if (sent) expect(writes()[0].init.body).toHaveLength(256 * 1024)
+    }
+  })
+
+  it('reads this browser first when that is the place', async () => {
+    const storage = memory(kept(START))
+    const windows = [0, 1].map(() => ({ ...setUp([[200, DISABLED]], { storage }), ...person() }))
+    for (const { persistence } of windows) await persistence.load()
+    for (const [index, { persistence, draft, add, leave }] of windows.entries()) {
+      add(`window ${index}`)
+      persistence.save(draft)
+      if (index) leave()
+      else await settle(DELAY)
+    }
+    expect(JSON.parse(storage.values.get(STORAGE_KEY)).preferences.favourites).toEqual(['a', 'window 0', 'window 1'])
+  })
+
+  it('writes nothing when what is stored needs no change', async () => {
+    const { persistence, writes, file } = setUp([FILE])
+    const { draft, add, settled } = person()
+    await persistence.load()
+    file.preferences = { ...START, favourites: ['a', 'here'] }
+    add('here')
+    persistence.save(draft)
+    await settle(DELAY)
+    expect(writes()).toHaveLength(0)
+    expect(settled).toHaveLength(1)
+    expect(persistence.reason).toBeNull()
+  })
+
+  it('writes nothing when the file cannot be read, says so, and brings the change with the next one', async () => {
+    for (const [name, read, reason] of [
+      ['dead', 'dead', 'network'], ['silent', 'silent', 'network'], ['500', 500, 'server_error'],
+      ['not JSON', [200, NOT_JSON], 'server_error'], ['stalled', [200, STALLED], 'server_error'],
+    ]) {
+      const { persistence, writes, laterReads } = setUp([FILE])
+      const { draft, add, settled } = person()
+      await persistence.load()
+      laterReads.push(read, read)
+      add('first')
+      persistence.save(draft)
+      await settle(DELAY + 8000)
+      expect(statusOf(persistence), name).toEqual({ kind: 'file', canWrite: true, reason })
+      expect(writes(), name).toHaveLength(0)
+      expect(settled, name).toHaveLength(0)
+      add('second')
+      persistence.save(draft)
+      await settle(DELAY)
+      expect(favourites(writes()), name).toEqual([['a', 'first', 'second']])
+      expect(persistence.reason, name).toBeNull()
+    }
+  })
+
+  it('takes the newest change when one comes while the file is read, and settles only what was written', async () => {
+    const { persistence, requests, writes, laterReads } = setUp([FILE, 'silent'])
+    const { draft, add, settled } = person()
+    await persistence.load()
+    laterReads.push(FILE, 'silent')
+    add('one')
+    persistence.save(draft)
+    await settle(DELAY)
+    add('two')
+    persistence.save(draft)
+    requests.at(-1).answer(FILE)
+    await settle()
+    expect(favourites(writes())).toEqual([['a', 'one', 'two']])
+    add('three')
+    persistence.save(draft)
+    await settle(DELAY)
+    writes()[0].answer(200)
+    await settle()
+    expect(settled[0]).toEqual(['one', 'two'])
+    expect(favourites(writes())).toEqual([['a', 'one', 'two'], ['a', 'one', 'two', 'three']])
+    await settle(LONG)
+    expect(writes()).toHaveLength(2)
+  })
+
+  it('has nothing twice when an answer got lost', async () => {
+    const { persistence, writes, file } = setUp([FILE, 'dead'])
+    const { draft, add, settled } = person()
+    await persistence.load()
+    add('one')
+    persistence.save(draft)
+    await settle(DELAY)
+    expect([persistence.reason, settled]).toEqual(['network', []])
+    file.preferences = writes()[0].body.preferences // it had arrived
+    add('two')
+    persistence.save(draft)
+    await settle(DELAY)
+    expect(favourites(writes()).at(-1)).toEqual(['a', 'one', 'two'])
+  })
+
+  it('does not wait for the file when the page is left, and uses what it saw when the change was made', async () => {
+    const { persistence, requests, writes, laterReads, file, leave } = setUp([FILE])
+    const { draft, add } = person()
+    await persistence.load()
+    file.preferences = { ...START, favourites: ['a', 'there'] }
+    add('one')
+    persistence.save(draft)
+    await settle(20)
+    leave()
+    expect(favourites(writes())).toEqual([['a', 'there', 'one']])
+    expect(writes()[0].init.keepalive).toBe(true)
+    await settle()
+
+    // Before the file could be seen, there is only what this window wrote itself.
+    laterReads.push('silent')
+    add('two')
+    persistence.save(draft)
+    leave()
+    expect(favourites(writes()).at(-1)).toEqual(['a', 'there', 'one', 'two'])
+    await settle()
+
+    // The same while the file is being read for the write.
+    laterReads.push(null, 'silent')
+    add('three')
+    persistence.save(draft)
+    await settle(DELAY)
+    expect(writes()).toHaveLength(2)
+    leave()
+    expect(requests.at(-2).aborted).toBe(true)
+    expect(favourites(writes()).at(-1)).toEqual(['a', 'there', 'one', 'two', 'three'])
+    await settle(LONG)
+    expect(persistence.reason).toBeNull()
+    expect(writes()).toHaveLength(3)
+  })
+
+  it('does not take an old look for the newest', async () => {
+    const { persistence, requests, writes, laterReads, leave } = setUp([FILE])
+    const { draft, add } = person()
+    await persistence.load()
+    laterReads.push('silent')
+    add('one')
+    persistence.save(draft)
+    await settle(DELAY)
+    expect(favourites(writes())).toEqual([['a', 'one']])
+    requests[1].answer(FILE) // seen before the write, told after it
+    await settle()
+    laterReads.push('silent')
+    add('two')
+    persistence.save(draft)
+    leave()
+    expect(favourites(writes()).at(-1)).toEqual(['a', 'one', 'two'])
+  })
+
+  it('goes on from what this window knows when the file is gone or damaged', async () => {
+    for (const read of [[200, ENABLED], [200, { ...ENABLED, reason: 'stored_file_unusable' }]]) {
+      const { persistence, writes, laterReads } = setUp([FILE])
+      const { draft, add } = person()
+      await persistence.load()
+      laterReads.push(read, read)
+      add('one')
+      persistence.save(draft)
+      await settle(DELAY)
+      expect(writes()[0].body.preferences).toMatchObject({ mode: 'hydrology', favourites: ['a', 'one'] })
+      expect(persistence.reason).toBeNull()
+    }
+  })
+
+  it('takes everything to this browser when the workspace is gone', async () => {
+    for (const [write, read, reason] of [[409, null, 'no_user_workspace'], [200, [200, DISABLED], 'no_user_workspace'], [200, 404, null]]) {
+      const { persistence, writes, laterReads, storage } = setUp([FILE, write], { storage: memory(kept({ mode: 'overview', favourites: ['old'] })) })
+      const { draft, add } = person()
+      await persistence.load()
+      if (read) laterReads.push(read, read)
+      add('one')
+      persistence.save(draft)
+      await settle(DELAY)
+      expect(statusOf(persistence)).toEqual({ kind: 'browser', canWrite: true, reason })
+      expect(JSON.parse(storage.values.get(STORAGE_KEY)).preferences).toMatchObject({ mode: 'hydrology', favourites: ['a', 'one'] })
+      expect(writes()).toHaveLength(read ? 0 : 1)
+      add('two')
+      persistence.save(draft)
+      await settle(DELAY)
+      expect(JSON.parse(storage.values.get(STORAGE_KEY)).preferences.favourites).toEqual(['a', 'one', 'two'])
+    }
+  })
+
+  it('asks nothing for a Guest', async () => {
+    const { persistence, requests, leave } = setUp([FILE], { session: GUEST })
+    const { draft, add } = person()
+    await persistence.load()
+    add('one')
+    persistence.save(draft)
+    await settle(LONG)
+    persistence.save(draft)
+    leave()
+    expect(requests).toHaveLength(1)
+    expect(draft).not.toHaveBeenCalled()
   })
 })
 
@@ -629,7 +1030,8 @@ describe('the status', () => {
 
   it('knows its reasons', () => {
     expect(REASONS).toEqual([
-      'guest', 'key_required', 'refused', 'network', 'server_error', 'too_large', 'rejected', 'load_failed', 'stored_file_unusable', 'storage_unavailable',
+      'guest', 'key_required', 'refused', 'network', 'server_error', 'too_large', 'rejected', 'load_failed', 'no_user_workspace',
+      'stored_file_unusable', 'storage_unavailable',
     ])
   })
 
@@ -770,7 +1172,10 @@ describe('opening the page', () => {
     expect(state().mode).toBe('overview')
     expect(state().overrides).toEqual({ overview, hydrology: SAVED.overrides.hydrology })
     expect(writes()).toHaveLength(1)
-    expect(writes()[0].body.preferences).toMatchObject({ mode: 'overview', favourites: ['wells', 'municipios'], overrides: state().overrides })
+    // The mode was never theirs to choose, so the one they had stays stored. Of the mode on the screen both are.
+    expect(writes()[0].body.preferences).toMatchObject({
+      mode: 'hydrology', favourites: ['wells', 'municipios'], overrides: { hydrology: SAVED.overrides.hydrology, overview },
+    })
   })
 
   it('keeps the picture of a link when the answer comes late', async () => {
@@ -814,6 +1219,98 @@ describe('opening the page', () => {
     expect(state().favourites).toEqual(['wells']) // the answer has arrived
     expect(store.select.layers(state())).toEqual(picture)
     expect(state().camera).toEqual(CAMERA)
+  })
+
+  describe('and going on in it', () => {
+    const OWN = {
+      version: 1,
+      mode: 'hydrology',
+      overrides: {
+        overview: { layers: { barrios: { visible: true, opacity: 0.4 }, municipios: { visible: false } }, basemap: 'satellite' },
+        hydrology: { layers: { wells: { opacity: 0.9 } } },
+      },
+      filters: { area: { type: 'municipio', id: 'Ponce', name: 'Ponce' } },
+      time: { hazard: { from: '2026-01-01', to: null }, density: { from: '2024-01-01', to: '2024-12-31' }, rainfall: null },
+      camera: { center: [-67, 18.1], zoom: 11, bearing: 0, pitch: 0 },
+      favourites: ['wells'],
+      views: [{ id: 'view-1', name: 'Mine', savedAt: '2026-12-01T00:00:00.000Z', mode: 'overview', layers: { wells: { visible: true } } }],
+    }
+    const LINK = { search: `?view=v1.${encodeURIComponent('map=12/18.4/-66.1/0/0&layers=municipios:0.5&mode=overview')}` }
+    /** What a person finds when they open the page the next time. */
+    async function openedAgain({ file, fetchImpl }) {
+      const next = open([], { fetchImpl })
+      await next.loaded
+      expect(persistedState(next.state())).toMatchObject(file.preferences)
+      return next.state()
+    }
+
+    it('keeps the arrangement of a person who follows a link and moves the map there', async () => {
+      const page = open([[200, { ...ENABLED, preferences: OWN }]], LINK)
+      await page.loaded
+      page.store.actions.setCamera({ ...page.state().camera, zoom: 13 })
+      await settle(DELAY)
+      expect(page.writes()).toHaveLength(1)
+      const again = await openedAgain(page)
+      expect(again).toMatchObject({ ...OWN, camera: { center: [-66.1, 18.4], zoom: 13 } })
+      expect(again.overrides).toEqual(OWN.overrides)
+    })
+
+    it('keeps all of it when the answer came after the first click', async () => {
+      const page = open(['silent'])
+      await settle(2000)
+      page.store.actions.setLayerVisible('wells', true)
+      page.requests[0].answer([200, { ...ENABLED, preferences: OWN }])
+      await settle(DELAY)
+      expect(page.state()).toMatchObject({ mode: 'overview', filters: { area: null } }) // nothing jumps under the pointer
+      const again = await openedAgain(page)
+      const { overview } = OWN.overrides
+      expect(again).toMatchObject({ ...OWN, overrides: { ...OWN.overrides, overview: { ...overview, layers: { ...overview.layers, wells: { visible: true } } } } })
+    })
+
+    it('keeps what was done in every window', async () => {
+      const one = open([[200, { ...ENABLED, preferences: OWN }]])
+      const other = open([], { fetchImpl: one.fetchImpl })
+      await settle()
+      one.store.actions.setMode('hazards')
+      one.store.actions.saveView('From one')
+      await settle(DELAY)
+      other.store.actions.toggleFavourite('barrios')
+      other.store.actions.saveView('From the other')
+      await settle(DELAY)
+      one.store.actions.setAreaFilter(null)
+      await settle(20)
+      one.leave()
+      await settle()
+      const again = await openedAgain(one)
+      expect(again).toMatchObject({ mode: 'hazards', filters: { area: null }, favourites: ['wells', 'barrios'], overrides: OWN.overrides })
+      expect(again.views.map(({ name }) => name)).toEqual(['Mine', 'From one', 'From the other'])
+      expect(other.state()).toMatchObject({ mode: 'hydrology' }) // the other window goes on as it was
+    })
+  })
+
+  it('keeps the views that two windows save at the same moment, and shows them in the window that had to look twice', async () => {
+    const OWN = { version: 1, mode: 'hydrology', views: [{ id: 'view-1', name: 'Mine', savedAt: '2026-12-01T00:00:00.000Z', mode: 'overview', layers: {} }] }
+    const START = [200, { ...ENABLED, preferences: OWN }]
+    const one = open([START])
+    const other = open([], { fetchImpl: one.fetchImpl })
+    await settle()
+    one.laterReads.push(null, null, 'silent', 'silent')
+    one.store.actions.saveView('From one')
+    other.store.actions.saveView('From the other')
+    await settle(DELAY)
+    for (const look of one.requests.slice(-2)) look.answer(START)
+    await settle()
+
+    const names = (state) => state.views.map(({ name }) => name).sort()
+    expect(one.writes().map(({ body }) => body.based_on)).toEqual([null, null, 'save 1'])
+    expect(names(one.file.preferences)).toEqual(['From one', 'From the other', 'Mine'])
+    expect(names(other.state())).toEqual(['From one', 'From the other', 'Mine'])
+    // The other window learns of it with its next change.
+    one.store.actions.setMode('hazards')
+    await settle(DELAY)
+    expect(names(one.state())).toEqual(['From one', 'From the other', 'Mine'])
+    expect(names(one.file.preferences)).toEqual(['From one', 'From the other', 'Mine'])
+    expect(one.file.preferences.mode).toBe('hazards')
   })
 
   it('leaves the start as it is when nothing is stored', async () => {

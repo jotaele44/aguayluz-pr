@@ -146,6 +146,17 @@ describe('AssetMap pin panel — click', () => {
     }))
   })
 
+  it('opens the record the preview was stepped to from the preview button as well', () => {
+    const onSelect = vi.fn()
+    const { map } = renderMap({ data: { power_assets: [asset('ASSET_1', 80, PLANTA), asset('ASSET_2', 80, TANQUE)] }, onSelect })
+
+    move(map, 80)
+    fireEvent.click(screen.getByLabelText('Next location'))
+    fireEvent.click(screen.getByRole('button', { name: 'Open full panel' }))
+
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ recordId: 'ASSET_2' }))
+  })
+
   it('opens a service event, which has no page of its own, as the full panel', async () => {
     const { map } = renderMap({ data: { service_events: [event('EVT_1', 20)] } })
 

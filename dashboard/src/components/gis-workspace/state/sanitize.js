@@ -380,11 +380,13 @@ export function cleanView(index, raw, drop) {
 
 // ── The whole state ──
 
-// A state of another version may mean other things by the same words, so none of it is used.
+/** A state of another version may mean other things by the same words, so none of it is used. */
+export const isThisVersion = (raw) => raw?.version === undefined || raw.version === STATE_VERSION
+
 function readable(raw, drop) {
   if (raw === null || raw === undefined) return {}
   if (!isRecord(raw)) drop('state')
-  else if (raw.version === undefined || raw.version === STATE_VERSION) return raw
+  else if (isThisVersion(raw)) return raw
   else drop('version')
   return {}
 }

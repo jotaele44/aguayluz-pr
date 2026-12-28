@@ -8,11 +8,13 @@ import { namePoints } from './localBasemap.js'
 const placeOf = ({ geometry }) => geometry?.coordinates.slice(0, 2).join()
 
 // The record a person has to see first: inside the selected class, then with the highest value of the field the
-// registry names (the severity of an alert), then a critical one. Of two equal records it is the later one.
+// registry names (the severity of an alert), then a critical one. Of two equal records it is the later one. Most
+// layers name no such field, and their records can lie at one point all the same.
 function mostImportantFirst(layer, features) {
+  const topField = layer.stack?.topField
   const values = [
     ({ dimmed }) => !dimmed,
-    (properties) => properties[layer.stack.topField] ?? -Infinity,
+    (properties) => (topField ? properties[topField] ?? -Infinity : 0),
     (properties) => Boolean(properties.is_critical),
   ]
   const compare = (a, b) => values.map((value) => value(b.properties) - value(a.properties)).find(Boolean) ?? 0

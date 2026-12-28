@@ -2,10 +2,11 @@
 // network, no page, no map. Each change makes a new frozen snapshot, in which every part that says the same as before
 // is the same object as before.
 import { SIZE_RANGE } from '../registry/layers.js'
-import { freeze, share } from './immutable.js'
+import { SAVED, SHARED_KEYS, carry, freeId } from './carry.js'
+import { freeze, sameValue, share } from './immutable.js'
 import { bandOrder, registryIndex, selectorsFor } from './layerSettings.js'
 import {
-  DOCKS, DOCK_SIZES, LIMITS, PERSISTED_KEYS, cleanArea, cleanCamera, cleanDay, cleanOverride, cleanSettings, cleanView, cleanWindow,
+  DOCKS, DOCK_SIZES, PERSISTED_KEYS, cleanArea, cleanCamera, cleanDay, cleanOverride, cleanSettings, cleanView, cleanWindow,
   sanitize,
 } from './sanitize.js'
 
@@ -28,19 +29,13 @@ export function sameCamera(a, b) {
     && Math.min(turn, 360 - turn) <= 0.01 && near(a.pitch, b.pitch, 0.01)
 }
 
-// Lists of things a person saved, and how the ids in them begin.
-const SAVED = { customGroups: 'group', presets: 'preset', views: 'view' }
-
-function freeId(list, prefix) {
-  let number = list.length + 1
-  while (list.some(({ id }) => id === `${prefix}-${number}`)) number += 1
-  return `${prefix}-${number}`
-}
+const partsOf = (state, keys) => Object.fromEntries(keys.map((key) => [key, state[key]]))
 
 /**
- * `{ getState, subscribe, actions, select }` and three things for saving. `getRevision()` counts the changes a person
+ * `{ getState, getView, subscribe, actions, select }` and what saving needs. `getRevision()` counts the changes a person
  * made to what is saved. `quietly(run)` runs actions that are not such changes: the opening camera, a link that opens
- * the page. `complete(raw)`: see there. `initial` is a saved state or a part of one; `now()` gives the time in ms.
+ * the page. `load(raw)`, `complete(raw)` and `draft(stored)`: see there. `initial` is a saved state or a part of one;
+ * `now()` gives the time in ms.
  */
 export function createWorkspaceStore({ registry, initial, now = Date.now }) {
   const index = registryIndex(registry)
@@ -48,7 +43,13 @@ export function createWorkspaceStore({ registry, initial, now = Date.now }) {
   const listeners = new Set()
   let revision = 0
   let quiet = 0
-  let state = freeze({ ...sanitize(initial, registry).state, selection: null, group: null, mapOnly: false, statuses: {} })
+  const start = freeze(sanitize(initial, registry).state)
+  let state = freeze({ ...start, selection: null, group: null, mapOnly: false, statuses: {} })
+  // The saved parts as they would be without what the person changed since the last write. The difference between them
+  // and the state is what still has to be written, on top of `steps`.
+  let base = start
+  let steps = [] // see `commitWhole`
+  let links = [] // what links have shown so far, see `load`
 
   // A class of one subject means nothing for another, whatever changed the subject: a person, a mode, a preset.
   function groupAfter(next) {
@@ -62,9 +63,30 @@ export function createWorkspaceStore({ registry, initial, now = Date.now }) {
     const wanted = { ...state, ...change }
     const next = share(state, { ...wanted, group: groupAfter(wanted) })
     if (next === state) return
-    if (quiet === 0 && PERSISTED_KEYS.some((key) => next[key] !== state[key])) revision += 1
+    if (PERSISTED_KEYS.some((key) => next[key] !== state[key])) {
+      if (quiet === 0) revision += 1
+      else base = freeze(carry(base, state, next))
+    }
     state = freeze(next)
     for (const listener of [...listeners]) listener()
+  }
+
+  // A reset, a preset or a saved view is meant for the whole mode, also for what is stored and not on the screen, as
+  // after a link. So it is kept as a step that is done to what is stored too. `change` gives the new parts for a state.
+  function commitWhole(change) {
+    commit(change(state))
+    if (quiet === 0) addStep(change, base)
+  }
+  function addStep(change, before) {
+    base = freeze({ ...before, ...change(before) })
+    steps = [...steps, change]
+  }
+  const withSteps = (saved) => steps.reduce((parts, change) => ({ ...parts, ...change(parts) }), saved)
+
+  // Shows parts of what is stored. They are no change, whatever they replace, so `base` holds them as they are stored.
+  function takeOver(shown, stored) {
+    quietly(() => commit(shown))
+    base = freeze({ ...base, ...stored })
   }
 
   function quietly(run) {
@@ -84,8 +106,8 @@ export function createWorkspaceStore({ registry, initial, now = Date.now }) {
 
   // What equals the mode's declaration and what the registry does not know is taken out on the way, so an override is
   // always a difference.
-  function overridesWith(modeId, override) {
-    const { [modeId]: _old, ...others } = state.overrides
+  function overridesWith(modeId, override, overrides = state.overrides) {
+    const { [modeId]: _old, ...others } = overrides
     const kept = override && cleanOverride(index, modeId, override, ignore)
     return kept ? { ...others, [modeId]: kept } : others
   }
@@ -110,6 +132,9 @@ export function createWorkspaceStore({ registry, initial, now = Date.now }) {
       basemap: select.basemap(state),
     }
   }
+
+  /** Everything that decides what the map shows: `picture()`, and the camera, the filters and the time. */
+  const getView = () => ({ ...picture(), savedAt: timestamp(), camera: state.camera, filters: state.filters, time: state.time })
 
   // ── Saved things and docks ──
 
@@ -236,15 +261,17 @@ export function createWorkspaceStore({ registry, initial, now = Date.now }) {
 
     /** Back to what the mode declares: all of it, or one layer alone, which keeps its place in the order. */
     resetMode(modeId = state.mode, layerId) {
-      const own = state.overrides[modeId]
-      const { [layerId]: _reset, ...layers } = own?.layers ?? {}
-      commit({ overrides: overridesWith(modeId, layerId && own && { ...own, layers }) })
+      commitWhole(({ overrides }) => {
+        const own = overrides[modeId]
+        const { [layerId]: _reset, ...layers } = own?.layers ?? {}
+        return { overrides: overridesWith(modeId, layerId && own && { ...own, layers }, overrides) }
+      })
     },
 
     /** Back to the start in every mode. The camera, the mode, the selection and everything a person saved stay. */
     resetAll() {
       const { overrides, filters, time, panels, docks, rail } = sanitize(undefined, registry).state
-      commit({ overrides, filters, time, panels, docks, rail })
+      commitWhole(() => ({ overrides, filters, time, panels, docks, rail }))
     },
 
     setBasemap(basemapId) {
@@ -375,70 +402,116 @@ export function createWorkspaceStore({ registry, initial, now = Date.now }) {
       if (!preset) return false
       const mode = preset.mode ?? state.mode
       // A preset of the mode names layers only: basemap and order stay as the person has them.
-      commit({ mode, overrides: overridesWith(mode, { ...state.overrides[mode], isolated: undefined, ...preset }) })
+      commitWhole(({ overrides }) => (
+        { mode, overrides: overridesWith(mode, { ...overrides[mode], isolated: undefined, ...preset }, overrides) }
+      ))
       return true
     },
 
     removePreset: (presetId) => remove('presets', presetId),
 
-    /** By name: keeps everything that decides what the map shows, so also the camera, the filters and the time. */
-    saveView: (view) => put('views', typeof view === 'string' ? {
-      name: view, ...picture(), savedAt: timestamp(), camera: state.camera, filters: state.filters, time: state.time,
-    } : view),
+    /** By name: keeps what the map shows now (see `getView`). */
+    saveView: (view) => put('views', typeof view === 'string' ? { ...getView(), name: view } : view),
 
     /**
-     * Shows a saved view, by id, or a view that came with a link (urlState.js). A layer that the view does not list is
-     * hidden. A view without layers only moves the camera or switches the mode. False when there is nothing to show.
+     * Shows a saved view, by id, or a view that came with a link or a bookmark (urlState.js). A layer that the view does
+     * not list is hidden, or with `keepsOthers` left as it is. A view without layers moves the camera or switches the
+     * mode or the basemap. False when there is nothing to show.
      */
     applyView(target) {
-      const view = typeof target === 'string'
+      const isSaved = typeof target === 'string'
+      const view = isSaved
         ? state.views.find(({ id }) => id === target)
         : target && cleanView(index, { mode: state.mode, ...target }, ignore)
-      const arranged = typeof target === 'string' || target?.layers !== undefined
-      if (!view || !(arranged || view.camera || target.mode)) return false
-      const layers = Object.fromEntries([...index.layers.keys()].map((id) => [id, { visible: false, ...view.layers[id] }]))
-      commit({
-        mode: view.mode,
-        ...(arranged && { overrides: overridesWith(view.mode, { ...view, layers }), filters: view.filters, time: view.time }),
+      if (!view || !(isSaved || target.layers || view.camera || target.mode || target.basemap)) return false
+      if (quiet > 0) links = [...links, target]
+      const isWhole = isSaved || Boolean(target.layers && !target.keepsOthers)
+      const settingsOver = (own = { layers: {} }) => {
+        if (isWhole) return { ...view, layers: Object.fromEntries([...index.layers.keys()].map((id) => [id, { visible: false, ...view.layers[id] }])) }
+        const named = Object.entries(view.layers).map(([id, settings]) => [id, { ...own.layers[id], ...settings }])
+        return { ...own, layers: { ...own.layers, ...Object.fromEntries(named) }, ...(target.basemap && { basemap: view.basemap }) }
+      }
+      commitWhole(({ overrides }) => ({
+        overrides: overridesWith(view.mode, settingsOver(overrides[view.mode]), overrides),
+        ...((isWhole || target.mode) && { mode: view.mode }),
+        ...(isWhole && { filters: view.filters, time: view.time }),
         ...(view.camera && { camera: view.camera }),
-      })
+      }))
       return true
     },
 
     removeView: (viewId) => remove('views', viewId),
 
-    /** Takes over a saved state. That is not a change a person made. Returns the paths of what had to be left out. */
+    /**
+     * Shows another state, such as an older one. That is not a change a person made, so it is not saved by itself, but
+     * it is with the next one that is. Returns the paths of what had to be left out.
+     */
     replace(raw) {
-      const { state: saved, dropped } = sanitize(raw, registry)
-      quietly(() => commit(saved))
+      const { state: given, dropped } = sanitize(raw, registry)
+      const [before, shown] = [base, state]
+      quietly(() => commit(given))
+      addStep((parts) => carry(parts, shown, given), before)
       return dropped
     },
   }
 
   /**
+   * Takes over what is stored, when nobody has changed anything yet. What a link has shown meanwhile stays on top of it.
+   * Returns the paths of what had to be left out.
+   */
+  function load(raw) {
+    const { state: saved, dropped } = sanitize(raw, registry)
+    takeOver(saved, saved)
+    const followed = links
+    links = []
+    for (const view of followed) quietly(() => actions.applyView(view))
+    return dropped
+  }
+
+  // What the person saved in another window, or before the stored state arrived, joins what was saved here.
+  function join(saved) {
+    const joined = carry(saved, base, state)
+    takeOver(partsOf(joined, SHARED_KEYS), partsOf(saved, SHARED_KEYS))
+    return joined
+  }
+
+  /**
    * For a saved state that arrives after the first change. What is on the screen stays; what a person had saved and how
-   * they had arranged the other modes is added. Without it the next save would wipe that out.
+   * they had arranged the other modes is added. The rest of it stays where it is stored (see `draft`). Returns the paths
+   * of what had to be left out.
    */
   function complete(raw) {
-    const { state: saved, dropped } = sanitize(raw, registry)
-    const joined = Object.entries(SAVED).map(([key, prefix]) => {
-      const list = [...saved[key]]
-      for (const entry of state[key]) {
-        const taken = list.some(({ id }) => id === entry.id)
-        list.push(taken ? { ...entry, id: freeId(list, prefix) } : entry)
-      }
-      return [key, list.slice(0, LIMITS.saved)]
-    })
-    quietly(() => commit({
-      overrides: { ...saved.overrides, ...state.overrides },
-      favourites: [...new Set([...saved.favourites, ...state.favourites])],
-      ...Object.fromEntries(joined),
-    }))
+    const { state: given, dropped } = sanitize(raw, registry)
+    const saved = withSteps(given)
+    join(saved)
+    const unseen = Object.keys(saved.overrides).filter((id) => id !== state.mode && !state.overrides[id] && !base.overrides[id])
+    const overrides = partsOf(saved.overrides, unseen)
+    takeOver({ overrides: { ...state.overrides, ...overrides } }, { overrides: { ...base.overrides, ...overrides } })
     return dropped
+  }
+
+  /**
+   * What to write in place of `stored`, which is what is stored now, or null: that, with what the person changed here
+   * since the last write laid over it. So a write takes nothing away that this window does not show, or never knew of.
+   * `{ preferences, settle }`: `preferences` is `stored` itself when there is nothing to write; `settle()` has to be
+   * called once they are written.
+   */
+  function draft(stored) {
+    const saved = stored === null ? start : sanitize(stored, registry).state
+    const preferences = sanitize(join(withSteps(saved)), registry).state
+    const [from, to, written] = [base, state, steps]
+    return {
+      preferences: stored !== null && sameValue(preferences, saved) ? stored : preferences,
+      settle() {
+        steps = steps.filter((step) => !written.includes(step))
+        base = freeze(withSteps(carry(base, from, to)))
+      },
+    }
   }
 
   return {
     getState: () => state,
+    getView,
     subscribe(listener) {
       listeners.add(listener)
       return () => {
@@ -449,6 +522,8 @@ export function createWorkspaceStore({ registry, initial, now = Date.now }) {
     select,
     getRevision: () => revision,
     quietly,
+    load,
     complete,
+    draft,
   }
 }

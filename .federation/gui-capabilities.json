@@ -3257,6 +3257,7 @@
           "dashboard/src/lib/gis/printMap.js",
           "dashboard/src/lib/gis/externalLinks.js",
           "dashboard/src/components/gis-workspace/host/viewerBridge.jsx",
+          "dashboard/src/components/gis-workspace/host/viewHistory.js",
           "dashboard/src/components/gis-workspace/host/mapApi.js",
           "dashboard/src/components/gis-workspace/host/printView.js"
         ],
@@ -3278,6 +3279,7 @@
           "dashboard/src/lib/gis/gis.test.js",
           "dashboard/src/lib/gis/networkApi.test.js",
           "dashboard/src/components/SpatialToolsPanel.gis.test.jsx",
+          "dashboard/src/components/gis-workspace/host/viewHistory.test.js",
           "dashboard/src/components/gis-workspace/host/viewerBridge.test.jsx",
           "dashboard/src/components/gis-workspace/host/mapApi.test.js",
           "dashboard/src/components/gis-workspace/host/printView.test.js"
@@ -3364,12 +3366,14 @@
           "dashboard/src/components/gis-workspace/host/pointing.js",
           "dashboard/src/components/gis-workspace/host/printView.js",
           "dashboard/src/components/gis-workspace/host/viewerBridge.jsx",
+          "dashboard/src/components/gis-workspace/host/viewHistory.js",
           "dashboard/src/components/gis-workspace/messages.js",
           "dashboard/src/components/gis-workspace/registry/basemaps.js",
           "dashboard/src/components/gis-workspace/registry/classes.js",
           "dashboard/src/components/gis-workspace/registry/index.js",
           "dashboard/src/components/gis-workspace/registry/layerGroups.js",
           "dashboard/src/components/gis-workspace/registry/layers.js",
+          "dashboard/src/components/gis-workspace/registry/withheld.js",
           "dashboard/src/components/gis-workspace/registry/modes.js",
           "dashboard/src/components/gis-workspace/registry/panels.js",
           "dashboard/src/components/gis-workspace/registry/tools.js",
@@ -3422,11 +3426,13 @@
           "dashboard/src/components/gis-workspace/host/networkStatus.test.js",
           "dashboard/src/components/gis-workspace/host/pointing.test.js",
           "dashboard/src/components/gis-workspace/host/printView.test.js",
+          "dashboard/src/components/gis-workspace/host/viewHistory.test.js",
           "dashboard/src/components/gis-workspace/host/viewerBridge.test.jsx",
           "dashboard/src/components/gis-workspace/messages.test.jsx",
           "dashboard/src/components/gis-workspace/registry/classes.test.js",
           "dashboard/src/components/gis-workspace/registry/index.test.js",
           "dashboard/src/components/gis-workspace/registry/layers.test.js",
+          "dashboard/src/components/gis-workspace/registry/withheld.test.jsx",
           "dashboard/src/components/gis-workspace/shell.test.jsx",
           "dashboard/src/components/gis-workspace/state/WorkspaceProvider.test.jsx",
           "dashboard/src/components/gis-workspace/state/dates.test.js",
@@ -3469,6 +3475,7 @@
           "server/backend/gis_workspace_api.py:workspace_preferences",
           "src/aguayluz/gis_workspace.py:PreferencesError",
           "src/aguayluz/gis_workspace.py:parse_preferences",
+          "src/aguayluz/gis_workspace.py:parse_save",
           "src/aguayluz/gis_workspace.py:preferences_document",
           "src/aguayluz/gis_workspace.py:stored_preferences"
         ]
@@ -3481,6 +3488,7 @@
           "/map"
         ],
         "components": [
+          "dashboard/src/components/gis-workspace/state/carry.js",
           "dashboard/src/components/gis-workspace/state/persistence.js",
           "dashboard/src/components/gis-workspace/state/session.js",
           "dashboard/src/components/gis-workspace/state/WorkspaceProvider.jsx",
@@ -3499,6 +3507,7 @@
           "tests/test_gui_parity.py"
         ],
         "unit": [
+          "dashboard/src/components/gis-workspace/state/carry.test.js",
           "dashboard/src/components/gis-workspace/state/persistence.test.js",
           "dashboard/src/components/gis-workspace/state/session.test.js",
           "dashboard/src/pages/MapPage.test.jsx"

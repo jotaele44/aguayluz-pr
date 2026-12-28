@@ -46,8 +46,8 @@ const viewOf = (settings, entry, manifest) => ({
 
 /**
  * One layer with everything a panel needs: its settings in force (`select.layer`), its data (`createLayerReader` lists
- * the fields: `status`, `error`, `raw`, `features`, `unlocated`, `located`, `total`, `dataDate`, `retry`, …), `layer`,
- * its registry entry, and `manifest`, what the server knows about it, or null.
+ * the fields: `status`, `error`, `partial`, `raw`, `features`, `unlocated`, `located`, `total`, `totalInTime`,
+ * `dataDate`, `retry`, …), `layer`, its registry entry, and `manifest`, what the server knows about it, or null.
  *
  * The data of a layer that is switched off is read only for `{ load: true }`, for as long as that is asked.
  */

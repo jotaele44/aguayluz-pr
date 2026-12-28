@@ -6,6 +6,7 @@ import { LAYERS, classesFor } from './layers.js'
 import { MODES } from './modes.js'
 import { DOCKS, PANELS } from './panels.js'
 import { TOOLS } from './tools.js'
+import { WITHHELD_LAYERS } from './withheld.js'
 
 export { DEFAULT_BASEMAP } from './basemaps.js'
 export { SIZE_RANGE, classIdFor, classesFor, swatchFor } from './layers.js'
@@ -13,15 +14,50 @@ export { SIZE_RANGE, classIdFor, classesFor, swatchFor } from './layers.js'
 // Without a prototype: ids also come from stored files and links, and `byId['constructor']` must be nothing.
 const byId = (entries) => Object.assign(Object.create(null), Object.fromEntries(entries.map((entry) => [entry.id, entry])))
 
+// ── Without the layers of `WITHHELD_LAYERS` ──
+
+const isOffered = (id) => !WITHHELD_LAYERS.includes(id)
+const offered = (settings) => Object.fromEntries(Object.entries(settings).filter(([id]) => isOffered(id)))
+const shownBy = ({ layers }) => Object.keys(layers).filter((id) => layers[id].visible)
+
+// A set that lost a layer goes when all it has left is in another set too: under its name nothing of its own would show.
+function presetsLeft(presets) {
+  const left = presets.map((preset) => ({ ...preset, layers: offered(preset.layers) }))
+  const isOwn = (id, preset) => !left.some((other) => other !== preset && shownBy(other).includes(id))
+  return left.filter((preset, index) => (
+    shownBy(preset).length === shownBy(presets[index]).length || shownBy(preset).some((id) => isOwn(id, preset))
+  ))
+}
+
+function modeLeft(mode) {
+  const layers = offered(mode.layers)
+  const left = { ...mode, layers, order: mode.order && mode.order.filter(isOffered), terrain: Boolean(layers.hillshade?.visible) }
+  if (Object.keys(layers).length === Object.keys(mode.layers).length) return left
+  const { sourceLayerIds, caveatKeys } = mode.narrative
+  return {
+    ...left,
+    presets: presetsLeft(mode.presets),
+    narrative: {
+      ...mode.narrative,
+      sourceLayerIds: sourceLayerIds.filter(isOffered),
+      // The text of the mode still names the layers. A note with the name of a layer is about that layer alone.
+      caveatKeys: ['caveat.withheld', ...caveatKeys.filter((key) => isOffered(key.replace('caveat.', '')))],
+    },
+  }
+}
+
+const layers = LAYERS.filter(({ id }) => isOffered(id))
+const modes = MODES.map(modeLeft)
+
 /** Everything the workspace offers. Each list is in the order it is shown; layers are bottom to top. */
 export const REGISTRY = {
-  layers: LAYERS,
-  layerById: byId(LAYERS),
+  layers,
+  layerById: byId(layers),
   groups: LAYER_GROUPS,
-  modes: MODES,
-  modeById: byId(MODES),
+  modes,
+  modeById: byId(modes),
   basemaps: BASEMAPS,
-  tools: TOOLS,
+  tools: TOOLS.filter(({ layerId }) => !layerId || isOffered(layerId)),
   panels: PANELS,
 }
 

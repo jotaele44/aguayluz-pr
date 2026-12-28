@@ -22,7 +22,7 @@ import time
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -624,7 +624,11 @@ def workspace_preferences() -> JSONResponse:
 
 @router.post("/gis-workspace/preferences", dependencies=[Depends(legacy._require_key)])
 async def save_workspace_preferences(request: Request) -> JSONResponse:
-    """Replace the saved settings. The body is checked, stored and never logged or sent back."""
+    """Replace the saved settings. The body is checked, stored and never logged or sent back.
+
+    A body with ``based_on`` is stored only while that is still the ``saved_at`` of what is stored (null: nothing that
+    can be read). Otherwise the answer is 412, and the sender reads again and lays its change over what it finds.
+    """
     path = _preferences_path()
     if path is None:
         raise HTTPException(409, "There is no user workspace to save in.")
@@ -637,11 +641,13 @@ async def save_workspace_preferences(request: Request) -> JSONResponse:
         if len(body) > gw.MAX_PREFERENCES_BYTES:
             raise HTTPException(413, f"The settings are larger than {gw.MAX_PREFERENCES_BYTES} bytes.")
     try:
-        preferences = gw.parse_preferences(bytes(body))
+        preferences, based_on = gw.parse_save(bytes(body))
     except gw.PreferencesError as error:
         raise HTTPException(422, str(error)) from None
     try:
-        saved_at = await run_in_threadpool(_store_preferences, path, preferences)
+        saved_at = await run_in_threadpool(_store_preferences, path, preferences, based_on)
+    except _StoredSince:
+        raise HTTPException(412, "The saved settings have changed since they were read. Read them again.") from None
     except OSError as error:
         logger.warning("gis workspace: the settings could not be saved (%s)", type(error).__name__)
         raise HTTPException(500, "The settings could not be written. The ones saved before are unchanged.") from None
@@ -669,10 +675,40 @@ def _make_room(path: Path) -> None:
             place.rename(place.with_name(f"{place.name}.unusable-{time.time_ns()}"))
 
 
-def _store_preferences(path: Path, preferences: dict[str, Any]) -> str:
-    """Write beside the old file and swap, so that neither a reader nor a crash meets half a file."""
+class _StoredSince(Exception):
+    """Somebody saved after the sender of these settings had read."""
+
+
+def _saved_at(path: Path) -> str | None:
+    """When what is stored was saved, as a reader is told it: None for no file and for one that cannot be used."""
+    try:
+        return gw.stored_preferences(_stored_bytes(path))[1]
+    except (OSError, gw.PreferencesError):
+        return None
+
+
+def _later_than(stored: str | None) -> str:
+    """Now, and in any case later than ``stored``: two saves in one millisecond must not look like one."""
+    now = datetime.now(timezone.utc)
+    try:
+        before = datetime.fromisoformat(stored.replace("Z", "+00:00")) if stored else None
+        if before is not None and before.tzinfo is not None and now <= before:
+            now = (before + timedelta(milliseconds=1)).astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        pass  # a time that nobody can read, or the last one there is: the clock's time is as good as any
+    return now.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _store_preferences(path: Path, preferences: dict[str, Any], based_on: Any = gw.ANY_SAVED) -> str:
+    """Write beside the old file and swap, so that neither a reader nor a crash meets half a file.
+
+    ``based_on``: see ``gw.parse_save``. Looking and writing happen under one lock, so no save slips in between.
+    """
     with _preferences_lock:
-        saved_at = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        stored = _saved_at(path)
+        if based_on is not gw.ANY_SAVED and based_on != stored:
+            raise _StoredSince
+        saved_at = _later_than(stored)
         _make_room(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         handle, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")

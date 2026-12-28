@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { REGISTRY } from '../registry/index.js'
 import { createWorkspaceStore } from '../state/workspaceStore.js'
+import { outcomeOf } from './layerData.js'
 import { createLayerReader, remember } from './layerReader.js'
 
 const NOW = Date.UTC(2026, 11, 23, 18)
@@ -27,15 +28,15 @@ const record = (layer_id, more) => ({ layer_id, feature_count: 0, data_available
 const manifestWith = (...layers) => ({ status: 'ready', manifest: { layers }, error: null })
 const EVERYTHING = manifestWith(...REGISTRY.layers.map(({ id }) => record(id)))
 
-function setUp({ manifest = EVERYTHING, wanted = REGISTRY.layers.map(({ id }) => id), ...input } = {}) {
-  const store = createWorkspaceStore({ registry: REGISTRY, now: () => NOW })
-  const reader = createLayerReader(REGISTRY, { now: () => NOW })
+function setUp({ manifest = EVERYTHING, wanted = REGISTRY.layers.map(({ id }) => id), now = () => NOW, ...input } = {}) {
+  const store = createWorkspaceStore({ registry: REGISTRY, now })
+  const reader = createLayerReader(REGISTRY, { now })
   const retries = Object.fromEntries(REGISTRY.layers.map(({ id }) => [id, () => {}]))
   const read = (more = {}) => {
     const state = store.getState()
     return reader({
       layers: store.select.layers(state), mode: state.mode, time: state.time, area: state.filters.area, statuses: state.statuses,
-      answers: {}, failures: {}, fetching: new Set(), manifest, wanted: new Set(wanted), retryOf: (id) => retries[id],
+      answers: {}, failures: {}, damaged: new Set(), fetching: new Set(), manifest, wanted: new Set(wanted), retryOf: (id) => retries[id],
       ...input, ...more,
     })
   }
@@ -62,6 +63,44 @@ describe('the assets', () => {
     expect([after.located, after.total, after.unlocated.length]).toEqual([1, 2, 1])
     expect(after.features).toBe(before.features)
   })
+
+  it('say that some may be missing while their list cannot be read, and keep the number of the server', () => {
+    const { entry } = setUp({ manifest: manifestWith(record('power_assets', { feature_count: 7 })), answers: { assets: ASSETS } })
+    expect(entry('power_assets', { failures: { asset_rows: 'http_503' } }))
+      .toMatchObject({ status: 'ready', error: null, partial: 'http_503', located: 1, total: 7 })
+    const damaged = entry('power_assets', { answers: { assets: ASSETS, asset_rows: ROWS }, damaged: new Set(['asset_rows']) })
+    expect(damaged).toMatchObject({ status: 'ready', partial: 'unreadable', located: 1, total: 7 })
+    // Another layer of the same answers is not concerned, and neither is one that has nothing to show.
+    expect(entry('municipios', { failures: { asset_rows: 'http_503' }, answers: { municipios: MUNICIPIOS } }).partial).toBeNull()
+    expect(entry('power_assets', { answers: {}, failures: { assets: 'network', asset_rows: 'network' } })).toMatchObject({ status: 'error', partial: null })
+  })
+
+  it('are never fewer than the ones that were read', () => {
+    const { entry } = setUp({ manifest: manifestWith(record('power_assets', { feature_count: 0 })), answers: { assets: ASSETS } })
+    expect(entry('power_assets')).toMatchObject({ status: 'ready', located: 1, total: 1 })
+  })
+})
+
+describe('the aquifers', () => {
+  const outline = (polygon_id, group_key, disposition = 'RETAINED') => ({ ...area('', ''), properties: { polygon_id, group_key, disposition } })
+  const aquifers = collection(outline(1, 'HA730:114:main'), outline(2, 'HA730:114:main'), outline(3, 'HA730:114:vieques'), outline(4, 'HA730:999:main', 'NOT_AQUIFER'))
+
+  it('are counted by their records, not by their outlines', () => {
+    const { entry } = setUp({
+      manifest: manifestWith(record('aquifers', { feature_count: 159, located_count: 104, shape_count: 210 })), answers: { 'hydro:aquifers': aquifers },
+    })
+    const { features, located, total } = entry('aquifers')
+    expect([features.length, located, total]).toEqual([3, 2, 159])
+  })
+
+  it('count an outline without a record for itself', () => {
+    const [first, second] = [4711, 4712].map((id) => ({ ...area('', ''), properties: { id, kind: 'lake' } }))
+    const { entry } = setUp({
+      manifest: manifestWith(record('waterbodies', { feature_count: 2, shape_records: { exceptions: { 4711: null, 4712: null } } })),
+      answers: { 'hydro:waterbodies': collection(first, second) },
+    })
+    expect(entry('waterbodies')).toMatchObject({ located: 2, total: 2 })
+  })
 })
 
 describe('the events', () => {
@@ -72,6 +111,24 @@ describe('the events', () => {
     expect([ids(features, 'event_id'), ids(unlocated, 'event_id'), raw.length, located]).toEqual([['E1'], ['E2'], 2, 1])
     // The server sends the newest 500 only and the manifest knows how many there are.
     expect(total).toBe(26391)
+  })
+
+  // The server is asked for a little more than the dates (`windowReach`), so its own count is not the answer.
+  it('of the dates a person chose are counted when the server sent all of them, and are not known otherwise', () => {
+    const { entry, actions } = setUp({ manifest: manifestWith(record('service_events', { feature_count: 26391 })) })
+    actions.setTime('density', { from: '2026-12-01', to: '2026-12-31' })
+    const answer = { total: 742, offset: 0, items: EVENTS }
+    expect(entry('service_events', { answers: { events: answer, assets: ASSETS } }))
+      .toMatchObject({ status: 'ready', located: 1, total: 26391, totalInTime: null })
+    const days = EVENTS.map((event) => ({ ...event, source_ref: 'EPA SDWIS VIOLATION pwsid=PR1 violation_id=1' }))
+    const all = [...EVENTS, ...days, { ...days[0], event_id: 'E3', start_time: '2027-01-01T00:00:00Z' }]
+    // Midnight UTC of the first of December is the evening before for any source, and that day for these two.
+    expect(entry('service_events', { answers: { events: { total: 5, offset: 0, items: all }, assets: ASSETS } }))
+      .toMatchObject({ status: 'ready', total: 26391, totalInTime: 3, raw: { length: 5 } })
+    // Without chosen dates the answer is the list of the newest alone.
+    expect(entry('service_events', { answers: { events: EVENTS, assets: ASSETS } }).totalInTime).toBeNull()
+    const none = entry('service_events', { answers: { events: { total: 0, offset: 0, items: [] }, assets: ASSETS } })
+    expect(none).toMatchObject({ status: 'ready', features: [], located: 0, total: 26391, totalInTime: 0 })
   })
 
   it('cannot be shown when the assets failed', () => {
@@ -217,6 +274,51 @@ describe('filters', () => {
     expect(entries.hazard_alerts.raw).toHaveLength(3)
   })
 
+  describe('limit the Hazards mode by its own window', () => {
+    const row = (id, start_at, more) => alert(id, start_at, more).properties
+    const alerts = collection(alert('OLD', '2026-11-22T00:00:00Z'), alert('NEW', '2026-12-20T00:00:00Z'))
+    const inHazards = (input) => {
+      const all = setUp(input)
+      all.actions.setMode('hazards')
+      return all
+    }
+
+    it('which ends at the newest alert that has started, also at one without a place', () => {
+      const { read } = inHazards({ answers: { alerts } })
+      expect(read().time.hazard.to).toBe('2026-12-20T00:00:00.000Z')
+      const rows = [row('NEXT', '2026-12-29T00:00:00Z'), row('NOWHERE', '2026-12-23T10:30:00Z'), alerts.features[1].properties]
+      const { time, entries } = read({ answers: { alerts, alert_rows: rows } })
+      expect(time.hazard).toMatchObject({ from: '2026-11-23T10:30:00.000Z', to: '2026-12-23T10:30:00.000Z' })
+      expect(ids(entries.hazard_alerts.features, 'alert_id')).toEqual(['NEW'])
+      // The rows tell the date alone. They are only the newest ones, so they make no list of the alerts without a place.
+      expect(entries.hazard_alerts.unlocated).toEqual([])
+    })
+
+    it('for which an outage or an example says nothing', () => {
+      const rows = [row('OUTAGE', '2026-12-23T00:00:00Z', { event_type: 'water_outage' }), row('SEED', '2026-12-22T00:00:00Z', { source_ref: 'seed://1' })]
+      expect(inHazards({ answers: { alerts, alert_rows: rows } }).read().time.hazard.to).toBe('2026-12-20T00:00:00.000Z')
+    })
+
+    it('which may end too early while the newest rows cannot be read', () => {
+      const { entry, actions } = inHazards({ answers: { alerts }, failures: { alert_rows: 'http_500' } })
+      expect(entry('hazard_alerts')).toMatchObject({ status: 'ready', error: null, partial: 'http_500' })
+      actions.setTime('hazard', { from: '2026-12-01', to: null })
+      expect(entry('hazard_alerts').partial).toBeNull()
+    })
+
+    it('which moves on when an announced alert starts, and else stays the same object', () => {
+      let clock = NOW
+      const soon = '2026-12-23T19:30:00.000Z'
+      const { read } = inHazards({ now: () => clock, answers: { alerts, alert_rows: [row('SOON', soon)] } })
+      const before = read()
+      expect(before.time.hazard.to).toBe('2026-12-20T00:00:00.000Z')
+      clock += 60 * 60_000
+      expect(read()).toBe(before)
+      clock = Date.parse(soon)
+      expect(read().time.hazard.to).toBe(soon)
+    })
+  })
+
   it('follow the municipio chosen as the area', () => {
     const { actions, entry } = setUp({ answers: { assets: ASSETS, asset_rows: ROWS } })
     actions.setAreaFilter({ type: 'municipio', id: '72113', name: 'Ponce' })
@@ -265,6 +367,60 @@ describe('what did not change', () => {
     expect(after.features).not.toBe(before.features)
     expect(after.features.power_assets).toBe(after.entries.power_assets.features)
     expect(after.features.municipios).toBe(before.features.municipios)
+  })
+})
+
+describe('an answer with damage in it', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  const taken = (name, data) => outcomeOf(name, { data, error: null })
+  const GOOD = point(POWER)
+
+  it.each([
+    ['assets', null], ['assets', []], ['assets', { type: 'FeatureCollection' }], ['assets', { features: null }], ['assets', 'x'],
+    ['asset_rows', null], ['asset_rows', { items: 5 }], ['alert_rows', { items: [] }],
+    ['events', { total: 2 }], ['events', null], ['drought', { quality: null }], ['rainfall', { items: 'none' }],
+    ['event_density', {}], ['event_density', { by_geoid: null }], ['hydro:well', { hello: 1 }], ['alerts', 7],
+  ])('is a failed read when it is not what was asked for: %s, %j', (name, data) => {
+    expect(taken(name, data)).toEqual({ answer: undefined, reason: 'unreadable', isDamaged: false })
+  })
+
+  it('is taken as it is when nothing is wrong with it', () => {
+    for (const [name, data] of [['assets', ASSETS], ['asset_rows', ROWS], ['events', EVENTS], ['events', { total: 2, items: EVENTS }], ['event_density', { by_geoid: {} }]]) {
+      expect(taken(name, data)).toEqual({ answer: data, reason: null, isDamaged: false })
+      expect(taken(name, data).answer).toBe(data)
+    }
+    expect(outcomeOf('assets', { data: undefined, error: null })).toEqual({ answer: undefined, reason: null, isDamaged: false })
+    expect(outcomeOf('assets', { data: ASSETS, error: new Error('HTTP 502 from /assets.geojson') })).toEqual({ answer: ASSETS, reason: 'http_502', isDamaged: false })
+  })
+
+  it('loses the entries that are no records, and says so', () => {
+    const file = collection(GOOD, null, { type: 'Feature' }, { type: 'Feature', geometry: null, properties: null }, 5)
+    const { answer, isDamaged } = taken('assets', file)
+    expect([answer.features, isDamaged]).toEqual([[GOOD], true])
+    expect(taken('assets', file).answer).toBe(answer)
+    expect(taken('events', { total: 3, items: [null, EVENTS[0], 5] })).toMatchObject({ answer: { total: 3, items: [EVENTS[0]] }, isDamaged: true })
+    expect(taken('asset_rows', [null, POWER])).toMatchObject({ answer: [POWER], isDamaged: true })
+  })
+
+  it('keeps a record whose place cannot be read as one without a place', () => {
+    const properties = { asset_id: 'A9', asset_type: 'power' }
+    const broken = [{ type: 'Feature', properties }, { type: 'Feature', geometry: { type: 'Point', coordinates: ['a', null] }, properties: { ...properties, asset_id: 'A8' } }]
+    const { answer, isDamaged } = taken('assets', collection(GOOD, ...broken))
+    expect(isDamaged).toBe(false)
+    const { entry } = setUp({ answers: { assets: answer, asset_rows: [POWER, properties] } })
+    const { features, unlocated, located, total } = entry('power_assets')
+    expect([ids(features, 'asset_id'), ids(unlocated, 'asset_id'), located, total]).toEqual([['A1'], ['A9', 'A8'], 1, 3])
+  })
+
+  it('ends only its own layer, however strange it is, and is told once', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const strange = { ...EVENTS[0], linked_asset_ids: 'A1' }
+    const { entry, read } = setUp({ answers: { assets: ASSETS, asset_rows: ROWS, events: [strange] } })
+    expect(entry('service_events')).toMatchObject({ status: 'error', error: 'unreadable', features: [], located: null, total: null })
+    expect(entry('service_events').retry).toBeTypeOf('function')
+    expect(read().entries.power_assets).toMatchObject({ status: 'ready', located: 1 })
+    expect(errors).toHaveBeenCalledTimes(1)
   })
 })
 

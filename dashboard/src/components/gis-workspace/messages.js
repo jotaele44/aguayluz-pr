@@ -17,6 +17,24 @@ const TEXTS = {
     'This map link could not be read. The map shows your own view.',
     'No se pudo leer este enlace del mapa. El mapa muestra tu propia vista.',
   ],
+  'map.link_cut': [
+    'This map link is not complete. The map shows what is left of it.',
+    'Este enlace del mapa no está completo. El mapa muestra lo que queda de él.',
+  ],
+  // Said at the first change a person makes in the view of a link.
+  'map.link_left': [
+    'This view came from a link. It is not saved as your map, and a reload will not bring it back. Go back to open the link again.',
+    'Esta vista vino de un enlace. No se guarda como tu mapa, y recargar la página no la trae de vuelta. Vuelve atrás para abrir el enlace otra vez.',
+  ],
+  // A link or a bookmark from another version of the page. The names are those that it uses itself.
+  'map.partly_known': [
+    'This view also names something that this map does not have: {names}. The rest is shown.',
+    'Esta vista también nombra algo que este mapa no tiene: {names}. Se muestra lo demás.',
+  ],
+  'map.settings_partly_known': [
+    'Your saved map settings also name something that this map does not have: {names}. The rest is as you left it.',
+    'Tus ajustes guardados del mapa también nombran algo que este mapa no tiene: {names}. Lo demás está como lo dejaste.',
+  ],
   // The names of the engine's own parts.
   'map.canvas': ['Interactive map', 'Mapa interactivo'],
   'map.zoom_in': ['Zoom in', 'Acercar'],
@@ -37,8 +55,10 @@ const TEXTS = {
   // Codes of the layer runtime, see `reasonText`.
   'reason.network': ['The source did not answer.', 'La fuente no respondió.'],
   'reason.http': ['The source answered with error {status}.', 'La fuente respondió con el error {status}.'],
+  'reason.unreadable': ['The answer of the source could not be read.', 'No se pudo leer la respuesta de la fuente.'],
   'reason.not_drawn': ['The map could not draw this layer.', 'El mapa no pudo dibujar esta capa.'],
   'reason.offline': ['This saved copy does not include this data.', 'Esta copia guardada no incluye estos datos.'],
+  'status.partial': ['Part of this data is missing. {reason}', 'Falta parte de estos datos. {reason}'],
   'status.computed': ['COMPUTED', 'CALCULADO'],
   'status.display_only': ['display only', 'solo para ver'],
 
@@ -143,6 +163,7 @@ const TEXTS = {
   'class.power.natural_gas': ['Natural gas plant', 'Planta de gas natural'],
   'class.power.fuel_oil': ['Fuel oil plant', 'Planta de petróleo'],
   'class.power.coal': ['Coal plant', 'Planta de carbón'],
+  'class.power.fuel_oil_gas': ['Fuel oil and gas plant', 'Planta de petróleo y gas'],
   'class.power.solar': ['Solar plant', 'Planta solar'],
   'class.power.other': ['Other power assets', 'Otros activos eléctricos'],
   'class.water.waterworks': ['Waterworks', 'Instalación de acueducto'],
@@ -360,6 +381,10 @@ const TEXTS = {
   ],
 
   // ── Notes of the modes: what each one cannot show ──
+  'caveat.withheld': [
+    'The positions of some facilities are kept back. Their layers are not on the map, also where this text names them.',
+    'Las posiciones de algunas instalaciones se reservan. Sus capas no están en el mapa, aunque este texto las nombre.',
+  ],
   'caveat.unlocated': [
     'Records without a location are not on the map. Each layer says how many it shows out of its total.',
     'Los registros sin ubicación no están en el mapa. Cada capa dice cuántos muestra de su total.',
@@ -478,6 +503,10 @@ const TEXTS = {
     'The server did not answer when the page opened. What you saved there is not shown, and changes stay in this browser. Reload the page to try again.',
     'El servidor no respondió al abrir la página. Lo que guardaste allí no se muestra y los cambios se quedan en este navegador. Recarga la página para intentarlo otra vez.',
   ],
+  'saving.no_user_workspace': [
+    'This server has no user workspace. Your changes are saved in this browser only.',
+    'Este servidor no tiene un espacio de usuario. Tus cambios se guardan solo en este navegador.',
+  ],
   'saving.stored_file_unusable': [
     'What was saved cannot be read. Your next change replaces it.',
     'Lo guardado no se puede leer. Tu próximo cambio lo reemplaza.',
@@ -538,6 +567,12 @@ export function t(key, vars = {}, lang = pageLanguage()) {
     if (value === undefined || value === null) return whole
     return typeof value === 'number' ? numbers[lang].format(value) : String(value)
   })
+}
+
+/** Names out of a link or a file, for a text. Anybody can write a link, so it shows three at most and cuts the long ones. */
+export function namesText(names) {
+  const shown = names.slice(0, 3).map((name) => (name.length > 40 ? `${name.slice(0, 40)}…` : name))
+  return [...shown, ...(names.length > 3 ? ['…'] : [])].join(', ')
 }
 
 /**

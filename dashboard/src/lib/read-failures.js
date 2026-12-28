@@ -1,32 +1,26 @@
-// Why the last read of an address failed. Many readers of the API answer a failed read with an empty list, which lets
-// a page go on, but an empty list says "there is nothing". Whoever has to tell the two apart, such as the map, asks
-// here.
-//
-// A reason is a code: `network` (no answer), `http_<status>`, or `offline` (the saved copy of the app was made without
-// this data). It has a module of its own, because tests replace parts of the API modules.
-
-const failures = new Map()
-
-/** The outcome of a read; without a reason it went well. */
-export function noteRead(path, reason = null) {
-  if (reason) failures.set(path, { reason, at: Date.now() })
-  else failures.delete(path)
-}
+// What a failed read of the API means for whoever asked. It has a module of its own, because tests replace parts of the
+// API modules.
 
 /**
- * The code of the failure, or null when the last read of this address went well or there was none. `until`, a time in
- * ms, leaves out a later failure: that one says nothing about an answer somebody has had since then.
+ * The last argument of a reader that answers a failed read with an empty list, which lets a page go on: with it the
+ * reader throws. A read whose answer is kept under a query key that several pages share needs it: an empty list in that
+ * place would tell each of them, the map included, that there is nothing.
  */
-export function readFailure(path, until = Infinity) {
-  const failure = failures.get(path)
-  return failure && failure.at <= until ? failure.reason : null
-}
+export const REQUIRED = Object.freeze({ required: true })
 
-/** The code for an error thrown by one of the readers. */
+/** An answer that came and is not what was asked for: a failed read like any other. */
+export const unreadable = (what) => Object.assign(new Error(`The answer to ${what} is not readable`), { reason: 'unreadable' })
+
+/**
+ * The code for an error thrown by one of the readers: `network` (no answer), `http_<status>`, `unreadable` (an answer
+ * that is not what it should be), `offline` (the saved copy of the app was made without this data), or the `reason`
+ * that the error brings along.
+ */
 export function reasonOf(error) {
   if (error?.reason) return error.reason
   const message = String(error?.message ?? error ?? '')
   const [, status] = /\bHTTP (\d{3})\b/.exec(message) ?? []
   if (status) return `http_${status}`
+  if (error instanceof SyntaxError || message.includes('returned invalid JSON')) return 'unreadable'
   return message.startsWith('Offline snapshot') ? 'offline' : 'network'
 }

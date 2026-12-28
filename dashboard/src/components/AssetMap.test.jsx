@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('maplibre-gl', async () => ({
@@ -11,6 +11,7 @@ vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url', () => ({ default: 
 
 import { at } from '@/test/engineMap'
 import { alert, asset, event, municipio } from '@/test/records'
+import { MIN_ZOOM } from '@/components/gis-workspace/host/extent'
 import { callsOf, click, move, renderMap } from '@/test/renderMap'
 
 const VIEW = { center: [-66.5, 18.2], zoom: 11, bearing: 20, pitch: 40 }
@@ -83,6 +84,17 @@ describe('AssetMap — the start', () => {
     expect(map.canvas).toHaveAccessibleName('Mapa interactivo')
   })
 
+  it('cannot be zoomed out further than the whole of Puerto Rico needs', () => {
+    expect(renderMap().map.options.minZoom).toBe(MIN_ZOOM)
+  })
+
+  it('calls the map by its new name when the page changes its language', async () => {
+    const { map } = renderMap()
+    expect(map.canvas).toHaveAccessibleName('Interactive map')
+    document.documentElement.lang = 'es-PR'
+    await waitFor(() => expect(map.canvas).toHaveAccessibleName('Mapa interactivo'))
+  })
+
   it('leaves the page alive when a map without a context cannot be taken down', () => {
     const { map, unmount } = renderMap()
     map.remove = () => { throw new Error('no context') }
@@ -99,7 +111,27 @@ describe('AssetMap — the camera', () => {
 
     act(() => map.jumpTo(VIEW))
     act(() => map.fire('moveend', {}))
-    expect(onCamera.mock.calls).toEqual([[VIEW]])
+    expect(onCamera.mock.calls).toEqual([[VIEW, null]])
+  })
+
+  it('says which command brought it there, and blames no command for another move', () => {
+    const onCamera = vi.fn()
+    const { map, update } = renderMap({ onCamera })
+    // The map is still going on after the person let go of it.
+    map.stop = () => {
+      map.stop = () => {}
+      map.jumpTo(VIEW)
+    }
+    const flight = { type: 'flyTo', center: [20, 10] }
+    update({ cameraCommand: flight })
+    expect(onCamera.mock.calls).toEqual([[VIEW, null], [{ ...VIEW, center: [20, 10], zoom: 14 }, flight]])
+    onCamera.mockClear()
+
+    act(() => map.jumpTo(VIEW))
+    // It leads to where the map is, so there is nothing to report.
+    update({ cameraCommand: { type: 'restore', camera: VIEW } })
+    act(() => map.jumpTo({ ...VIEW, zoom: 9 }))
+    expect(onCamera.mock.calls).toEqual([[VIEW, null], [{ ...VIEW, zoom: 9 }, null]])
   })
 
   it('carries out each command once, as soon as there is a map, and after the layers', () => {
@@ -133,6 +165,26 @@ describe('AssetMap — what others may ask', () => {
     expect(api()).toMatchObject({ canBack: false, canForward: true })
 
     expect(api().pickAt([200, 100]).map(({ kind, recordId }) => [kind, recordId])).toEqual([['pin', 'ASSET_1'], ['municipio', '72113']])
+  })
+
+  it('lets a panel offer a layer to the engine once more that it refused', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const [onApi, onStatus] = [vi.fn(), vi.fn()]
+    const { map } = renderMap({ load: false, onApi, onStatus, data: { power_assets: [asset('ASSET_1', 20)] } })
+    const { addLayer } = map
+    map.addLayer = (layer, before) => {
+      if (layer.id !== 'power_assets-dot') return addLayer.call(map, layer, before)
+      map.addLayer = addLayer
+      throw new Error('out of memory')
+    }
+    act(() => map.load())
+    expect(map.getLayer('power_assets-dot')).toBeUndefined()
+    expect(onStatus).toHaveBeenLastCalledWith('power_assets', { state: 'error', reason: 'not_drawn' })
+
+    act(() => onApi.mock.lastCall[0].redraw('power_assets'))
+    expect(map.getLayer('power_assets-dot').layout.visibility).toBe('visible')
+    expect(onStatus).toHaveBeenLastCalledWith('power_assets', { state: 'ready' })
+    console.error.mockRestore()
   })
 
   it('follows the pointer without drawing anything again', () => {
@@ -215,13 +267,54 @@ describe('AssetMap — the list of layers', () => {
 })
 
 describe('AssetMap — spatial tools', () => {
-  it('count the records of the layers that are shown', async () => {
+  // The controls of the shared viewer are longer than the free part of the map in most windows.
+  it('come first where they open, before the controls of the viewer', () => {
+    renderMap()
+    fireEvent.click(screen.getByRole('button', { name: 'Spatial tools' }))
+    const [tool, viewer] = ['Buffer', 'Save view to URL'].map((name) => screen.getByRole('button', { name }))
+    expect(tool.compareDocumentPosition(viewer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('count the events in reach', async () => {
     const { map } = renderMap({ data: { service_events: [event('EVT_1', 20), event('EVT_2', 20.001)] } })
     fireEvent.click(screen.getByRole('button', { name: 'Spatial tools' }))
     fireEvent.click(screen.getByRole('button', { name: 'Buffer' }))
     fireEvent.change(screen.getByLabelText('Spatial target layer'), { target: { value: 'Events' } })
     await click(map, 20)
     expect(screen.getByText(/2 (events|features|records|points)/i)).toBeInTheDocument()
+  })
+
+  it('leave out the assets of a layer that is switched off', async () => {
+    const { map, store } = renderMap({ data: { power_assets: [asset('ASSET_1', 20)], water_infrastructure: [asset('ASSET_2', 20.001)] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Spatial tools' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Buffer' }))
+    await click(map, 20)
+    expect(screen.getByText(/2 (assets|features|records|points)/i)).toBeInTheDocument()
+    act(() => store.actions.setLayerVisible('power_assets', false))
+    expect(screen.getByText(/1 (asset|feature|record|point)/i)).toBeInTheDocument()
+  })
+
+  it('ask the server about the layers that are switched on, and about no other', async () => {
+    const ask = vi.fn(() => new Promise(() => {}))
+    vi.stubGlobal('fetch', ask)
+    const { map, store } = renderMap()
+    act(() => store.actions.hideAll())
+    act(() => store.actions.showAll(['power_assets', 'river_gauges', 'wells']))
+    fireEvent.click(screen.getByRole('button', { name: 'Spatial tools' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Identify' }))
+    await click(map, 20)
+    const [question] = ask.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('/gis/identify'))
+    // Wells are not in the list of the server.
+    expect(new URLSearchParams(question.split('?')[1]).get('layers').split(',').sort()).toEqual(['power_assets', 'river_gauges'])
+  })
+
+  it('find the alerts of both layers', async () => {
+    const { map } = renderMap({ data: { hazard_alerts: [alert('A1', 20)], other_alerts: [alert('A2', 20.001)] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Spatial tools' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Buffer' }))
+    fireEvent.change(screen.getByLabelText('Spatial target layer'), { target: { value: 'Alerts' } })
+    await click(map, 20)
+    expect(screen.getByText(/2 (alerts|features|records|points)/i)).toBeInTheDocument()
   })
 
   it('can be closed where they cover the button that opened them', () => {

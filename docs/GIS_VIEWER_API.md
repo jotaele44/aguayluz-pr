@@ -73,7 +73,10 @@ Open **Spatial tools** on the Map page:
 
 - **Map:** search, home/back/forward extent, Shift-drag zoom to box, scale bar, cursor
   coordinates, opacity for each layer that is switched on, save view to URL, named
-  bookmarks, and print to PNG with a JSON sidecar.
+  bookmarks, and print to PNG with a JSON sidecar. A link shows what it names and saves
+  nothing; it stays in the address until the first change after it. A bookmark brings back
+  the whole view it was saved with. One from before the workspace only switches on the
+  layers it names and moves the map.
 - **Area, Identify, Polygon query** (with export), plus the existing Measure, Buffer and Nearest.
 - **Dependencies:** click an asset; choose "What it depends on" or "What depends on it".
 - **Scenario:** click assets to mark them out of service, then run.
@@ -184,6 +187,13 @@ field how many layers fill it.
 - `temporal_extent` and `last_refresh` repeat what the data says. A date without a time is that day in
   Puerto Rico, not midnight UTC. A time without a zone is UTC. A gauge time in the year 0001 means that
   there was no reading.
+- Two import scripts write a day as midnight UTC: `scripts/ingest_sdwis_violations.py` and
+  `scripts/ingest_osha.py`, which is most service events and most alerts. The routes pass that on as it
+  is stored, and `since` and `until` of `/events` and `/municipios/event_density` compare the instant.
+  The map reads such a value as the day (`recordDate` in
+  `dashboard/src/components/gis-workspace/state/dates.js`): it asks `/events` from the first midnight UTC
+  of the chosen dates and filters the answer again, and it works out the count per municipio from three
+  answers of `/municipios/event_density`.
 - `last_refresh` is when the data was fetched, not how old it is. The list of PRASA facilities is from
   May 2020, and the wetlands were mapped largely from images of the 1980s (`vintage` in
   `config/hydro_inventory_sources.v1.json`).
@@ -195,6 +205,12 @@ field how many layers fill it.
   exportable, and it is `PUBLIC` only where a cited file shows that its sources are public. That this
   server answers without a key proves nothing about them.
 
+### Taking layers off the map
+
+`dashboard/src/components/gis-workspace/registry/withheld.js` holds a list of layer names. A layer in that
+list is offered nowhere on the map, and a link, a bookmark or a saved view that names it says so. The list
+is empty. It changes the map only: the routes and the other pages still give out the same records.
+
 ### Saved settings
 
 The settings are kept in `preferences/gis-workspace.json` in the user workspace, which is the folder
@@ -202,15 +218,25 @@ The settings are kept in `preferences/gis-workspace.json` in the user workspace,
 `enabled: false` with the reason `no_user_workspace`.
 
 `POST` takes `{"contract_version": "aguayluz.gis-workspace-preferences/1.0", "preferences": {"version": 1, …}}`
-and answers with `enabled` and `saved_at`. It refuses:
+and answers with `enabled` and `saved_at`. A third key, `based_on`, may say which file the save was worked
+out from: the `saved_at` that the last `GET` or `POST` gave, or `null` for "no file yet". It refuses:
 
 | Status | When |
 |---|---|
 | 401 | An API key is set and the request does not carry it. |
 | 409 | There is no user workspace. |
+| 412 | `based_on` is given and the stored file is no longer that one. Read it again. |
 | 413 | The body is larger than 256 KiB. It is refused while it is being read. |
-| 422 | It is not sent as `application/json`, is not valid JSON in UTF-8, holds `NaN`, `Infinity` or a number the browser would read as `Infinity`, is nested more than 8 levels deep, has an unknown top-level key or another version. |
+| 422 | It is not sent as `application/json`, is not valid JSON in UTF-8, holds `NaN`, `Infinity` or a number the browser would read as `Infinity`, is nested more than 8 levels deep, has an unknown top-level key or another version, or `based_on` is neither a text nor `null`. |
 | 500 | The file could not be written. |
+
+A save replaces the whole file. The dashboard reads the file again before each save and changes only what
+the person changed, so two open windows keep each other's choices. It names the file it read in `based_on`:
+of two saves in the same moment the server takes one and refuses the other with 412, and the refused window
+reads again and brings its change into the newer file. After three refusals it reports that the save failed
+and tries with the next change. No two saves get the same `saved_at`. A save without `based_on` replaces
+whatever is stored, as before; the dashboard sends such a save only when a whole state replaces the file,
+and when the page is left, where there is no time to read again.
 
 After a refusal the settings saved before are unchanged. The body is never logged and never sent
 back. The file is for layout and view choices only; the server checks the names of its top-level

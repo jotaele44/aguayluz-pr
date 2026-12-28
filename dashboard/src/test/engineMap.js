@@ -110,6 +110,9 @@ export class EngineMap extends StrictMap {
     this.fire('moveend', {})
   }
 
+  /** Ends a move. Here each one arrives at once. */
+  stop() {}
+
   easeTo(options) {
     super.easeTo(options)
     this.arrive(options)
@@ -128,7 +131,7 @@ export class EngineMap extends StrictMap {
   fitBounds(bounds, options) {
     this.change('fitBounds', bounds, options)
     const [[west, south], [east, north]] = bounds
-    this.arrive({ center: [(west + east) / 2, (south + north) / 2] })
+    this.arrive({ ...options, center: [(west + east) / 2, (south + north) / 2] })
   }
 
   // ── The pointer ──

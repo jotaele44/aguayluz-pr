@@ -1,6 +1,7 @@
 // Dates as the workspace reads them (build contract, section 15). A value with a time and a zone is an instant. A
 // value with only a date is that whole day in Puerto Rico: read as midnight UTC it would show the day before.
-// Nothing here fills in a month, a day or a time that the record does not give.
+// Nothing here fills in a month, a day or a time that the record does not give. A date of a record is read with
+// `recordDate`, `recordDateValue` or `recordDateLabel`: two sources write their days as midnight UTC.
 
 export const HAZARD_DAYS = 30
 
@@ -56,7 +57,28 @@ export function readDate(value) {
 /** True for a calendar day alone, 'YYYY-MM-DD'. */
 export const isDay = (value) => /^\d{4}-\d\d-\d\d$/.test(value) && readDate(value) !== null
 
-const fieldOf = (record, field) => (record?.properties ?? record)?.[field]
+// ── Dates of records ──
+// Two import scripts get a day without a time and write it as midnight UTC: EPA's water-quality violations and OSHA's
+// inspections, which are most events and most alerts. Read as an instant that is the evening before in Puerto Rico, and
+// what began on the first of a month falls into the month before. Any other source that writes midnight UTC means it:
+// many a weather warning begins at 8 PM in Puerto Rico. This is the one place that knows the rule.
+const GIVES_DAYS = /^(?:EPA SDWIS VIOLATION|OSHA ENFORCEMENT)\b/
+const MIDNIGHT_UTC = /T00:00:00(?:\.0+)?Z$/i
+
+/**
+ * What a record says in a date field, as its source means it: for `readDate`, `dateLabel`, `windowTest` and
+ * `dateStanding`. `record` is a feature or its properties. Whoever reads a date of a record starts here, never at the
+ * stored value.
+ */
+export function recordDateValue(record, field) {
+  const properties = record?.properties ?? record
+  const value = properties?.[field]
+  if (typeof value !== 'string' || !GIVES_DAYS.test(properties.source_ref)) return value
+  return value.trim().replace(MIDNIGHT_UTC, '')
+}
+
+/** `readDate` for a date field of a record. */
+export const recordDate = (record, field) => readDate(recordDateValue(record, field))
 
 // ── Time windows ──
 // A window is `{ from, to }`, each end a day or an instant, or null for "no limit on this side"; without any limit it is
@@ -75,7 +97,7 @@ export function windowBounds(window) {
 export function hazardWindow(records, { now, field = 'start_at', days = HAZARD_DAYS }) {
   let newest = null
   for (const record of records ?? []) {
-    const date = readDate(fieldOf(record, field))
+    const date = recordDate(record, field)
     if (date && date.start <= Number(now) && (newest === null || date.start > newest.start)) newest = date
   }
   if (newest === null) return null
@@ -84,9 +106,12 @@ export function hazardWindow(records, { now, field = 'start_at', days = HAZARD_D
     : { from: addDays(newest.day, 1 - days), to: newest.day, announced: true }
 }
 
-/** The time settings in force: what a person chose, or else the mode's own window. Only Hazards has one. */
+/** Whether the mode's own window is in force. Only Hazards has one, and a window that a person chose replaces it. */
+export const hasOwnWindow = ({ mode, time }) => mode === 'hazards' && !time.hazard
+
+/** The time settings in force: what a person chose, or else the mode's own window. */
 export function effectiveTime({ mode, time }, { alerts, now }) {
-  return { ...time, hazard: time.hazard ?? (mode === 'hazards' ? hazardWindow(alerts, { now }) : null) }
+  return hasOwnWindow({ mode, time }) ? { ...time, hazard: hazardWindow(alerts, { now }) } : { ...time }
 }
 
 /**
@@ -113,15 +138,50 @@ export function dateStanding(value, { window = null, now }) {
 /** How many records stand where, `{ inside, announced, outside, undated }`. The four add up to all records. */
 export function tallyDates(records, { window = null, now, field = 'start_at' }) {
   const tally = { inside: 0, announced: 0, outside: 0, undated: 0 }
-  for (const record of records) tally[dateStanding(fieldOf(record, field), { window, now })] += 1
+  for (const record of records) tally[dateStanding(recordDateValue(record, field), { window, now })] += 1
   return tally
 }
 
-/** The window for a server that compares instants: whole days become their first and last moment. */
+// ── Windows for the server ──
+// The server compares the instant that is written and knows nothing of the days of the two import scripts: to it the
+// first of June, written as midnight UTC, lies before a June that begins at 4:00 UTC.
+
+const iso = (ms) => (Number.isFinite(ms) ? new Date(ms).toISOString() : null)
+const midnight = (day) => `${day}T00:00:00.000Z`
+
+/** The window as instants, `{ since, until }`: whole days become their first and last moment. */
 export function windowQuery(window) {
   const { start, end } = windowBounds(window)
-  const iso = (ms) => (Number.isFinite(ms) ? new Date(ms).toISOString() : null)
   return { since: iso(start), until: iso(end) }
+}
+
+/**
+ * The window to ask a server for records, `{ since, until }`. It begins with the UTC day of its first day, so that
+ * the answer also holds the records of that day that are written as midnight UTC. The answer holds too much then:
+ * whoever asks filters it again with `windowTest` and `recordDateValue`.
+ */
+export function windowReach(window) {
+  const { start, end } = windowBounds(window)
+  return { since: Number.isFinite(start) ? midnight(puertoRicoDay(start)) : null, until: iso(end) }
+}
+
+/**
+ * The questions that count the records of a window on such a server, `[{ since, until, sign }]`: the count of the
+ * first, plus or minus the counts of the others. The first is the window as instants. It lacks the days written as
+ * midnight UTC of its first day and holds those of the day after its last, so the others ask for exactly those
+ * midnights. The server cannot be asked for a source: here every start written as exactly midnight UTC counts as a day.
+ */
+export function windowCounts(window) {
+  const { start, end } = windowBounds(window)
+  const only = (day, sign) => ({ since: midnight(day), until: midnight(day), sign })
+  const parts = [{ since: iso(start), until: iso(end), sign: 1 }]
+  if (Number.isFinite(start)) {
+    for (let day = puertoRicoDay(start); midnightUtc(day) < start; day = addDays(day, 1)) parts.push(only(day, 1))
+  }
+  if (Number.isFinite(end)) {
+    for (let day = addDays(puertoRicoDay(end), 1); midnightUtc(day) <= end; day = addDays(day, 1)) parts.push(only(day, -1))
+  }
+  return parts
 }
 
 // ── Order and labels ──
@@ -133,7 +193,7 @@ export function windowQuery(window) {
 export function sortByDate(records, { field = 'start_at', newestFirst = true } = {}) {
   const sign = newestFirst ? -1 : 1
   return records
-    .map((record) => ({ record, date: readDate(fieldOf(record, field)) }))
+    .map((record) => ({ record, date: recordDate(record, field) }))
     .sort(({ date: a }, { date: b }) => {
       if (!a || !b) return Number(!a) - Number(!b)
       if (a.day !== b.day) return a.day < b.day ? -sign : sign
@@ -155,13 +215,27 @@ function formatFor(locale, hasTime) {
   return formats.get(key)
 }
 
+// A time of day is written with ordinary spaces by some engines ("6:08 a. m."), and a line then breaks inside it;
+// others write a narrow space there. Here it is always the one no-break space, in every engine.
+function inWords(format, ms) {
+  let isTime = false
+  return format.formatToParts(ms).map(({ type, value }) => {
+    isTime ||= type === 'hour'
+    return isTime ? value.replace(/\s/g, '\u00a0') : value
+  }).join('')
+}
+
 /**
  * A date in words, in Puerto Rico time. A date alone gets no time. What is not a full date ("1972") is shown as it is
- * written. Null for a missing value and for a feed's placeholder: the caller says "no readable date".
+ * written. Null for a missing value and for a feed's placeholder: the caller says "no readable date". For a date of a
+ * record, pass `recordDateValue(record, field)` or use `recordDateLabel`.
  */
 export function dateLabel(value, locale = 'en') {
   const date = readDate(value)
-  if (date) return formatFor(locale, date.hasTime).format(date.start)
+  if (date) return inWords(formatFor(locale, date.hasTime), date.start)
   const text = typeof value === 'string' || typeof value === 'number' ? String(value).trim() : ''
   return text === '' || PLACEHOLDER.test(text) ? null : text
 }
+
+/** `dateLabel` for a date field of a record. */
+export const recordDateLabel = (record, field, locale) => dateLabel(recordDateValue(record, field), locale)

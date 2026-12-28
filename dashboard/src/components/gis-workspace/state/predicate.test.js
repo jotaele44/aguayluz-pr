@@ -145,6 +145,29 @@ describe('time', () => {
     for (const hazard of [null, { from: null, to: null }]) expect(passing(records, { layer: alerts, time: { hazard } })).toHaveLength(records.length)
   })
 
+  // Two import scripts write a day as midnight UTC. Read as an instant it is the evening before in Puerto Rico.
+  it('takes the days of the two sources that write them as midnight UTC for days', () => {
+    const SDWIS = 'EPA SDWIS VIOLATION pwsid=PR0004825 violation_id=69280'
+    const OSHA = 'OSHA ENFORCEMENT activity_nr=347858987'
+    const list = [
+      { alert_id: 'violation on the first', start_at: '2026-12-01T00:00:00Z', source_ref: SDWIS },
+      { alert_id: 'inspection on the last', start_at: '2026-12-31T00:00:00.000Z', source_ref: OSHA },
+      { alert_id: 'violation of the next year', start_at: '2027-01-01T00:00:00Z', source_ref: SDWIS },
+      { alert_id: 'warning at 8 PM on 30 November', start_at: '2026-12-01T00:00:00Z', source_ref: 'urn:oid:2.49.0.1.840.0.1' },
+      { alert_id: 'warning at 8 PM on 31 December', start_at: '2027-01-01T00:00:00Z', source_ref: 'urn:oid:2.49.0.1.840.0.2' },
+      { alert_id: 'violation with a time', start_at: '2027-01-01T03:00:00Z', source_ref: SDWIS },
+    ]
+    expect(passing(list, { layer: alerts, time: { hazard: december } })).toEqual([
+      'violation on the first', 'inspection on the last', 'warning at 8 PM on 31 December', 'violation with a time',
+    ])
+    const month = (value) => passing(list, { layer: alerts, group: { layerId: alerts.id, field: 'month', value } })
+    expect(month('2026-11')).toEqual(['warning at 8 PM on 30 November'])
+    expect(month('2027-01')).toEqual(['violation of the next year'])
+    expect(countByValue(alerts, list, 'month').map(({ value, count }) => [value, count]).sort()).toEqual([['2026-11', 1], ['2026-12', 4], ['2027-01', 1]])
+    const service = { event_id: 'E', start_time: '2026-12-01T00:00:00Z', source_ref: SDWIS }
+    expect(passing([service, { ...service, event_id: 'F', source_ref: 'FEMA DR DR4671' }], { layer: events, time: { density: december } })).toEqual(['E'])
+  })
+
   it('has one window for alerts and another one for service events', () => {
     const event = { event_id: 'E', start_time: '2026-06-01' }
     expect(passing([event], { layer: events, time: { hazard: december, density: null } })).toEqual(['E'])

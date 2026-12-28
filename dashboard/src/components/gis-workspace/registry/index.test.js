@@ -3,9 +3,14 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { MESSAGES } from '../messages.js'
 import { REGISTRY, layersOfMode, validateRegistry } from './index.js'
+import { WITHHELD_LAYERS } from './withheld.js'
 
 const read = (path) => readFileSync(resolve(process.cwd(), '..', path), 'utf8')
 const config = JSON.parse(read('config/gis_workspace_layers.json'))
+// The config has every layer there is. The registry leaves out those that are withheld, and nothing else.
+const isOffered = (id) => !WITHHELD_LAYERS.includes(id)
+config.layers = config.layers.filter(({ layer_id: id }) => isOffered(id))
+for (const mode of config.modes) mode.layers = Object.fromEntries(Object.entries(mode.layers).filter(([id]) => isOffered(id)))
 const contextSources = new Map(config.context_sources.map((source) => [source.context_id, source]))
 
 // No YAML reader among our dependencies. The two facts needed stand on lines of their own.
@@ -18,6 +23,16 @@ const ids = (entries) => entries.map(({ id }) => id)
 const { layers, modes, basemaps, tools, panels, groups } = REGISTRY
 
 describe('the registry', () => {
+  // The switch is for the facilities whose positions the USGS keeps back, all of them or some. Whatever else is
+  // missing from the registry is a mistake, and the comparisons with the config below say so.
+  it('leaves out nothing but facilities that the switch may name', () => {
+    const facilities = ['tanks', 'pump_stations', 'treatment_plants', 'wastewater_plants', 'intakes', 'wells']
+    expect(WITHHELD_LAYERS.filter((id) => !facilities.includes(id))).toEqual([])
+    expect(new Set(WITHHELD_LAYERS).size).toBe(WITHHELD_LAYERS.length)
+    const every = JSON.parse(read('config/gis_workspace_layers.json')).layers.map((layer) => layer.layer_id)
+    expect(every.filter((id) => !REGISTRY.layerById[id])).toEqual(WITHHELD_LAYERS.filter((id) => every.includes(id)))
+  })
+
   it('has no problem of its own', () => {
     expect(validateRegistry(REGISTRY, { catalog })).toEqual([])
   })
@@ -107,7 +122,7 @@ describe('the modes', () => {
   })
 
   it('list their layers bottom to top, and an unknown mode has none', () => {
-    expect(ids(layersOfMode('geology'))).toEqual(['aquifers', 'wells', 'springs'])
+    expect(ids(layersOfMode('geology'))).toEqual(['aquifers', 'wells', 'springs'].filter(isOffered))
     expect(ids(layersOfMode('water_infrastructure')).slice(-2)).toEqual(['water_infrastructure', 'dams'])
     expect([layersOfMode('nothing'), layersOfMode('constructor'), layersOfMode()]).toEqual([[], [], []])
   })

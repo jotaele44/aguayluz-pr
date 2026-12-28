@@ -160,14 +160,18 @@ describe('createLayerRuntime', () => {
       expectNoErrors()
     })
 
-    it('moves one style layer when one layer moves', () => {
-      const next = wanted('water_infrastructure')
+    // The second pair is of layers that the switch for withheld layers cannot take off the map.
+    it.each([
+      ['water_infrastructure', {}, 'tanks', 'treatment_plants'],
+      ['hydrology', { springs: { visible: true }, inventory_gauges: { visible: true } }, 'inventory_gauges', 'springs'],
+    ])('moves one style layer when one layer moves: in %s', (mode, changes, moved, target) => {
+      const next = wanted(mode, changes)
       runtime.sync(next)
       const order = next.layers.map(({ id }) => id)
-      const [from, to] = [order.indexOf('tanks'), order.indexOf('treatment_plants')]
+      const [from, to] = [order.indexOf(moved), order.indexOf(target)]
       const layers = [...next.layers]
       layers.splice(to, 0, ...layers.splice(from, 1))
-      expect(made(map, () => runtime.sync({ ...next, layers }))).toEqual([['moveLayer', 'tanks-dot']])
+      expect(made(map, () => runtime.sync({ ...next, layers }))).toEqual([['moveLayer', `${moved}-dot`]])
       expectOrder({ layers })
     })
 
@@ -365,6 +369,66 @@ describe('createLayerRuntime', () => {
       runtime.sync(wanted())
       expect(layersOf(map, 'power_assets')).toHaveLength(1)
       expect(statusOf('power_assets')).toEqual({ state: 'ready' })
+    })
+
+    // What the engine refused once it may take later: its graphics context was lost, or it was short of memory.
+    describe('that the engine refused once', () => {
+      const refuseOnce = (id) => {
+        const { addLayer } = map
+        map.addLayer = (layer, before) => {
+          if (layer.id !== id) return addLayer.call(map, layer, before)
+          map.addLayer = addLayer
+          throw new Error('out of memory')
+        }
+      }
+      const open = () => {
+        refuseOnce('barrios-line')
+        runtime.sync(wanted('overview', { barrios: { visible: true } }))
+        expect(layersOf(map, 'barrios')).toEqual([])
+        expect(statusOf('barrios')).toEqual({ state: 'error', reason: 'not_drawn' })
+      }
+
+      it('is drawn when the layer is switched off and on again', () => {
+        open()
+        runtime.sync(wanted('overview', { barrios: { visible: false } }))
+        runtime.sync(wanted('overview', { barrios: { visible: true } }))
+        expect(layersOf(map, 'barrios').map(isShown)).toEqual([true])
+        expect(statusOf('barrios')).toEqual({ state: 'ready' })
+      })
+
+      it('is drawn when somebody asks for it again, and nothing else is written', () => {
+        open()
+        expect(made(map, () => runtime.redraw('barrios'))).toEqual([['addLayer', 'barrios-line']])
+        expect(layersOf(map, 'barrios').map(isShown)).toEqual([true])
+        expect(statusOf('barrios')).toEqual({ state: 'ready' })
+        expect(made(map, () => runtime.redraw('barrios'))).toEqual([])
+      })
+
+      it('says nothing new when it is refused again', () => {
+        open()
+        refuseOnce('barrios-line')
+        const before = statuses.length
+        runtime.redraw('barrios')
+        expect(statuses).toHaveLength(before)
+        expect(statusOf('barrios')).toEqual({ state: 'error', reason: 'not_drawn' })
+      })
+
+      it('gets its data again when that was what the engine could not read', () => {
+        runtime.sync(wanted('energy'))
+        map.fire('error', { sourceId: 'src-power_assets', error: new Error('Input data is not a valid GeoJSON object.') })
+        expect(statusOf('power_assets')).toEqual({ state: 'error', reason: 'not_drawn' })
+        expect(made(map, () => runtime.redraw('power_assets'))).toEqual([['setData', 'src-power_assets']])
+        expect(statusOf('power_assets')).toEqual({ state: 'ready' })
+      })
+
+      it('gets its data again after it was hidden as well', () => {
+        runtime.sync(wanted('energy'))
+        map.fire('error', { sourceId: 'src-power_assets', error: new Error('Input data is not a valid GeoJSON object.') })
+        runtime.sync(wanted('energy', { power_assets: { visible: false } }))
+        const calls = made(map, () => runtime.sync(wanted('energy')))
+        expect(calls.filter(([name]) => name === 'setData')).toEqual([['setData', 'src-power_assets']])
+        expect(statusOf('power_assets')).toEqual({ state: 'ready' })
+      })
     })
 
     it('keeps its last good look when a change is refused, and takes the next good one whole', () => {

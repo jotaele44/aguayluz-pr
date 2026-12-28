@@ -47,3 +47,51 @@ describe('the keys of the assets list', () => {
     expect(onSelect).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('the open list of a filter', () => {
+  // Radix asks for these; jsdom has neither.
+  beforeAll(() => {
+    Element.prototype.hasPointerCapture ??= () => false
+    Element.prototype.scrollIntoView ??= () => {}
+  })
+
+  it.each(['Filter by asset type', 'Filter by asset subtype', 'Filter by status'])(
+    'closes with the page: it is drawn over the whole window, where a page behind another one cannot hide it (%s)', (name) => {
+      const { rerender } = render(table({ active: true }))
+      const filter = screen.getByRole('combobox', { name })
+      fireEvent.keyDown(filter, { key: 'Enter' })
+      expect(screen.getByRole('listbox')).toBeInTheDocument()
+
+      rerender(table({ active: false }))
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+      rerender(table({ active: true }))
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+      expect(screen.getByRole('combobox', { name })).toHaveAttribute('aria-expanded', 'false')
+    },
+  )
+
+  it('still filters', () => {
+    const onSelect = vi.fn()
+    render(table({ onSelect }))
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Filter by asset type' }), { key: 'Enter' })
+    fireEvent.keyDown(screen.getByRole('option', { name: 'water' }), { key: 'Enter' })
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    press('j')
+    expect(onSelect).toHaveBeenLastCalledWith(ASSETS[1])
+  })
+})
+
+describe('a list that could not be read', () => {
+  it('says so in place of the rows; nobody may take it for a filter without a match, or for 0 assets', () => {
+    const { rerender } = render(table({ assets: [], failure: <p>Could not load</p> }))
+    expect(screen.getByRole('group', { name: 'Assets table' })).toHaveTextContent('Could not load')
+    expect(screen.queryByText('No assets match the active filters.')).not.toBeInTheDocument()
+    expect(screen.queryByText('0')).not.toBeInTheDocument()
+    expect(screen.getByTitle('Export CSV')).toBeDisabled()
+
+    rerender(table({ assets: [] }))
+    expect(screen.getByText('No assets match the active filters.')).toBeInTheDocument()
+    expect(screen.getByText('0')).toBeInTheDocument()
+    expect(screen.getByTitle('Export CSV')).toBeEnabled()
+  })
+})
