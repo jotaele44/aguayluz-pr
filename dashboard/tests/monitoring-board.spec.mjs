@@ -77,3 +77,18 @@ test('on a phone the board fits the screen and a row opens its detail sheet', as
   await row.click()
   await expect(page.getByRole('dialog', { name })).toBeVisible()
 })
+
+test('the open series menu stays on screen when the gauges above it arrive', async ({ page }) => {
+  let release
+  const held = new Promise((resolve) => { release = resolve })
+  await page.route('**/hydromet/river-rise**', async (route) => { await held; await route.continue() })
+  await page.goto('/monitoring?tab=rivers', { waitUntil: 'domcontentloaded' })
+  await page.getByLabel('Monitoring series').click()
+  const option = page.getByRole('option', { name: 'Annual peak streamflow' })
+  await expect(option).toBeInViewport()
+  release()
+  await expect(page.locator('.ayl-row').first()).toBeAttached({ timeout: 20_000 })
+  await expect(option).toBeInViewport()
+  await option.click()
+  await expect(page.getByLabel('Monitoring series')).toContainText('Annual peak streamflow')
+})
