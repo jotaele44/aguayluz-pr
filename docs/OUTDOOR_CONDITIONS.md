@@ -4,8 +4,9 @@ AguaYLuz composes one **current-conditions row per municipio** (78) for time spe
 outside: beach and surf, sea state, sun and heat, air, rivers and rain, and the official
 alerts that apply. The rows are written to `data/outdoor_conditions.jsonl` and exported
 to the PRII hub as `outdoor_condition` entities; the hub's AguaYLuz page renders them
-(**Outdoor Conditions** tab). This repository's dashboard is diagnostic only (ADR 0001):
-it shows the underlying sources' freshness on the **NWS Hydromet** page.
+(**Outdoor Conditions** tab). This repository's dashboard has no page for the rows; it
+shows how fresh the six sources below, the river gauges and the rainfall estimate are, on
+the **NWS Hydromet** page.
 
 The layer is **conditions context from public sources, not safety advice**. It does not
 track activities, and it is not exhaustive.

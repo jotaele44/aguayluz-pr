@@ -99,23 +99,46 @@ export function mapSize(map) {
  * `onLeave()` when it leaves; `onMove(event)` for every pointer move over the
  * map, so the panel can tell the pointer is travelling towards it. Returns the
  * function that removes every handler.
+ *
+ * `layers` is the list of pin layers, or a function that gives it. A function
+ * is asked again at every move, for a map whose layers come and go.
  */
 export function bindPinHover(map, { layers, onHover, onLeave, onMove, isLocked = () => false }) {
   let lastKey = null
-  const hover = (event) => {
-    if (isLocked()) return
-    const features = featuresAt(map, event.point, layers)
-    if (!features.length) return
+  const enter = (features, point) => {
     const key = features.map(featureKey).join(';')
     if (key === lastKey) return
     lastKey = key
-    onHover?.({ features, point: event.point })
+    onHover?.({ features, point })
   }
   const leave = () => {
     lastKey = null
     onLeave?.()
   }
   const move = (event) => onMove?.(event)
+
+  if (typeof layers === 'function') {
+    const over = ({ point }) => {
+      const features = isLocked() ? [] : featuresAt(map, point, layers())
+      if (features.length) enter(features, point)
+      else if (lastKey !== null) leave()
+    }
+    const out = () => { if (lastKey !== null) leave() }
+    map.on('mousemove', over)
+    map.on('mouseout', out)
+    map.on('mousemove', move)
+    return () => {
+      map.off('mousemove', over)
+      map.off('mouseout', out)
+      map.off('mousemove', move)
+    }
+  }
+
+  const hover = (event) => {
+    if (isLocked()) return
+    const features = featuresAt(map, event.point, layers)
+    if (features.length) enter(features, event.point)
+  }
   for (const layer of layers) {
     map.on('mousemove', layer, hover)
     map.on('mouseleave', layer, leave)

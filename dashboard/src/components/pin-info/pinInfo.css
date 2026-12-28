@@ -24,7 +24,7 @@
   backdrop-filter: blur(var(--fd-glass-blur, 16px));
   font: 12px/1.45 var(--fd-font-sans, system-ui, sans-serif);
   pointer-events: auto;
-  animation: pin-info-in var(--fd-motion-fast, 120ms) ease-out;
+  animation: pin-info-in var(--fd-motion-fast, 120ms ease-out); /* the variable holds a time and an easing */
 }
 .pin-info[data-mode="full"] { --pin-info-w: 420px; }
 /* A preview keeps to its half of a narrow frame, so the other half (where the
@@ -208,15 +208,15 @@
 }
 
 /* Phone: no hover, and no room beside the pins — the panel is a bottom sheet,
-   clear of the chrome on every edge (the insets PinInfoPanel sets inline) and
-   never taller than 60% of the map. */
+   clear of the chrome on every edge (the insets PinInfoPanel sets inline), above the
+   "Ask AI" button and never taller than 60% of the map. */
 @media (max-width: 640px) {
   .pin-info[data-mode] {
     top: auto !important;
     left: calc(var(--pin-info-inset-left, 0px) + 8px) !important;
     right: calc(var(--pin-info-inset-right, 0px) + 8px) !important;
-    bottom: calc(var(--pin-info-inset-bottom, 0px) + 8px);
+    bottom: calc(var(--pin-info-inset-bottom, 0px) + 4.5rem);
     width: auto;
-    max-height: min(60%, calc(100% - var(--pin-info-inset-top, 0px) - var(--pin-info-inset-bottom, 0px) - 16px)) !important;
+    max-height: min(60%, calc(100% - var(--pin-info-inset-top, 0px) - var(--pin-info-inset-bottom, 0px) - 5rem)) !important;
   }
 }

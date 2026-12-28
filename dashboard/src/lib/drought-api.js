@@ -16,19 +16,21 @@ const EMPTY_SUMMARY = {
   limitations: ['No committed USDM footprint artifact is available yet.'],
 }
 
-async function getJSON(path, fallback) {
-  if (OFFLINE) return fallback
+// A failed read answers with `fallback`. With `REQUIRED` (read-failures.js) it throws instead.
+async function getJSON(path, fallback, { required = false } = {}) {
   try {
+    if (OFFLINE) throw new Error(`Offline snapshot does not include ${path}`)
     const response = await fetch(`${API_BASE}${path}`, { signal: AbortSignal.timeout(8000) })
-    if (!response.ok) return fallback
+    if (!response.ok) throw new Error(`HTTP ${response.status} from ${path}`)
     return await response.json()
-  } catch {
+  } catch (error) {
+    if (required) throw error
     return fallback
   }
 }
 
 export const getDroughtSummary = () => getJSON('/drought/summary', EMPTY_SUMMARY)
-export const getDroughtFootprint = () => getJSON('/drought/footprint.geojson', EMPTY_FC)
+export const getDroughtFootprint = (options) => getJSON('/drought/footprint.geojson', EMPTY_FC, options)
 
 export const getDroughtReservoirReadings = async () => {
   const result = await getReadings({ kind: 'reservoir' })
