@@ -11,6 +11,7 @@ import { WorkspaceProvider } from '../state/WorkspaceProvider.jsx'
 import { createWorkspaceStore } from '../state/workspaceStore.js'
 import AnalysisPanel from './AnalysisPanel.jsx'
 import LayerManager from './LayerManager.jsx'
+import TimelinePanel from './TimelinePanel.jsx'
 import WorkspaceDocks from './WorkspaceDocks.jsx'
 
 const point = (properties) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [-66.1, 18.4] }, properties })
@@ -118,6 +119,43 @@ describe('the table of records', () => {
   })
 })
 
+describe('the timeline', () => {
+  // Two hazard alerts. The map file holds the one with a place. The rows hold both: the other, which is the newer one,
+  // is known from them only, and the window of the mode ends at the newest alert.
+  const FLOOD = { alert_id: 'H1', event_type: 'hazard', module_id: 'nws', severity: 3, source_title: 'Flood', source_ref: 'NWS 9', start_at: '2026-06-02T10:00:00Z' }
+  const SURGE = { alert_id: 'H2', event_type: 'hazard', module_id: 'nws', severity: 3, source_title: 'Surge', source_ref: 'NWS 10', start_at: '2026-06-03T10:00:00Z' }
+  const ROWS = { total: 2, offset: 0, items: [FLOOD, SURGE] }
+  const hazards = async () => (await screen.findByRole('heading', { name: 'Hazard alerts' })).closest('section')
+  beforeEach(() => { server['/alerts.geojson'] = collection(point(FLOOD)) })
+
+  it('says that a part of the alerts is missing, before the window and the counts that were worked out without it', async () => {
+    server['/alerts'] = 503
+    show(<TimelinePanel />, { initial: { mode: 'hazards' } })
+    const section = await hazards()
+    await waitFor(() => expect(section).toHaveTextContent('Records read1'))
+    expect(section).toHaveTextContent('Effective window: May 3, 2026, 6:00 AM to Jun 2, 2026, 6:00 AM')
+    const note = within(section).getByRole('status')
+    expect(note).toHaveTextContent(/^Part of this data is missing\. The source answered with error 503\./)
+    expect(note.compareDocumentPosition(within(section).getByText(/^Effective window:/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    server['/alerts'] = ROWS
+    fireEvent.click(within(note).getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(within(section).queryByRole('status')).not.toBeInTheDocument())
+    // The window ends at the alert without a place now: a day later than the panel said while that part was missing.
+    expect(section).toHaveTextContent('Effective window: May 4, 2026, 6:00 AM to Jun 3, 2026, 6:00 AM')
+  })
+
+  it('has no such note while everything was read', async () => {
+    server['/alerts'] = ROWS
+    show(<TimelinePanel />, { initial: { mode: 'hazards' } })
+    const section = await hazards()
+    await waitFor(() => expect(section).toHaveTextContent('Effective window: May 4, 2026, 6:00 AM to Jun 3, 2026, 6:00 AM'))
+    expect(section).toHaveTextContent('Records read1')
+    expect(within(section).queryByRole('status')).not.toBeInTheDocument()
+    expect(within(section).queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+  })
+})
+
 describe('a dock that has no room', () => {
   const open = () => Object.fromEntries(Object.entries(store.getState().docks).map(([side, dock]) => [side, dock.open]))
 
@@ -141,6 +179,22 @@ describe('a dock that has no room', () => {
     showIn(900)
     await waitFor(() => expect(open()).toEqual({ left: 'layers', right: null, bottom: null }))
     expect(store.getRevision()).toBe(0)
+  })
+
+  it('is closed by the page without that being a change of the person, whatever the person changed before', async () => {
+    vi.stubGlobal('innerWidth', 900)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function box() {
+      const size = this.hasAttribute?.('data-frame') ? { width: 900, height: 700 } : { width: 0, height: 0 }
+      return { x: 0, y: 0, left: 0, top: 0, right: size.width, bottom: size.height, ...size, toJSON() {} }
+    })
+    show(<Frame />)
+    // One change of the person that has nothing to do with the docks, while no dock is open.
+    act(() => store.actions.setLayerVisible('other_alerts', true))
+    expect(store.getRevision()).toBe(1)
+    // Then what is stored arrives, or a link is followed: both docks are open, and nobody opened them.
+    act(() => store.quietly(() => ['layers', 'sources'].forEach((panel) => store.actions.openPanel(panel))))
+    await waitFor(() => expect(open()).toEqual({ left: 'layers', right: null, bottom: null }))
+    expect(store.getRevision()).toBe(1)
   })
 
   it('is a change of the person when it gives way to the dock that the person opens', async () => {

@@ -33,15 +33,17 @@ const partsOf = (state, keys) => Object.fromEntries(keys.map((key) => [key, stat
 
 /**
  * `{ getState, getView, subscribe, actions, select }` and what saving needs. `getRevision()` counts the changes a person
- * made to what is saved. `quietly(run)` runs actions that are not such changes: the opening camera, a link that opens
- * the page. `load(raw)`, `complete(raw)` and `draft(stored)`: see there. `initial` is a saved state or a part of one;
- * `now()` gives the time in ms.
+ * made to what is saved; `getRevision(part)` is that count as it was after the person's last change of one saved part
+ * (`'docks'`), and 0 before the first. `quietly(run)` runs actions that are not such changes: the opening camera, a link
+ * that opens the page. `load(raw)`, `complete(raw)` and `draft(stored)`: see there. `initial` is a saved state or a part
+ * of one; `now()` gives the time in ms.
  */
 export function createWorkspaceStore({ registry, initial, now = Date.now }) {
   const index = registryIndex(registry)
   const select = selectorsFor(registry)
   const listeners = new Set()
   let revision = 0
+  const revisionOf = {} // per saved part: `revision` after the person's last change of it
   let quiet = 0
   const start = freeze(sanitize(initial, registry).state)
   let state = freeze({ ...start, selection: null, group: null, mapOnly: false, statuses: {} })
@@ -63,9 +65,12 @@ export function createWorkspaceStore({ registry, initial, now = Date.now }) {
     const wanted = { ...state, ...change }
     const next = share(state, { ...wanted, group: groupAfter(wanted) })
     if (next === state) return
-    if (PERSISTED_KEYS.some((key) => next[key] !== state[key])) {
-      if (quiet === 0) revision += 1
-      else base = freeze(carry(base, state, next))
+    const changed = PERSISTED_KEYS.filter((key) => next[key] !== state[key])
+    if (changed.length > 0) {
+      if (quiet === 0) {
+        revision += 1
+        for (const key of changed) revisionOf[key] = revision
+      } else base = freeze(carry(base, state, next))
     }
     state = freeze(next)
     for (const listener of [...listeners]) listener()
@@ -520,7 +525,7 @@ export function createWorkspaceStore({ registry, initial, now = Date.now }) {
     },
     actions,
     select,
-    getRevision: () => revision,
+    getRevision: (part) => (part === undefined ? revision : revisionOf[part] ?? 0),
     quietly,
     load,
     complete,

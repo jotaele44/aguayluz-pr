@@ -857,6 +857,18 @@ describe('what counts as a change of a person', () => {
     expect(store.getRevision()).toBe(1)
   })
 
+  it('says for one saved part when the person last changed it', () => {
+    const { store, actions } = setUp()
+    expect(store.getRevision('docks')).toBe(0)
+    actions.setMode('hydrology')
+    store.quietly(() => actions.openPanel('layers'))
+    // The mode is a change of the person, and the dock that opened is none.
+    expect([store.getRevision(), store.getRevision('mode'), store.getRevision('docks')]).toEqual([1, 1, 0])
+    actions.openPanel('analytics')
+    actions.setCamera(CAMERA)
+    expect([store.getRevision(), store.getRevision('mode'), store.getRevision('docks')]).toEqual([3, 1, 2])
+  })
+
   it('puts a state that is loaded under the links that were followed before', () => {
     const stored = { version: 1, mode: 'hazards', camera: { ...CAMERA, zoom: 8 }, favourites: ['wells'] }
     const { store, actions, state } = setUp()

@@ -113,6 +113,12 @@ test("the map opens on the whole of Puerto Rico in the free part, and no panel m
     const list = await page.getByRole("complementary", { name: "Assets", exact: true }).boundingBox();
     return list !== null && Math.abs(f.right - (list.x - 12)) < 1 && f.right - f.left >= 300;
   }).toBe(true);
+  // With navigation open again the list is as wide as at the opening, and the free part is back at its opening edges.
+  await button(page, "Open navigation").click();
+  await expect.poll(async () => {
+    const f = await free();
+    return [f.left, f.right];
+  }).toEqual([opening.left, opening.right]);
   await atRest(page);
   expect(await page.evaluate(() => window.changesOfMap)).toEqual([]);
   expect(await view(page)).toEqual(seen);

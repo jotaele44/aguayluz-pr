@@ -2,7 +2,7 @@
 // including the hazard-mode default; nothing uses the browser's current date as a substitute for source dates.
 import { useState } from 'react'
 import { useEffectiveTime, useLayer } from '../data/WorkspaceData'
-import { useWorkspaceMessages } from '../messages'
+import { reasonText, useWorkspaceMessages } from '../messages'
 import { dateLabel, readDate, tallyDates } from '../state/dates'
 import { useWorkspace, useWorkspaceActions } from '../state/WorkspaceProvider'
 
@@ -24,6 +24,14 @@ function DateWindow({ title, kind, stored, effective, entry }) {
   return (
     <section className="space-y-3 rounded border border-slate-700 p-3">
       <h3 className="font-semibold">{title}</h3>
+      {/* The window of a mode and the counts below are worked out from what was read. A part that could not be read is
+          missing in both, which is said before them, as the list of layers and the table of records say it. */}
+      {ready && entry.partial && (
+        <p role="status" className="rounded border border-amber-600/50 p-2 text-xs text-amber-200">
+          {t('status.partial', { reason: reasonText(entry.partial, lang) })}
+          {entry.retry && <button className={BUTTON + ' ml-1'} type="button" onClick={entry.retry}>{t('status.retry')}</button>}
+        </p>
+      )}
       <p className="text-xs text-slate-400">{t('workspace.current_window', { from: describe(effective?.from), to: describe(effective?.to) })}</p>
       {!stored && <p className="text-xs text-slate-400">{t('workspace.time_default')}</p>}
       {effective?.announced && <p className="text-xs text-amber-300">{t('workspace.time_announced')}</p>}

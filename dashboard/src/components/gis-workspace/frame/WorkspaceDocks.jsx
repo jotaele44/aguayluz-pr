@@ -153,14 +153,15 @@ export default function WorkspaceDocks({ active, frameRef, onInsets }) {
   useLayoutEffect(() => {
     onInsets(insets)
   }, [insets.top, insets.right, insets.bottom, insets.left, onInsets]) // edge values only; the calculation is pure
-  // The docks and the count of the person's changes when the room was last fitted.
-  const fitted = useRef({ docks: storedDocks, revision: store.getRevision() })
+  // The docks when the room was last fitted, and the person's last change of them then. A change of anything else, made
+  // while no dock was open, says nothing about who opened the docks that come next.
+  const fitted = useRef({ docks: storedDocks, revision: store.getRevision('docks') })
   useLayoutEffect(() => {
     if (!room) return
     // The room rule closes a dock for the dock that a person has just opened, or by itself: the window changed, the
     // navigation took the room, or what is stored came back into a smaller window. Only the first follows from a change
     // of the person. The others are not saved, and they do not take the link of the page from the address.
-    const byPerson = fitted.current.docks !== storedDocks && fitted.current.revision !== store.getRevision()
+    const byPerson = fitted.current.docks !== storedDocks && fitted.current.revision !== store.getRevision('docks')
     for (const closed of room.close) {
       if (closed === 'sidebar') {
         // Only the side docks consume width. Reopening navigation must close
@@ -176,7 +177,7 @@ export default function WorkspaceDocks({ active, frameRef, onInsets }) {
         else store.quietly(shut)
       }
     }
-    fitted.current = { docks: store.getState().docks, revision: store.getRevision() }
+    fitted.current = { docks: store.getState().docks, revision: store.getRevision('docks') }
   }, [room, latest.recent, sidebar, storedDocks, actions, store, closePanel])
 
   if (!room) return null
