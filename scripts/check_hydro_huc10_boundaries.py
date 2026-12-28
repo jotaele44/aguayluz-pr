@@ -22,20 +22,27 @@ accuracy), ``AGREES_NEAR_BOUNDARY``, ``DIFFERS_SETTLED`` (the resolutions differ
 published accuracy is finer than the distance, so the full-resolution HUC10 holds),
 ``DIFFERS_UNRESOLVED``, ``ON_SHARED_EDGE``, ``FULL_ONLY``, ``SIMPLIFIED_ONLY`` and
 ``OUTSIDE_BOTH``. USGS also publishes a HUC for each of its sites; that code is compared
-too, as a separate source, and never used to decide a state.
+too, as a separate source, and never used to decide a state. It is compared at the level USGS
+published (HUC10, or HUC8 for an 8-digit code) and checked against USGS's own current table of
+hydrologic-unit codes. A code that table no longer holds is ``retired_code`` and not compared. A
+current code that names another HUC is measured: the full-resolution distance from the site to
+that HUC, against the coordinates' published accuracy (``within_accuracy``,
+``beyond_accuracy``, ``no_accuracy``).
 
 The check changes no placement. It writes ``data/hydro/huc10_boundary_check.json``: the
 frozen sources, the input files by SHA-256, counts by type and state that close against
-the located total, and one row per feature that is not ``AGREES`` or whose USGS-published
-HUC10 disagrees. It fails closed when the source differs from the pin, the two layers hold
-different HUC10s, a count does not close, or a placement differs farther from a boundary
-than the band allows.
+the located total, the USGS verdict counts that close against the sites USGS coded, and one
+row per feature that is not ``AGREES`` or whose USGS-published HUC does not agree. It fails
+closed when the source differs from the pin, the two layers or USGS's code table hold
+different HUC10s or HUC8s, a count does not close, or a placement differs farther from a
+boundary than the band allows.
 
 Needs shapely. ``--verify`` needs nothing extra: it re-hashes the inputs and exits 1 when
 the committed ledger no longer matches them.
 
     python scripts/check_hydro_huc10_boundaries.py --fetch
-    python scripts/check_hydro_huc10_boundaries.py --src-dir /path/to/raw   # wbd/huc10.json, coordinate_accuracy_codes.json
+    python scripts/check_hydro_huc10_boundaries.py --src-dir /path/to/raw
+        # wbd/huc10.json, coordinate_accuracy_codes.json, hydrologic_unit_codes.json
     python scripts/check_hydro_huc10_boundaries.py --verify
 """
 from __future__ import annotations
@@ -64,9 +71,13 @@ LEDGER_FILE = hw.BOUNDARY_CHECK_FILE
 SURFACE_RECEIPT = "ingest_surface_receipt.json"
 WATERSHED_GEOJSON = "pr_watersheds.geojson"
 USGS_SITE_CLAIMS = "claims_usgs_sites.jsonl"
-USGS_SITE_SOURCE = "usgs_monitoring_locations"
+USGS_SITE_SOURCE = hw.USGS_SITE_SOURCE
 ACCURACY_CODES_URL = ("https://api.waterdata.usgs.gov/ogcapi/v0/collections/coordinate-accuracy-codes/items"
                       "?f=json&limit=100")
+#: USGS's own table of current hydrologic-unit codes, every code under region 2101 (Puerto Rico).
+HUC_CODES_URL = ("https://api.waterdata.usgs.gov/ogcapi/v0/collections/hydrologic-unit-codes/items"
+                 "?f=json&limit=2000&filter=id%20LIKE%20%272101%25%27&filter-lang=cql-text")
+HUC_CODES_FILE = "hydrologic_unit_codes.json"
 #: Metres per degree on a local equirectangular projection at Puerto Rico's mid-latitude.
 #: Over the island's 17.9–18.6°N the scale error stays under 0.3 %.
 LAT0 = 18.2
@@ -138,6 +149,28 @@ def accuracy_radii(doc: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return out
 
 
+def huc_code_table(doc: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """USGS's current hydrologic-unit codes under 2101 → name and classification code.
+
+    Fails closed on an empty table, a code outside 2101, or a page that holds fewer codes
+    than USGS says matched, since a dropped code would read as retired.
+    """
+    out: dict[str, dict[str, Any]] = {}
+    for f in doc.get("features", []):
+        props = f.get("properties") or {}
+        code = str(props.get("id") or f.get("id") or "")
+        if not code.startswith("2101"):
+            raise CheckError(f"the USGS hydrologic-unit code table holds {code!r}, outside region 2101")
+        out[code] = {"name": props.get("hydrologic_unit_name"),
+                     "classification": props.get("hydrologic_unit_classification_code")}
+    if not out:
+        raise CheckError("the USGS hydrologic-unit code table is empty")
+    matched = doc.get("numberMatched")
+    if matched is not None and int(matched) != len(out):
+        raise CheckError(f"the USGS hydrologic-unit code table matched {matched} codes but returned {len(out)}")
+    return out
+
+
 def _metres(geom: Any) -> Any:
     import numpy as np
     import shapely
@@ -193,19 +226,8 @@ def _anchor_accuracy(feature: dict[str, Any], claims: dict[str, dict[str, Any]])
     return None
 
 
-def _usgs_huc(feature: dict[str, Any], claims: dict[str, dict[str, Any]]) -> str | None:
-    """The HUC USGS publishes for the site: the anchor claim's, else the first USGS claim's."""
-    own = [claims[cid] for cid in sorted(feature.get("claim_ids", [])) if cid in claims]
-    own.sort(key=lambda c: (not (c.get("lat") == feature["lat"] and c.get("lon") == feature["lon"]), c["claim_id"]))
-    for c in own:
-        code = str((c.get("attributes") or {}).get("hydrologic_unit_code") or "")
-        if code:
-            return code
-    return None
-
-
 def check(*, data_dir: Path, config_dir: Path, wbd_payload: bytes, codes_payload: bytes, codes_url: str,
-          now: str) -> dict[str, Any]:
+          huc_codes_payload: bytes, huc_codes_url: str, now: str) -> dict[str, Any]:
     """Re-place every feature at full resolution and build the ledger. Pure apart from reads."""
     import shapely
     from shapely.geometry import Point
@@ -228,6 +250,14 @@ def check(*, data_dir: Path, config_dir: Path, wbd_payload: bytes, codes_payload
     hausdorff = {k: round(v, 1) for k, v in raw.items()}
     band = math.ceil(max(raw.values()) * 10) / 10  # rounded up, so the band never understates
     radii = accuracy_radii(json.loads(codes_payload))
+    table = huc_code_table(json.loads(huc_codes_payload))
+    table10 = {c for c in table if len(c) == 10}
+    table8 = {c for c in table if len(c) == 8}
+    wbd8 = {k[:8] for k in full}
+    if table10 != set(full) or table8 != wbd8:
+        raise CheckError(f"USGS's code table and the WBD layer differ: HUC10 table-only {sorted(table10 - set(full))}, "
+                         f"WBD-only {sorted(set(full) - table10)}; HUC8 table-only {sorted(table8 - wbd8)}, "
+                         f"WBD-only {sorted(wbd8 - table8)}")
 
     keys = sorted(full)
     polys = [full[k] for k in keys]
@@ -235,6 +265,8 @@ def check(*, data_dir: Path, config_dir: Path, wbd_payload: bytes, codes_payload
         shapely.prepare(p)
     tree = STRtree(polys)
     outline = shapely.union_all(polys).boundary
+    huc8_polys = {h8: shapely.union_all([full[k] for k in keys if k[:8] == h8]) for h8 in sorted(wbd8)}
+    named = {**{k: full[k] for k in keys}, **huc8_polys}
 
     def others_within(pt: Any, own: set[str], radius: float) -> list[tuple[float, str]]:
         hits = tree.query(pt, predicate="dwithin", distance=radius)
@@ -252,6 +284,8 @@ def check(*, data_dir: Path, config_dir: Path, wbd_payload: bytes, codes_payload
     features, feature_files = _features(hydro)
     counts: dict[str, Counter[str]] = {}
     cross: dict[str, Counter[str]] = {}
+    verdicts: dict[str, dict[str, Counter[str]]] = {}
+    retired: dict[str, dict[str, Any]] = {}
     rows = []
     for f in sorted(features, key=lambda x: x["feature_id"]):
         kind = f["feature_type"]
@@ -282,7 +316,7 @@ def check(*, data_dir: Path, config_dir: Path, wbd_payload: bytes, codes_payload
         counts.setdefault(kind, Counter())["located"] += 1
         counts[kind][state] += 1
 
-        usgs = _usgs_huc(f, claims)
+        usgs = hw.usgs_site_huc(f, claims)
         agrees: str | None = None
         if usgs and len(usgs) >= 10:
             full_code = inside[0] if len(inside) == 1 else None
@@ -292,7 +326,31 @@ def check(*, data_dir: Path, config_dir: Path, wbd_payload: bytes, codes_payload
             cross.setdefault(kind, Counter())[f"agrees_with_{agrees}"] += 1
         elif usgs:
             cross.setdefault(kind, Counter())["huc8_only"] += 1
-        if state == "AGREES" and agrees in (None, "both"):
+        level = hw.usgs_huc_level(usgs) if usgs else None
+        verdict: str | None = None
+        usgs_distance: float | None = None
+        if usgs:
+            tally = verdicts.setdefault(kind, {"huc10": Counter(), "huc8": Counter(), "region_only": Counter()})
+            if level is None:
+                tally["region_only"]["sites"] += 1
+            else:
+                code_at = usgs[:level]
+                placed_at = {k[:level] for k in inside} | ({simple[:level]} if simple else set())
+                if code_at in placed_at:
+                    verdict = "agrees"
+                elif code_at not in table:
+                    verdict = "retired_code"
+                    entry = retired.setdefault(code_at, {"code": code_at, "level": level, "sites": 0,
+                                                         "by_type": Counter(), "full_huc10s": Counter()})
+                    entry["sites"] += 1
+                    entry["by_type"][kind] += 1
+                    entry["full_huc10s"].update(inside or ["outside"])
+                else:
+                    usgs_distance = round(float(named[code_at].distance(pt)), 1)
+                    verdict = ("no_accuracy" if accuracy is None
+                               else "within_accuracy" if usgs_distance <= accuracy else "beyond_accuracy")
+                tally[f"huc{level}"][verdict] += 1
+        if state == "AGREES" and verdict in (None, "agrees"):
             continue
         if near is None:
             near = nearest_other(pt, set(inside))
@@ -302,6 +360,7 @@ def check(*, data_dir: Path, config_dir: Path, wbd_payload: bytes, codes_payload
             "distance_m": near[0] if near else None, "nearest_other_huc10": near[1] if near else None,
             "accuracy_code": code, "accuracy_m": accuracy,
             "usgs_huc": usgs, "usgs_agrees": agrees,
+            "usgs_level": level, "usgs_verdict": verdict, "usgs_distance_m": usgs_distance,
         }
         if state in ("FULL_ONLY", "SIMPLIFIED_ONLY", "OUTSIDE_BOTH"):
             row["outline_m"] = round(float(outline.distance(pt)), 1)
@@ -313,6 +372,14 @@ def check(*, data_dir: Path, config_dir: Path, wbd_payload: bytes, codes_payload
     total: Counter[str] = Counter()
     for c in counts.values():
         total.update(c)
+    if set(verdicts) != set(cross):
+        raise CheckError(f"USGS verdicts cover {sorted(verdicts)} but the cross-check covers {sorted(cross)}")
+    for kind, v in verdicts.items():
+        coded10 = sum(n for k, n in cross[kind].items() if k.startswith("agrees_with_"))
+        if sum(v["huc10"].values()) != coded10 or sum(v["huc8"].values()) + v["region_only"]["sites"] != cross[kind]["huc8_only"]:
+            raise CheckError(f"{kind}: USGS verdicts do not close against the {sum(cross[kind].values())} coded sites")
+    if sum(e["sites"] for e in retired.values()) != sum(v[f"huc{lv}"]["retired_code"] for v in verdicts.values() for lv in (10, 8)):
+        raise CheckError("the retired-code summary does not close against the retired_code verdicts")
 
     def sha(path: Path) -> dict[str, Any]:
         payload = path.read_bytes()
@@ -334,7 +401,14 @@ def check(*, data_dir: Path, config_dir: Path, wbd_payload: bytes, codes_payload
                    f"are to the nearest other full-resolution HUC10, in metres on a local equirectangular projection "
                    f"at {LAT0}°N. The band is the largest Hausdorff distance between a simplified and a "
                    f"full-resolution HUC10 boundary. Coordinate accuracy comes from the USGS code on the claim that "
-                   f"supplied the coordinates, at {ARC_SECOND_M} m per arc-second; other sources publish none."),
+                   f"supplied the coordinates, at {ARC_SECOND_M} m per arc-second; other sources publish none. "
+                   f"The HUC USGS publishes for a site is compared at the level published (the first 10 digits, or "
+                   f"8 for an 8-digit code; shorter codes are region only) and never decides a state. A code USGS's "
+                   f"current code table does not hold is a retired code and is not compared; usgs_retired_codes "
+                   f"records where the sites carrying each one lie at full resolution, as observed, not as a "
+                   f"crosswalk USGS publishes. A current code that names another HUC is measured as the "
+                   f"full-resolution distance from the site to that HUC10 (or to the union of the HUC8's HUC10s), "
+                   f"against the published coordinate accuracy."),
         "band_m": band,
         "hausdorff_m_by_huc10": hausdorff,
         "sources": {
@@ -343,11 +417,21 @@ def check(*, data_dir: Path, config_dir: Path, wbd_payload: bytes, codes_payload
                           "huc10s": len(full), "evidence_tier": "T1"},
             "coordinate_accuracy_codes": {"url": codes_url, "byte_sha256": hashlib.sha256(codes_payload).hexdigest(),
                                           "bytes": len(codes_payload), "codes": radii, "evidence_tier": "T1"},
+            "usgs_hydrologic_unit_codes": {
+                "url": huc_codes_url, "byte_sha256": hashlib.sha256(huc_codes_payload).hexdigest(),
+                "bytes": len(huc_codes_payload), "codes": len(table),
+                "codes_by_digits": {str(n): c for n, c in sorted(Counter(len(k) for k in table).items())},
+                "matches_wbd_huc10_and_huc8": True, "evidence_tier": "T1"},
         },
         "inputs": inputs,
         "counts": {"by_type": {k: dict(sorted(v.items())) for k, v in sorted(counts.items())},
                    "total": dict(sorted(total.items()))},
         "usgs_huc_crosscheck": {k: dict(sorted(v.items())) for k, v in sorted(cross.items())},
+        "usgs_huc_verdicts": {k: {"huc10": dict(sorted(v["huc10"].items())), "huc8": dict(sorted(v["huc8"].items())),
+                                  "region_only": v["region_only"]["sites"]} for k, v in sorted(verdicts.items())},
+        "usgs_retired_codes": [{**e, "by_type": dict(sorted(e["by_type"].items())),
+                                "full_huc10s": dict(sorted(e["full_huc10s"].items()))}
+                               for _, e in sorted(retired.items())],
         "rows": rows,
     }
 
@@ -377,8 +461,9 @@ def verify(data_dir: Path) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--src-dir", type=Path, help="raw sources: wbd/huc10.json and coordinate_accuracy_codes.json")
-    ap.add_argument("--fetch", action="store_true", help="fetch both sources live")
+    ap.add_argument("--src-dir", type=Path,
+                    help=f"raw sources: wbd/huc10.json, coordinate_accuracy_codes.json and {HUC_CODES_FILE}")
+    ap.add_argument("--fetch", action="store_true", help="fetch the three sources live")
     ap.add_argument("--verify", action="store_true", help="only check the committed ledger still matches its inputs")
     ap.add_argument("--data-dir", type=Path, default=DATA_DIR)
     ap.add_argument("--config-dir", type=Path, default=CONFIG_DIR)
@@ -395,11 +480,14 @@ def main(argv: list[str] | None = None) -> int:
         pin = wbd_pin(args.data_dir, args.config_dir)
         if args.fetch:
             wbd_payload, codes_payload = _get(pin["url"]), _get(ACCURACY_CODES_URL)
+            huc_codes_payload = _get(HUC_CODES_URL)
         else:
             wbd_payload = (args.src_dir / "wbd" / "huc10.json").read_bytes()
             codes_payload = (args.src_dir / "coordinate_accuracy_codes.json").read_bytes()
+            huc_codes_payload = (args.src_dir / HUC_CODES_FILE).read_bytes()
         ledger = check(data_dir=args.data_dir, config_dir=args.config_dir, wbd_payload=wbd_payload,
-                       codes_payload=codes_payload, codes_url=ACCURACY_CODES_URL, now=now)
+                       codes_payload=codes_payload, codes_url=ACCURACY_CODES_URL,
+                       huc_codes_payload=huc_codes_payload, huc_codes_url=HUC_CODES_URL, now=now)
         text = render(ledger)
         json.loads(text)  # the hand-joined rows must still be one JSON document
         if len(text.encode()) > LEDGER_BUDGET_BYTES:
@@ -410,8 +498,13 @@ def main(argv: list[str] | None = None) -> int:
     hi.atomic_write(args.data_dir / hi.HYDRO_DIR / LEDGER_FILE, text)
     total = ledger["counts"]["total"]
     parts = ", ".join(f"{total.get(s, 0)} {s}" for s in hw.BOUNDARY_STATES if total.get(s))
+    usgs: Counter[str] = Counter()
+    for v in ledger["usgs_huc_verdicts"].values():
+        for level in ("huc10", "huc8"):
+            usgs.update(v[level])
     print(f"check_hydro_huc10_boundaries: PASS — {total.get('located', 0)} located features: {parts}; "
-          f"band {ledger['band_m']} m; {len(ledger['rows'])} rows")
+          f"band {ledger['band_m']} m; USGS HUC: " + ", ".join(f"{usgs[k]} {k}" for k in hw.USGS_HUC_VERDICTS if usgs[k])
+          + f"; {len(ledger['rows'])} rows")
     return 0
 
 

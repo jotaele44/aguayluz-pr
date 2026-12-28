@@ -38,8 +38,8 @@ const SUMMARY = {
   sources: [],
   // Values from data/hydro/huc10_boundary_check.json (two types shown).
   huc10_check: {
-    file: { path: 'data/hydro/huc10_boundary_check.json', byte_sha256: 'c3fdc472dc633c66582d045fd7e4ea06f8e6adedfdeda8c6b59141382dd54db6', rows: 845 },
-    generated_at: '2026-12-15T14:04:30Z',
+    file: { path: 'data/hydro/huc10_boundary_check.json', byte_sha256: '7c8e22ade905f8bbb0a3f3045b500a301ba3efc2823b6274fa4b21987a1a319f', rows: 1341 },
+    generated_at: '2026-12-28T22:23:41Z',
     statement: "Placement check of the hydro inventory's HUC10s against the full-resolution WBD. A HUC10 is not a flow path, and SAME_WATERSHED is never exposure.",
     band_m: 41.9,
     wbd: { byte_sha256: '8c6e1c15cfe6280e13e46bb509895aca0aed9b37414c59236e210d9191e65ae7', pinned_sha256: '8c6e1c15cfe6280e13e46bb509895aca0aed9b37414c59236e210d9191e65ae7', matches_surface_receipt: true, huc10s: 29, evidence_tier: 'T1' },
@@ -58,6 +58,18 @@ const SUMMARY = {
       total: { located: 1699, AGREES: 1619, AGREES_NEAR_BOUNDARY: 75, DIFFERS_UNRESOLVED: 5 },
     },
     usgs_huc_crosscheck: { gauge: { agrees_with_both: 1430, agrees_with_full: 3, agrees_with_simplified: 2, agrees_with_neither: 62, huc8_only: 74 } },
+    usgs_huc_verdicts: {
+      gauge: { huc10: { agrees: 1435, beyond_accuracy: 24, retired_code: 23, within_accuracy: 15 },
+        huc8: { agrees: 4, beyond_accuracy: 62, no_accuracy: 2, retired_code: 4, within_accuracy: 2 }, region_only: 0 },
+      well: { huc10: { agrees: 4706, beyond_accuracy: 88, retired_code: 193, within_accuracy: 16 },
+        huc8: { agrees: 4, beyond_accuracy: 426, retired_code: 1 }, region_only: 2 },
+    },
+    usgs_retired_codes: [
+      { code: '21010006', level: 8, sites: 5, by_type: { gauge: 4, well: 1 }, full_huc10s: { 2101000403: 2, 2101000505: 1, 2101000506: 1, outside: 1 } },
+      { code: '2101000601', level: 10, sites: 135, by_type: { gauge: 16, spring: 1, well: 118 }, full_huc10s: { 2101000801: 135 } },
+    ],
+    usgs_huc_codes: { url: 'https://api.waterdata.usgs.gov/ogcapi/v0/collections/hydrologic-unit-codes/items?f=json', byte_sha256: 'c5b530ca4a399a3c337881fba32e3055e91556619556a0a2a9785956b7273aad',
+      bytes: 48731, codes: 264, matches_wbd_huc10_and_huc8: true, evidence_tier: 'T1' },
   },
 }
 const AQUIFERS = { total: 2, items: [
@@ -100,12 +112,29 @@ const CHECKED_AT = { band_m: 41.9, current: true, generated_at: '2026-12-15T14:0
 const PLANT_CHECK = {
   feature_id: 'PLANT:PRASA:WTP0000131CDM0701', feature_type: 'treatment_plant', state: 'AGREES_NEAR_BOUNDARY',
   simplified_huc10: '2101000204', full_huc10s: ['2101000204'], distance_m: 16.0, nearest_other_huc10: '2101000205',
-  accuracy_code: null, accuracy_m: null, usgs_huc: null, usgs_agrees: null, ...CHECKED_AT,
+  accuracy_code: null, accuracy_m: null, usgs_huc: null, usgs_agrees: null, usgs_level: null, usgs_verdict: null, usgs_distance_m: null, ...CHECKED_AT,
 }
 const GAUGE_CHECK = {
   feature_id: 'GAUGE:USGS:50093083', feature_type: 'gauge', state: 'DIFFERS_UNRESOLVED',
   simplified_huc10: '2101000405', full_huc10s: ['2101000404'], distance_m: 13.8, nearest_other_huc10: '2101000405',
-  accuracy_code: 'S', accuracy_m: 30.9, accuracy_description: 'Accurate to + or - 1 sec.', usgs_huc: '210100040416', usgs_agrees: 'full', ...CHECKED_AT,
+  accuracy_code: 'S', accuracy_m: 30.9, accuracy_description: 'Accurate to + or - 1 sec.', usgs_huc: '210100040416', usgs_agrees: 'full',
+  usgs_level: 10, usgs_verdict: 'agrees', usgs_distance_m: null, ...CHECKED_AT,
+}
+// Rows of data/hydro/huc10_boundary_check.json, one per verdict on the USGS-published HUC.
+const usgsRow = (row) => ({ feature_type: 'gauge', accuracy_code: 'S', accuracy_m: 30.9, accuracy_description: 'Accurate to + or - 1 sec.', ...row, ...CHECKED_AT })
+const USGS_ROWS = {
+  beyond10: usgsRow({ feature_id: 'GAUGE:USGS:175825067021600', state: 'AGREES', simplified_huc10: '2101000406', full_huc10s: ['2101000406'], distance_m: 59.3,
+    nearest_other_huc10: '2101000401', usgs_huc: '210100040108', usgs_agrees: 'neither', usgs_level: 10, usgs_verdict: 'beyond_accuracy', usgs_distance_m: 59.3 }),
+  beyond8: usgsRow({ feature_id: 'GAUGE:USGS:175812067120900', state: 'AGREES', simplified_huc10: '2101000401', full_huc10s: ['2101000401'], distance_m: 1093.3,
+    nearest_other_huc10: '2101000406', usgs_huc: '21010003', usgs_agrees: null, usgs_level: 8, usgs_verdict: 'beyond_accuracy', usgs_distance_m: 8357.6 }),
+  within10: usgsRow({ feature_id: 'GAUGE:USGS:182940066234800', state: 'AGREES_NEAR_BOUNDARY', simplified_huc10: '2101000201', full_huc10s: ['2101000201'], distance_m: 11.1,
+    nearest_other_huc10: '2101000206', accuracy_code: '5', accuracy_m: 15.4, accuracy_description: 'Accurate to + or - .5 sec (PLGR/PPS GPS).',
+    usgs_huc: '210100020600', usgs_agrees: 'neither', usgs_level: 10, usgs_verdict: 'within_accuracy', usgs_distance_m: 11.1 }),
+  retired10: usgsRow({ feature_id: 'GAUGE:USGS:180530067563000', state: 'AGREES', simplified_huc10: '2101000701', full_huc10s: ['2101000701'], distance_m: 52260.5,
+    nearest_other_huc10: '2101000702', usgs_huc: '210100060302', usgs_agrees: 'neither', usgs_level: 10, usgs_verdict: 'retired_code', usgs_distance_m: null }),
+  noAccuracy8: usgsRow({ feature_id: 'GAUGE:USGS:50043950', state: 'AGREES', simplified_huc10: '2101000507', full_huc10s: ['2101000507'], distance_m: 2487.2,
+    nearest_other_huc10: '2101000506', accuracy_code: null, accuracy_m: null, accuracy_description: undefined,
+    usgs_huc: '21010004', usgs_agrees: null, usgs_level: 8, usgs_verdict: 'no_accuracy', usgs_distance_m: 11838.1 }),
 }
 const withCheck = (huc10_check) => ({ ...DETAIL, huc10_check })
 
@@ -295,12 +324,110 @@ describe('HydroInventoryPage', () => {
     const block = await screen.findByTestId('huc10-boundary-check')
     expect(block).toHaveTextContent('sha256 8c6e1c15cfe6…, the bytes the simplified polygons were made from')
     expect(block).toHaveTextContent('Simplification band: 41.9 m')
-    const row = within(block).getByRole('row', { name: /^gauge/ })
+    const placement = within(block).getByRole('table', { name: 'HUC10 boundary check' })
+    const row = within(placement).getByRole('row', { name: /^gauge/ })
     expect(within(row).getAllByRole('cell').map((c) => c.textContent)).toEqual(['1585', '1513', '67', '0', '5', '0'])
-    expect(within(block).getByRole('row', { name: /^All placed features/ })).toHaveTextContent('1699')
-    expect(block).toHaveTextContent('gauges 1430 agree with both, 3 with full resolution only, 2 with the simplified polygons only, 62 with neither, 74 HUC8 only')
+    expect(within(placement).getByRole('row', { name: /^All placed features/ })).toHaveTextContent('1699')
     expect(block).toHaveTextContent('All 3 input files match what the check read.')
-    expect(block).toHaveTextContent('data/hydro/huc10_boundary_check.json · sha256 c3fdc472dc63… · 845 listed features · checked 2026-12-15')
+    expect(block).toHaveTextContent('data/hydro/huc10_boundary_check.json · sha256 7c8e22ade905… · 1341 listed features · checked 2026-12-28')
+  })
+
+  it('shows the verdicts on USGS-published site HUCs by type and level, with the code table and the retired codes', async () => {
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sources & coverage' }))
+    const block = await screen.findByTestId('usgs-huc-check')
+    expect(block).toHaveTextContent("checked against USGS's own current code table (sha256 c5b530ca4a39…, 264 codes, the same HUC8s and HUC10s as the WBD layer)")
+    expect(block).toHaveTextContent('never used to place a feature or decide a state')
+    const table = within(block).getByRole('table', { name: 'USGS-published HUC check' })
+    const cells = (name) => within(within(table).getByRole('row', { name })).getAllByRole('cell').map((c) => c.textContent)
+    expect(cells(/^gauge · HUC10/)).toEqual(['1435', '15', '24', '0', '23'])
+    expect(cells(/^gauge · HUC8 only/)).toEqual(['4', '2', '62', '2', '4'])
+    expect(cells(/^All sites · HUC10/)).toEqual(['6141', '31', '112', '0', '216'])
+    expect(cells(/^All sites · HUC8 only/)).toEqual(['8', '2', '488', '2', '5'])
+    expect(block).toHaveTextContent('2 more sites carry only the region code, which is not compared.')
+    expect(block).toHaveTextContent('Retired codes, not compared: HUC8 21010006, 5 sites (2 in HUC10 2101000403, 1 in HUC10 2101000505, 1 in HUC10 2101000506, 1 outside every HUC10); HUC10 2101000601, 135 sites (135 in HUC10 2101000801).')
+    expect(block).toHaveTextContent('not a crosswalk USGS publishes')
+    expect(screen.queryByText(/62 with neither/)).not.toBeInTheDocument()
+  })
+
+  it('still words a check written before USGS verdicts with its HUC10 cross-check', async () => {
+    const { usgs_huc_verdicts: _v, usgs_retired_codes: _r, usgs_huc_codes: _c, ...older } = SUMMARY.huc10_check
+    client.getHydroSummary.mockResolvedValue({ ...SUMMARY, huc10_check: older })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sources & coverage' }))
+    const block = await screen.findByTestId('huc10-boundary-check')
+    expect(block).toHaveTextContent('gauges 1430 agree with both, 3 with full resolution only, 2 with the simplified polygons only, 62 with neither, 74 HUC8 only')
+    expect(screen.queryByTestId('usgs-huc-check')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['beyond10', 'USGS publishes HUC 210100040108 for this site: HUC10 2101000401 is 59.3 m from this site at full resolution, beyond the stated ±30.9 m coordinate accuracy. The cause is not established.'],
+    ['beyond8', 'USGS publishes HUC 21010003 for this site: HUC8 21010003 is 8.4 km from this site at full resolution, beyond the stated ±30.9 m coordinate accuracy.'],
+    ['within10', 'USGS publishes HUC 210100020600 for this site: HUC10 2101000206 is 11.1 m from this site at full resolution, within the stated ±15.4 m coordinate accuracy.'],
+    ['retired10', "USGS publishes HUC 210100060302 for this site, but USGS’s own current code table no longer holds HUC10 2101000603, so it is not compared. At full resolution the site lies in HUC10 2101000701."],
+    ['noAccuracy8', 'USGS publishes HUC 21010004 for this site: HUC8 21010004 is 11.8 km from this site at full resolution, and the coordinates carry no published accuracy.'],
+  ])('words the %s verdict on the USGS-published HUC in the feature detail', async (key, sentence) => {
+    client.getHydroFeature.mockResolvedValue(withCheck(USGS_ROWS[key]))
+    renderPage(`/hydro-inventory?feature=${encodeURIComponent(USGS_ROWS[key].feature_id)}`)
+    expect(await screen.findByTestId('feature-huc10-check')).toHaveTextContent(sentence)
+  })
+
+  it('says an unlisted site whose USGS HUC agrees names its placement, and a region-only code is not compared', async () => {
+    const unlisted = { feature_id: 'WELL:USGS:175947066130601', state: 'AGREES', usgs_huc: '210100040411', usgs_level: 10, usgs_verdict: 'agrees', usgs_distance_m: null, ...CHECKED_AT }
+    client.getHydroFeature.mockResolvedValue(withCheck(unlisted))
+    const { unmount } = renderPage('/hydro-inventory?feature=WELL%3AUSGS%3A175947066130601')
+    expect(await screen.findByTestId('feature-huc10-check')).toHaveTextContent('USGS publishes HUC 210100040411 for this site, which names the HUC10 it is placed in.')
+    unmount()
+    client.getHydroFeature.mockResolvedValue(withCheck({ ...unlisted, usgs_huc: '2101', usgs_level: null, usgs_verdict: null }))
+    renderPage('/hydro-inventory?feature=WELL%3AUSGS%3A175947066130601')
+    expect(await screen.findByTestId('feature-huc10-check')).toHaveTextContent('USGS publishes only the region code 2101 for this site, which is not compared.')
+  })
+
+  it('lists the sites behind a USGS HUC verdict with the filter on the wells list', async () => {
+    const RETIRED = { total: 1, offset: 0, limit: 50, huc10_check_current: true, items: [
+      { ...WELLS.items[0], feature_id: 'WELL:USGS:180818065254300', display_name: 'ISLA DE VIEQUES WELL', lat: 18.138, lon: -65.42, huc10: '2101000801',
+        usgs_huc_check: { usgs_huc: '210100060101', usgs_level: 10, usgs_verdict: 'retired_code', usgs_distance_m: null } }] }
+    client.getHydroFeatures.mockImplementation((params) => Promise.resolve(params.usgs_huc ? RETIRED : WELLS))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Wells' }))
+    const group = await screen.findByRole('group', { name: 'USGS HUC' })
+    expect(within(group).getByRole('button', { name: 'Any USGS HUC' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(group).getByRole('button', { name: 'Retired code' }))
+    expect(await screen.findByText('ISLA DE VIEQUES WELL')).toBeInTheDocument()
+    expect(client.getHydroFeatures).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'well', usgs_huc: 'retired_code', offset: 0 }))
+    expect(screen.getByTestId('usgs-huc-filter-note')).toHaveTextContent('Wells whose USGS-published HUC is no longer in USGS’s own current code table, from the HUC10 boundary check.')
+    expect(screen.getAllByTestId('well-row')[0]).toHaveTextContent('HUC10 2101000801 · USGS HUC 210100060101: retired code')
+    fireEvent.click(within(group).getByRole('button', { name: 'Differs' }))
+    await vi.waitFor(() => expect(client.getHydroFeatures).toHaveBeenLastCalledWith(expect.objectContaining({ usgs_huc: 'differs' })))
+    fireEvent.click(within(group).getByRole('button', { name: 'Any USGS HUC' }))
+    await vi.waitFor(() => expect(client.getHydroFeatures).toHaveBeenLastCalledWith(expect.objectContaining({ usgs_huc: undefined })))
+  })
+
+  it('says when the filtered list comes from a check older than the inventory', async () => {
+    client.getHydroFeatures.mockImplementation((params) => Promise.resolve(params.usgs_huc ? { ...WELLS, huc10_check_current: false } : WELLS))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Wells' }))
+    fireEvent.click(within(await screen.findByRole('group', { name: 'USGS HUC' })).getByRole('button', { name: 'Agrees' }))
+    expect(await screen.findByTestId('usgs-huc-filter-note')).toHaveTextContent('The check is older than the inventory, so a site it does not list is not shown as agreeing.')
+  })
+
+  it('offers the USGS HUC filter only on lists USGS codes, and only when the check has verdicts', async () => {
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Surface water' }))
+    await screen.findByText('Río Grande de Loíza')
+    expect(screen.queryByRole('group', { name: 'USGS HUC' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Gauges' }))
+    expect(await screen.findByRole('group', { name: 'USGS HUC' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Springs' }))
+    expect(await screen.findByRole('group', { name: 'USGS HUC' })).toBeInTheDocument()
+  })
+
+  it('hides the USGS HUC filter when no check with verdicts is committed', async () => {
+    client.getHydroSummary.mockResolvedValue({ ...SUMMARY, huc10_check: null })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Wells' }))
+    await screen.findByText('CABO ROJO I')
+    expect(screen.queryByRole('group', { name: 'USGS HUC' })).not.toBeInTheDocument()
   })
 
   it('flags inputs that changed after the check', async () => {
@@ -325,7 +452,15 @@ describe('HydroInventoryPage', () => {
     const { container } = renderPage('/hydro-inventory?feature=GAUGE%3AUSGS%3A50093083')
     await screen.findByTestId('feature-huc10-check')
     fireEvent.click(screen.getByRole('button', { name: 'Sources & coverage' }))
-    await screen.findByTestId('huc10-boundary-check')
+    await screen.findByTestId('usgs-huc-check')
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('has no detectable accessibility violations with the USGS HUC filter applied', async () => {
+    const { container } = renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Wells' }))
+    fireEvent.click(within(await screen.findByRole('group', { name: 'USGS HUC' })).getByRole('button', { name: 'Beyond accuracy' }))
+    await screen.findByTestId('usgs-huc-filter-note')
     expect(await axe(container)).toHaveNoViolations()
   })
 

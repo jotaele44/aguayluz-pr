@@ -8,7 +8,8 @@ the server holds; a server without them says so instead of reporting "no data". 
 and each placed feature also carry the full-resolution HUC10 boundary check that
 ``scripts/check_hydro_huc10_boundaries.py`` commits, re-hashing its inputs so a check older
 than the inventory says so. ``/hydro/huc10-check`` returns that verdict for several features
-at once, for the intakes and plants a river-rise alert links.
+at once, for the intakes and plants a river-rise alert links. The check also weighs the HUC USGS
+publishes for each of its sites; ``/hydro/features?usgs_huc=`` lists the sites behind each verdict.
 
 Stdlib + FastAPI only (the GUI-parity CI job boots this backend without the geospatial
 stack). No write path: the ingests are run by a maintainer, never from the page.
@@ -51,6 +52,9 @@ ROW_FIELDS = ("feature_id", "feature_type", "display_name", "sources", "lat", "l
               "major_minor", "city", "pwsid", "status_2017", "location_meaning", "wetland_type", "nwi_code", "acres")
 #: Most feature ids one ``/hydro/huc10-check`` request may name (an alert links at most 50 assets).
 HUC10_CHECK_MAX_IDS = 100
+#: ``/hydro/features?usgs_huc=`` values: a verdict of the check, or ``differs`` for any current
+#: code that names another HUC.
+USGS_HUC_FILTERS: tuple[str, ...] = ("agrees", "differs", *hw.USGS_HUC_DIFFERS, "retired_code")
 
 
 def _now() -> datetime:
@@ -78,7 +82,32 @@ def _huc10_check_summary() -> dict[str, Any] | None:
         "current": check.current,
         "counts": h.get("counts"),
         "usgs_huc_crosscheck": h.get("usgs_huc_crosscheck"),
+        "usgs_huc_verdicts": h.get("usgs_huc_verdicts"),
+        "usgs_retired_codes": h.get("usgs_retired_codes"),
+        "usgs_huc_codes": sources.get("usgs_hydrologic_unit_codes"),
     }
+
+
+def _usgs_huc_check(feature: dict[str, Any], check: hw.BoundaryCheck,
+                    claims: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
+    """The check's verdict on the HUC USGS publishes for a placed feature; ``None`` without one.
+
+    A listed feature's verdict is its row's. The ledger lists every verdict but ``agrees``, so
+    an unlisted feature with a HUC8 or longer code agrees while the check is current; once an
+    input changed it may be new to the inventory, and its verdict is ``None`` (not checked).
+    """
+    row = check.rows.get(feature["feature_id"])
+    if row is not None:
+        if not row.get("usgs_huc"):
+            return None
+        return {"usgs_huc": row["usgs_huc"], "usgs_level": row.get("usgs_level"),
+                "usgs_verdict": row.get("usgs_verdict"), "usgs_distance_m": row.get("usgs_distance_m")}
+    code = hw.usgs_site_huc(feature, claims)
+    if not code:
+        return None
+    level = hw.usgs_huc_level(code)
+    return {"usgs_huc": code, "usgs_level": level,
+            "usgs_verdict": "agrees" if level is not None and check.current else None, "usgs_distance_m": None}
 
 
 def _feature_huc10_check(feature: dict[str, Any]) -> dict[str, Any] | None:
@@ -87,6 +116,8 @@ def _feature_huc10_check(feature: dict[str, Any]) -> dict[str, Any] | None:
     if check is None or feature.get("lat") is None or feature.get("feature_type") in hi.HUC10_UNPLACED_TYPES:
         return None
     verdict = dict(check.boundary(feature["feature_id"]))
+    if feature["feature_id"] not in check.rows:
+        verdict.update(_usgs_huc_check(feature, check, _claims()) or {})
     codes = ((check.header.get("sources") or {}).get("coordinate_accuracy_codes") or {}).get("codes") or {}
     if verdict.get("accuracy_code"):
         verdict["accuracy_description"] = (codes.get(verdict["accuracy_code"]) or {}).get("description")
@@ -158,12 +189,18 @@ def hydro_features(
     state: str | None = None,
     q: str | None = None,
     source: str | None = None,
+    usgs_huc: str | None = None,
     limit: int = Query(200, ge=1, le=10000),
     offset: int = Query(0, ge=0),
 ) -> JSONResponse:
     data = _data()
     if type and type not in hi.FEATURE_TYPES:
         raise HTTPException(status_code=422, detail=f"type must be one of {', '.join(hi.FEATURE_TYPES)}")
+    if usgs_huc and usgs_huc not in USGS_HUC_FILTERS:
+        raise HTTPException(status_code=422, detail=f"usgs_huc must be one of {', '.join(USGS_HUC_FILTERS)}")
+    check = _STORE.huc10_check(DATA_DIR) if usgs_huc else None
+    if usgs_huc and check is None:
+        raise HTTPException(status_code=422, detail="usgs_huc needs the HUC10 boundary check, and none is committed")
     items = data["features"]
     if type:
         items = [f for f in items if f["feature_type"] == type]
@@ -178,13 +215,30 @@ def hydro_features(
         needle = hi.normalize_name(q)
         items = [f for f in items if needle in hi.normalize_name(f.get("display_name"))
                  or needle in hi.normalize_name(f["feature_id"])]
+    usgs_checks: dict[str, dict[str, Any]] = {}
+    if usgs_huc and check is not None:
+        claims = _claims()
+        wanted = hw.USGS_HUC_DIFFERS if usgs_huc == "differs" else (usgs_huc,)
+        for f in items:
+            if f.get("lat") is None or f["feature_type"] in hi.HUC10_UNPLACED_TYPES:
+                continue
+            found = _usgs_huc_check(f, check, claims)
+            if found and found["usgs_verdict"] in wanted:
+                usgs_checks[f["feature_id"]] = found
+        items = [f for f in items if f["feature_id"] in usgs_checks]
     last_obs = _STORE.last_observations(DATA_DIR)
     rows = [_row(f, last_obs) for f in items]
+    for r in rows:
+        if r["feature_id"] in usgs_checks:
+            r["usgs_huc_check"] = usgs_checks[r["feature_id"]]
     if state:
         if state not in hi.MONITORING_STATES:
             raise HTTPException(status_code=422, detail=f"state must be one of {', '.join(hi.MONITORING_STATES)}")
         rows = [r for r in rows if (r.get("monitoring") or {}).get("state") == state]
-    return JSONResponse({"total": len(rows), "offset": offset, "limit": limit, "items": rows[offset:offset + limit]})
+    body: dict[str, Any] = {"total": len(rows), "offset": offset, "limit": limit, "items": rows[offset:offset + limit]}
+    if check is not None:
+        body["huc10_check_current"] = check.current
+    return JSONResponse(body)
 
 
 @router.get("/hydro/aquifer-wells")

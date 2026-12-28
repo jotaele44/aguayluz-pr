@@ -236,8 +236,14 @@ How it works:
 - **Distances in metres.** Distance is to the nearest *other* full-resolution HUC10. It is
   measured on a local equirectangular projection at 18.2°N, with under 0.3 % scale error
   across Puerto Rico.
-- **USGS's own site HUC is compared, never used to place.** It is the first 10 digits of the
-  `hydrologic_unit_code` on USGS site claims.
+- **USGS's own site HUC is compared, never used to place.** It is the
+  `hydrologic_unit_code` on USGS site claims, compared at the level USGS published: the first
+  10 digits, or HUC8 for an 8-digit code. Shorter codes are region only and not compared. Each
+  code is checked against USGS's own current table of hydrologic-unit codes, the Water Data
+  API's `hydrologic-unit-codes` collection under `2101`, frozen by SHA-256 (T1). The check fails
+  unless that table holds the same 6 HUC8s and 29 HUC10s as the WBD layer, or if the page
+  returned fewer codes than USGS says matched. See
+  [USGS-published site HUCs](#usgs-published-site-hucs).
 
 | State | Meaning |
 |---|---|
@@ -247,15 +253,18 @@ How it works:
 | `DIFFERS_UNRESOLVED` | The resolutions differ, and the accuracy is unpublished or not finer than the distance |
 | `ON_SHARED_EDGE`, `FULL_ONLY`, `SIMPLIFIED_ONLY`, `OUTSIDE_BOTH` | Inside two full-resolution polygons, placed by one resolution only, or by neither |
 
-The ledger lists every feature that is not `AGREES`, plus the features whose USGS HUC names
-another HUC10. It also records:
+The ledger lists every feature that is not `AGREES`, plus every site whose USGS HUC verdict is
+not `agrees`. It also records:
 
 - the counts per type and state;
-- both frozen sources;
+- the USGS verdict counts per type and level, which close against the sites USGS coded;
+- each retired code and where its sites lie;
+- the three frozen sources: the WBD layer, USGS's accuracy codes and USGS's hydrologic-unit codes;
 - each input file with its SHA-256: the simplified polygons, the surface receipt, the USGS
   site claims and every features file that has a placed row.
 
-Result on 2026-12-15:
+Result of the 2026-12-28 re-run. Every placement state and count is the same as on
+2026-12-15; the re-run added the USGS verdicts:
 
 | | Located | Agrees | Near a boundary | Differs, unresolved | Other |
 |---|---|---|---|---|---|
@@ -272,16 +281,69 @@ Result on 2026-12-15:
 - **Edges.** No committed `SAME_WATERSHED` edge changes membership. Two linked plants are near
   a boundary: `PLANT:PRASA:WTP0000014CDM0701` at 30.3 m and `PLANT:PRASA:WTP0000131CDM0701` at
   16.0 m. PRASA publishes no position accuracy for either.
-- **USGS's published HUC against the placements:**
+- **USGS's published HUC.** See [USGS-published site HUCs](#usgs-published-site-hucs).
 
-  | | Agrees with both | Full resolution only | Simplified only | Neither | HUC8 only |
-  |---|---|---|---|---|---|
-  | Gauges | 1,430 | 3 | 2 | 62 | 74 |
-  | Wells | 4,701 | 3 | 2 | 297 | 433 |
-  | Springs | 198 | 0 | 0 | 5 | 18 |
+### USGS-published site HUCs
 
-  319 of the 364 "neither" sites are farther from another HUC10 than the band, so this is a
-  separate signal, not a simplification error. It is recorded, not resolved.
+USGS publishes a HUC for 7,228 of the placed sites. Each gets exactly one verdict:
+
+| Verdict | Meaning |
+|---|---|
+| `agrees` | The code names a HUC the site is placed in, at either resolution |
+| `within_accuracy` | A current code names another HUC, and the full-resolution distance to it is within the coordinates' published accuracy |
+| `beyond_accuracy` | A current code names another HUC, farther away than the published accuracy |
+| `no_accuracy` | A current code names another HUC, and the coordinates' source publishes no accuracy |
+| `retired_code` | USGS's own current code table no longer holds the code, so it is not compared |
+
+The distance runs from the site to the HUC10 USGS names, or for a HUC8 code to the union of
+that HUC8's HUC10s, at full resolution.
+
+| | Level | Agrees | Within accuracy | Beyond accuracy | No accuracy | Retired code |
+|---|---|---|---|---|---|---|
+| Gauges | HUC10 | 1,435 | 15 | 24 | 0 | 23 |
+| Gauges | HUC8 only | 4 | 2 | 62 | 2 | 4 |
+| Wells | HUC10 | 4,706 | 16 | 88 | 0 | 193 |
+| Wells | HUC8 only | 4 | 0 | 426 | 0 | 1 |
+| Springs | HUC10 | 198 | 0 | 1 | 0 | 4 |
+| Springs | HUC8 only | 2 | 0 | 16 | 0 | 0 |
+
+Two wells carry only the region code `2101`. The counts close against the HUC10 cross-check
+(`usgs_huc_crosscheck`), and the check fails if they do not.
+
+- **Retired codes: 225 sites.**
+  - Every one sits under HUC8 `21010006`, which USGS's own current table no longer holds. The
+    table and the WBD hold the islands as `21010007` (Puerto Rican Western Islands) and
+    `21010008` (Puerto Rican Eastern Islands).
+  - At full resolution, each retired HUC10's sites all lie in one current HUC10:
+    - `2101000601`: 135 sites, in `2101000801` (Isla de Vieques);
+    - `2101000602`: 77 sites, in `2101000802` (Isla de Culebra);
+    - `2101000603`: 8 sites, in `2101000701` (Isla Monito-Isla de Mona).
+  - That correspondence is observed. USGS publishes no crosswalk, and the check translates no
+    code.
+  - The 5 sites coded with HUC8 `21010006` alone do not fit it. Four lie on the main island
+    and one is outside every HUC10. Two of the gauges and the well are named for Vieques but
+    are located elsewhere, so for them the coordinates contradict the code.
+- **Current HUC10 codes naming another HUC10: 144 sites.**
+  - 31 are within the stated accuracy, 1.2–104.7 m away.
+  - 113 are beyond it: 17.3–221.3 m away (median 92.7 m), against a stated ±15.4 m or
+    ±30.9 m.
+  - Of the 113, 51 publish only HUC10 precision (a HUC12 ending `00`). The other 62 publish a
+    HUC12 that is itself a current code.
+- **HUC8-only codes: 525 sites.**
+  - 10 agree, 5 are retired and 2 are region only.
+  - Of the 508 current codes that name another HUC8, 504 are beyond the stated accuracy, at a
+    median of 4.4 km.
+  - They cluster by municipality. 326 sites, mostly in Lajas, Cabo Rojo and Guánica, carry
+    `21010003` (Culebrinas-Guanajibo) but lie in `21010004` (Southern Puerto Rico), a median of
+    4.75 km away.
+- **Cause of the beyond-accuracy differences: not established.** Two hypotheses remain open
+  (T4): an older boundary delineation when USGS assigned the code, or coordinates revised
+  afterwards. Tested and ruled out as discriminators:
+  - **HUC12 currency.** Every HUC12 published for the HUC10-level differences is a current
+    code.
+  - **Datum.** 7,215 of the 7,318 USGS sites give NAD27 as their original datum.
+  - **Older boundaries.** The 1:250,000 USGS hydrologic-unit dataset stops at 22.9°N and does
+    not cover Puerto Rico.
 
 Where it is shown:
 
@@ -290,13 +352,17 @@ Where it is shown:
   - both placements;
   - the distance;
   - the accuracy, or that none is published;
-  - USGS's HUC.
+  - USGS's HUC and its verdict: the distance against the stated accuracy, or for a retired
+    code, where the site lies.
 - **Sources & coverage** shows:
   - the source hash and pin match;
   - the band;
   - the counts;
-  - the USGS cross-check;
+  - the USGS verdicts by type and level, with the code table's hash and the retired codes;
   - any input that changed since the check.
+- A **USGS HUC filter** on the Wells, Springs and Gauges lists, from
+  `GET /hydro/features?usgs_huc=`, lists the sites behind each verdict count. Its options are
+  Differs, Beyond accuracy, Within accuracy, No accuracy published, Retired code and Agrees.
 - The river-rise links on **NWS Hydromet** mark each gauge and facility that is not clear of
   every other HUC10.
 - New `SAME_WATERSHED` edges record the verdict as `spatial_state`
@@ -311,10 +377,11 @@ When any input changes, the check is **stale**:
 
 - the API reports `current: false` and names the changed files;
 - a feature the ledger does not list reads `NOT_CHECKED`, because it may be new;
+- the USGS HUC filter no longer lists an unlisted site as agreeing, and says why;
 - the river-rise ingest stops recording `spatial_state` until the check is re-run.
 
 ```bash
-python scripts/check_hydro_huc10_boundaries.py --fetch    # needs shapely; fetches WBD HUC10 and the USGS code table
+python scripts/check_hydro_huc10_boundaries.py --fetch    # needs shapely; fetches WBD HUC10 and USGS's accuracy and HUC code tables
 python scripts/check_hydro_huc10_boundaries.py --verify   # offline: do the inputs still match what the check read?
 ```
 
@@ -415,9 +482,9 @@ That is a property of the server, not of the wells, and the page says so.
 | Claims, features, links, conflicts, receipts (committed) | `data/hydro/` |
 | Aquifer polygons, WGS84 (committed) | `data/geo/pr_aquifers.geojson` |
 | Stream, waterbody, watershed and wetland geometry (committed) | `data/geo/streams/`, `data/geo/pr_waterbodies.geojson`, `data/geo/pr_watersheds.geojson`, `data/geo/wetlands/` |
-| API | `server/backend/hydro_inventory_api.py`: `/hydro/aquifer-series`, `/hydro/points.geojson`, `/hydro/geo/{name}.geojson`, `/hydro/stream-tiles`, `/hydro/inventory/summary`, `/hydro/features`, `/hydro/features/{id}`, `/hydro/aquifer-wells`, `/hydro/conflicts`, `/hydro/candidates`, `/hydro/aquifers.geojson`, `/hydro/huc10-check`. The summary and each placed feature's detail carry `huc10_check`; it is `null` when no check is committed. `/hydro/huc10-check?ids=A,B` (1 to 100 ids, else 422) returns `check` (path, SHA-256, date, band, `current`; `null` with no check) and `verdicts`, each the feature detail's `huc10_check` or `null` for an id the inventory does not hold or place |
+| API | `server/backend/hydro_inventory_api.py`: `/hydro/aquifer-series`, `/hydro/points.geojson`, `/hydro/geo/{name}.geojson`, `/hydro/stream-tiles`, `/hydro/inventory/summary`, `/hydro/features`, `/hydro/features/{id}`, `/hydro/aquifer-wells`, `/hydro/conflicts`, `/hydro/candidates`, `/hydro/aquifers.geojson`, `/hydro/huc10-check`. The summary and each placed feature's detail carry `huc10_check`; it is `null` when no check is committed. `/hydro/huc10-check?ids=A,B` (1 to 100 ids, else 422) returns `check` (path, SHA-256, date, band, `current`; `null` with no check) and `verdicts`, each the feature detail's `huc10_check` or `null` for an id the inventory does not hold or place. The summary's `huc10_check` also carries `usgs_huc_verdicts`, `usgs_retired_codes` and `usgs_huc_codes` (the code table's provenance), and a placed feature's `huc10_check` carries `usgs_huc`, `usgs_level`, `usgs_verdict` and `usgs_distance_m`. `/hydro/features?usgs_huc=` (`agrees`, `differs`, `within_accuracy`, `beyond_accuracy`, `no_accuracy` or `retired_code`, else 422; 422 with no check committed) lists the placed features with that verdict, each with `usgs_huc_check`, and reports `huc10_check_current`; `differs` is any of the three distance verdicts |
 | Page | **Hydro Inventory** (`/hydro-inventory`, under Water & Weather): `dashboard/src/pages/HydroInventoryPage.jsx`; the open feature is in the URL, so `/hydro-inventory?feature=<id>` opens its detail (river-rise alerts link their intakes and plants this way) |
-| Watershed consumers (stdlib only) | `src/aguayluz/hydro_watershed.py` reads `features_gauge.jsonl`, `features_intake.jsonl` and `features_treatment_plant.jsonl` for river-rise alert links and the hydromet plane's `SAME_WATERSHED` edges, which cite those files by SHA-256 ([`RIVER_RISE_MONITORING.md`](RIVER_RISE_MONITORING.md#the-same-relationship-on-the-hydromet-plane)). It also reads the boundary check (`load_boundary_check`), re-hashing each input to say whether the check is current, and words a verdict (`boundary_phrase`) for both the edge method and the alert note. Test `tests/test_hydro_watershed.py` |
+| Watershed consumers (stdlib only) | `src/aguayluz/hydro_watershed.py` reads `features_gauge.jsonl`, `features_intake.jsonl` and `features_treatment_plant.jsonl` for river-rise alert links and the hydromet plane's `SAME_WATERSHED` edges, which cite those files by SHA-256 ([`RIVER_RISE_MONITORING.md`](RIVER_RISE_MONITORING.md#the-same-relationship-on-the-hydromet-plane)). It also reads the boundary check (`load_boundary_check`), re-hashing each input to say whether the check is current, and words a verdict (`boundary_phrase`) for both the edge method and the alert note. `usgs_site_huc` reads the HUC USGS publishes for a site, for both the check and the API's `usgs_huc` filter. Test `tests/test_hydro_watershed.py` |
 | Monitoring | aquifer filter and aquifer depth anomaly (`dashboard/src/components/MonitoringCharts.jsx`, `AquiferSeriesChart.jsx`); map workspace (`HydroMapWorkspace.jsx` in `WaterMonitoringConsole.jsx`) |
 | GUI-parity capability | `hydro-feature-inventory` in `.federation/gui-capabilities.json` |
 | Tests | `tests/test_hydro_inventory.py`, `tests/test_ingest_hydro_sites.py`, `tests/test_ingest_hydro_names.py`, `tests/test_ingest_hydro_nhd.py`, `tests/test_ingest_hydro_infrastructure.py`, `tests/test_ingest_hydro_wetlands.py`, `tests/test_ingest_hydro_aquifers.py`, `tests/test_hydro_inventory_api.py`, `tests/test_check_hydro_huc10_boundaries.py`, `dashboard/src/pages/HydroInventoryPage.test.jsx`, `dashboard/src/lib/hydro-inventory-api.test.js`, `dashboard/tests/hydro-inventory.spec.mjs` |
@@ -459,9 +526,13 @@ every file under the 5,120 KB commit limit. `read_claims` restores full claims.
   divide, and no figure for that was found.
 - **Polygon features are checked by one point.** Waterbodies, reservoirs and other features
   with a polygon are placed and checked by their representative point, not by overlap.
-- **USGS-published site HUCs that disagree with both placements.** 62 gauges and 297 wells
-  are mostly far from any boundary. The [HUC10 boundary check](#huc10-boundary-check)
-  records them, but their cause is not established.
+- **USGS-published site HUCs that differ from the placement.**
+  - The 225 retired codes are explained: every one sits under HUC8 `21010006`, which USGS's
+    own current table no longer holds.
+  - For the 617 current codes beyond the stated coordinate accuracy (113 HUC10, 504 HUC8),
+    the [HUC10 boundary check](#usgs-published-site-hucs) measures the difference but cannot
+    establish its cause. USGS publishes no date or method for the HUC it assigned a site, and
+    no historical Puerto Rico boundaries were found.
 - **DRNA reservoir and embalse lists.** `sige.pr.gov` could not be reached.
 - **Springs outside the public sources.** GNIS names only 2 springs in Puerto Rico and USGS
   monitors 221; no public spring registry was found.

@@ -86,6 +86,34 @@ test('a plant near a HUC10 boundary shows the full-resolution check, and Sources
   expect(failures, failures.join('\n')).toEqual([])
 })
 
+test('the USGS HUC filter lists the wells behind a verdict count, and a listed well words its verdict', async ({ page, request }) => {
+  const failures = trackRuntimeFailures(page)
+  const summary = (await (await request.get(`${backendUrl}/hydro/inventory/summary`)).json()).huc10_check
+  const well = summary.usgs_huc_verdicts.well
+  const retired = (well.huc10.retired_code ?? 0) + (well.huc8.retired_code ?? 0)
+  expect(retired).toBeGreaterThan(0)
+  const live = await (await request.get(`${backendUrl}/hydro/features?type=well&usgs_huc=retired_code&limit=1`)).json()
+  expect(live.total).toBe(retired) // the list closes against the summary's count
+  const first = live.items[0].usgs_huc_check
+  await page.goto('/hydro-inventory', { waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: 'Wells' }).click()
+  await page.getByRole('group', { name: 'USGS HUC' }).getByRole('button', { name: 'Retired code' }).click()
+  await expect(page.getByTestId('usgs-huc-filter-note')).toContainText('no longer in USGS’s own current code table')
+  await expect(page.getByText(`${retired} wells`, { exact: true })).toBeVisible()
+  const row = page.getByTestId('well-row').first()
+  await expect(row).toContainText(`USGS HUC ${first.usgs_huc}: retired code`)
+  await row.getByRole('button').first().click()
+  await expect(page.getByTestId('feature-huc10-check')).toContainText(`USGS publishes HUC ${first.usgs_huc} for this site, but USGS’s own current code table no longer holds`)
+
+  await page.getByRole('button', { name: 'Sources & coverage' }).click()
+  const usgs = page.getByTestId('usgs-huc-check')
+  await expect(usgs).toContainText(`sha256 ${summary.usgs_huc_codes.byte_sha256.slice(0, 12)}`)
+  const cells = usgs.getByRole('row', { name: /^well · HUC10/ }).getByRole('cell')
+  await expect(cells).toHaveText([String(well.huc10.agrees ?? 0), String(well.huc10.within_accuracy ?? 0),
+    String(well.huc10.beyond_accuracy ?? 0), String(well.huc10.no_accuracy ?? 0), String(well.huc10.retired_code ?? 0)])
+  expect(failures, failures.join('\n')).toEqual([])
+})
+
 // Ids copied from data/hydro/ (HUC10 2101000204, gauge USGS 50027600). The alert itself is
 // served by page.route so the tests do not depend on which rises are within retention;
 // /hydro/huc10-check stays live on the committed boundary check unless a test says otherwise.
