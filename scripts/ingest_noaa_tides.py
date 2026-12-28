@@ -15,6 +15,10 @@ the surge-relevant statistic. The HYDRO_OPS ``coastal_alerts`` proxy flags a gau
 latest daily-max sits in its own high tail (surge / coastal flood). Consistent with the
 reservoir/aquifer proxies, no absolute NWS coastal-flood threshold is fabricated.
 
+Levels are requested from NOAA in metres and saved in feet, the unit the monitoring
+backend serves. A CO-OPS response does not state its unit, so a cached ``--src`` file must
+also be metric (``units=metric``).
+
 Tide-gauge ``asset_id`` uses the ``NOAA_<station>`` prefix so it never collides with the
 USGS water/groundwater rows or the OSM water layer.
 
@@ -62,6 +66,8 @@ def _confidence(has_coords: bool = True) -> int:
 
 
 # ── source acquisition ────────────────────────────────────────────────────────
+M_TO_FT = 3.28084
+
 #: CO-OPS caps a single water_level request at 31 days, so long ranges are chunked.
 _CHUNK_DAYS = 30
 
@@ -149,6 +155,10 @@ def build_asset(meta: dict[str, Any]) -> dict:
 
 
 # ── build reading rows (daily max per station) ────────────────────────────────
+def _feet(metres: float) -> float:
+    return round(metres * M_TO_FT, 4)
+
+
 def build_readings(doc: dict[str, Any]) -> list[dict]:
     meta = _station_meta(doc)
     if meta is None:
@@ -176,8 +186,8 @@ def build_readings(doc: dict[str, Any]) -> list[dict]:
             "site_no": sid,
             "metric": "coastal_water_level",
             "parameter_code": "water_level",
-            "value": round(val, 4),
-            "unit": "m",
+            "value": _feet(val),
+            "unit": "ft",
             "observed_date": day,
             "provisional": True,
             "source_ref": f"NOAA CO-OPS water_level (daily max), station {sid}",
@@ -208,7 +218,11 @@ def merge_assets(existing: list[dict], gauges: list[dict]) -> list[dict]:
 
 
 def merge_readings(existing: list[dict], new: list[dict]) -> list[dict]:
-    by_id = {r["reading_id"]: r for r in existing}
+    # Rows saved before this script wrote feet are still in metres.
+    by_id = {
+        r["reading_id"]: {**r, "value": _feet(r["value"]), "unit": "ft"} if r.get("unit") == "m" else r
+        for r in existing
+    }
     for r in new:
         by_id[r["reading_id"]] = r
     return sorted(by_id.values(), key=lambda r: (r["asset_id"], r["observed_date"]))
