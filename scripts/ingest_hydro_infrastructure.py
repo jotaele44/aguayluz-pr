@@ -2,11 +2,12 @@
 """Water-infrastructure claims for the Puerto Rico hydrologic inventory: PRASA facilities, dams,
 wastewater plants, drinking-water facilities and non-PRASA community systems.
 
-Sources (``config/hydro_inventory_sources.v1.json``), all official:
+Sources (``config/hydro_inventory_sources.v1.json``), official registries except the first:
 
-  * PRASA's public ArcGIS layer ``PR_PRASA_Facilities`` (a May 2020 snapshot, T2): wells,
-    intakes, filtration plants, wastewater plants, pump stations, tanks and reservoirs.
-    Offices are excluded by reason; the pipe-network layers are not read.
+  * The public ArcGIS layer ``PR_PRASA_Facilities`` of PRASA facilities (a May 2020 snapshot,
+    T2), published by a HORNE LLP account and not by PRASA: wells, intakes, filtration plants,
+    wastewater plants, pump stations, tanks and reservoirs. Offices are excluded by reason;
+    the pipe-network layers are not read.
   * USACE National Inventory of Dams, nation CSV, filtered to Puerto Rico (T1).
   * EPA ECHO Clean Water Act facilities in Puerto Rico; publicly owned treatment works
     are retained, every other NPDES permittee is counted and excluded by reason (T1).
@@ -48,7 +49,7 @@ from aguayluz import CONFIG_DIR, DATA_DIR  # noqa: E402
 from aguayluz import hydro_inventory as hi  # noqa: E402
 
 PRASA_PAGE = 2000
-#: PRASA publishes both a point geometry and Xcoord/Ycoord columns; they must agree.
+#: The layer carries both a point geometry and Xcoord/Ycoord columns; they must agree.
 COORD_AGREEMENT_M = 1.0
 
 

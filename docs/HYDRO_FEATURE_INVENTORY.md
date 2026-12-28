@@ -14,7 +14,8 @@ stations, tanks and non-PRASA community water systems). Phase 4 (an aquifer-leve
 the map workspace) adds no feature type. Every feature type is enumerated; the receipt's
 `phase_scope` would name any that were not, and the page would say so.
 
-Phase 5 uses official registries only. Files supplied by the user (OSM extracts, canal and
+Phase 5 uses official registries, and one public layer of PRASA facilities that PRASA did
+not publish (see [Sources](#sources)). Files supplied by the user (OSM extracts, canal and
 facility spreadsheets, project registers) were used to find these registries and as test
 cross-checks, never as claims.
 
@@ -52,7 +53,7 @@ is uncertain, the count is a range. It also does not mean no other aquifer or we
 | EPA SDWIS intake facilities | 690 intakes (353 active), **with no coordinates** | T2 | hashed |
 | NOAA NWPS gauges (`data/nwps_gauge_state.jsonl`) | 118 forecast gauges, each publishing its USGS site number | T1 | hashed |
 | Repository assets (`data/utility_assets.jsonl`) | 124 OSM reservoirs and 7 local intake points (which carry no coordinates) | T3 | hashed |
-| PRASA public facility layer, ArcGIS `PR_PRASA_Facilities` (May 2020 snapshot) | 4,325 facilities; 4,254 retained, 71 offices excluded | T2 | hashed per page |
+| Public ArcGIS Online layer of PRASA facilities, `PR_PRASA_Facilities` (May 2020 snapshot), published by a HORNE LLP account, not by PRASA; no licence stated | 4,325 facilities; 4,254 retained, 71 offices excluded | T2 | hashed per page |
 | USACE National Inventory of Dams, nation CSV | 36 Puerto Rico dams | T1 | hashed |
 | EPA ECHO, Clean Water Act facilities in Puerto Rico | 2,820 NPDES permittees; 63 publicly owned treatment works retained, 2,757 excluded by reason | T1 | hashed per page |
 | EPA SDWIS facilities of type TP, SP and ST | 1,648 treatment plants, 5 springs, 2 storage, **with no coordinates** | T2 | hashed |
@@ -60,6 +61,13 @@ is uncertain, the count is a range. It also does not mean no other aquifer or we
 | USFWS National Wetlands Inventory (MapServer) | 16,357 polygons; 7,960 wetlands and 1,673 ponds and lakes retained, 6,724 excluded by reason | T1 | hashed per page |
 
 All sources, URLs and pins are in `config/hydro_inventory_sources.v1.json`.
+
+PRASA did not publish the `PR_PRASA_Facilities` layer. Its ArcGIS Online item
+(`c189dd9e74c54981afcac8f923b10f35`) belongs to the organisation HORNE LLP, under the account
+`HorneAdmin`. The item was created on 2020-05-27, is public and states no licence. Its summary
+reads "PRASA facilities in PR obtained May 2020"; the record does not say how the data was
+obtained. The registry keeps `authority: PRASA` for the agency the facilities belong to and
+records the publisher beside it.
 
 ## Springs (phase 2)
 
@@ -174,8 +182,8 @@ strict JSON.
 
 Rules specific to this phase:
 
-- **Publishers that share no id never merge.** PRASA, EPA and USACE publish no common
-  facility identifier. PRASA wells, intakes and wastewater plants get name-and-distance
+- **Publishers that share no id never merge.** The PRASA facility layer, EPA and USACE
+  publish no common facility identifier. PRASA wells, intakes and wastewater plants get name-and-distance
   candidates against the other publishers' placed features (wells ≤ 150 m, intakes ≤ 300 m,
   wastewater plants ≤ 500 m). Unlocated SDWIS facilities get name-only candidates (I5,
   exact normalised name) against PRASA facilities of the same type.
@@ -271,7 +279,7 @@ Result on 2026-12-15:
 - **No intake or treatment plant differs.**
 - **Edges.** No committed `SAME_WATERSHED` edge changes membership. Two linked plants are near
   a boundary: `PLANT:PRASA:WTP0000014CDM0701` at 30.3 m and `PLANT:PRASA:WTP0000131CDM0701` at
-  16.0 m. PRASA publishes no position accuracy for either.
+  16.0 m. The facility layer states no position accuracy for either.
 - **USGS's published HUC against the placements:**
 
   | | Agrees with both | Full resolution only | Simplified only | Neither | HUC8 only |
@@ -428,13 +436,13 @@ every file under the 5,120 KB commit limit. `read_claims` restores full claims.
 
 ## Known gaps
 
-- **PRASA's production wells.** EPA SDWIS lists them without coordinates. PRASA's public
-  layer places 260 PRASA wells, but it is a May 2020 snapshot and publishes no SDWIS id, so
+- **PRASA's production wells.** EPA SDWIS lists them without coordinates. The public facility
+  layer places 260 PRASA wells, but it is a May 2020 snapshot and carries no SDWIS id, so
   the two are linked by name only (I5 candidates). The SDWIS wells stay unlocated and are
   never bound to an aquifer by location.
 - **PRASA facilities after May 2020.** The public layer is a snapshot; facilities built,
   retired or renamed since then are not reflected. A current copy is a records-request item.
-- **Drinking-water treatment plants outside PRASA's layer.** SDWIS lists 1,648 treatment
+- **Drinking-water treatment plants outside the facility layer.** SDWIS lists 1,648 treatment
   facilities without coordinates.
 - **Irrigation canals at survey detail.** The Junta de Planificación canal layer
   (`sige.pr.gov`) could not be reached; NHD canal/ditch reaches stand in at coarser detail.
@@ -447,11 +455,12 @@ every file under the 5,120 KB commit limit. `read_claims` restores full claims.
 - **Names of the 98 HA 730-N alluvial-valley polygons.** The release labels them only by
   class. They are labelled here by the municipios they cover, and flagged as unnamed in the
   source.
-- **Intakes.** EPA SDWIS lists 690 without coordinates; PRASA's 2020 layer places 138 PRASA
+- **Intakes.** EPA SDWIS lists 690 without coordinates; the 2020 facility layer places 138 PRASA
   intakes, linked to SDWIS by name only.
 - **Gauge position on the stream network.** Gauges are placed in watersheds by location;
   their reach is not computed.
-- **PRASA positional accuracy.** PRASA publishes none for its intakes and plants, so a
+- **Positional accuracy of PRASA facilities.** The facility layer states none for the intakes
+  and plants, so a
   facility near a HUC10 boundary stays `AGREES_NEAR_BOUNDARY`. A difference for one could
   never be settled.
 - **WBD delineation accuracy.** The boundary check measures simplification error against the

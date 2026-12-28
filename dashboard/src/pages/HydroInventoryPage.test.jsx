@@ -187,6 +187,7 @@ describe('HydroInventoryPage', () => {
     expect(within(table).getByText('PR00003 · Irrigation · Yauco River · completed 1952')).toBeInTheDocument()
     expect(within(table).getByText('USACE NID')).toBeInTheDocument()
     expect(screen.getByText(/May 2020 snapshot/)).toBeInTheDocument()
+    expect(screen.getByText(/published by HORNE LLP, not by PRASA/)).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Infrastructure feature type' })).toBeInTheDocument()
   })
 
@@ -247,7 +248,7 @@ describe('HydroInventoryPage', () => {
     expect(panel).toHaveTextContent('spring, stream')
   })
 
-  it('shows a feature near a HUC10 boundary, and that PRASA publishes no coordinate accuracy', async () => {
+  it('shows a feature near a HUC10 boundary, and that the source publishes no coordinate accuracy', async () => {
     client.getHydroFeature.mockResolvedValue(withCheck(PLANT_CHECK))
     renderPage('/hydro-inventory?feature=PLANT%3APRASA%3AWTP0000131CDM0701')
     const note = await screen.findByTestId('feature-huc10-check')
