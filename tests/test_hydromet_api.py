@@ -1,7 +1,10 @@
 """/hydromet/* API over an offline NWPS run (real captures in tests/fixtures/)."""
 import hashlib
 import importlib.util
+import json
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -409,3 +412,63 @@ def test_after_the_inventory_changes_the_links_say_not_checked_and_keep_what_was
     assert {i["boundary"]["state"] for i in shed["intakes"]} == {"NOT_CHECKED"}
     assert {i["spatial_state"] for i in shed["intakes"]} == {"FULLY_WITHIN"}  # the plane keeps its record
     assert shed["plants"][0]["boundary"]["state"] == "AGREES_NEAR_BOUNDARY"  # a listed row stays listed
+
+
+# --- parsed store cache -----------------------------------------------------------------
+
+PLANE_PAGES = ("/hydromet/river-rise", "/hydromet/summary", "/hydromet/rainfall")
+
+
+@pytest.fixture
+def store_reads(monkeypatch):
+    """Names of the plane loaders the API actually ran, in order."""
+    reads = []
+    for name in ("load_records", "load_relationships", "load_manifestations", "integrity"):
+        real = getattr(hydromet_api.store, name)
+
+        def counted(*args, _name=name, _real=real):
+            reads.append(_name)
+            return _real(*args)
+
+        monkeypatch.setattr(hydromet_api.store, name, counted)
+    return reads
+
+
+def test_an_unchanged_plane_is_read_once_and_answers_the_same(rise_populated, monkeypatch, store_reads):
+    now = hydromet_api._now()
+    monkeypatch.setattr(hydromet_api, "_now", lambda: now)
+    first = [client().get(page).json() for page in PLANE_PAGES]
+    assert store_reads
+    store_reads.clear()
+    assert [client().get(page).json() for page in PLANE_PAGES] == first
+    assert store_reads == []
+
+
+def test_a_rewritten_plane_file_is_read_again(rise_populated):
+    before = client().get("/hydromet/summary").json()
+    assert before["counts"]["relationships"] > 0 and before["integrity"]["state"] == "PASS"
+    assert client().get("/hydromet/river-rise").json()["watershed"]["edges_recorded"] > 0
+    paths = hydromet_api.store.hydromet_paths(rise_populated)
+    hydromet_api.store.write_jsonl(paths.relationships, [])
+    hydromet_api.store.write_jsonl(paths.manifestations, [])
+    after = client().get("/hydromet/summary").json()
+    assert after["counts"]["relationships"] == 0 and after["integrity"]["state"] != "PASS"
+    assert client().get("/hydromet/river-rise").json()["watershed"]["edges_recorded"] == 0
+    paths.records.unlink()
+    assert client().get("/hydromet/summary").json()["counts"]["records"] == 0
+
+
+def test_simultaneous_first_requests_share_one_read(rise_populated, monkeypatch):
+    calls = []
+    real = hydromet_api.store.load_relationships
+
+    def slow(data_dir):
+        calls.append(data_dir)
+        time.sleep(0.2)
+        return real(data_dir)
+
+    monkeypatch.setattr(hydromet_api.store, "load_relationships", slow)
+    with ThreadPoolExecutor(4) as pool:
+        bodies = list(pool.map(lambda _: hydromet_api.hydromet_river_rise(False, None).body, range(4)))
+    assert len(calls) == 1
+    assert len({json.loads(body)["watershed"]["edges_recorded"] for body in bodies}) == 1

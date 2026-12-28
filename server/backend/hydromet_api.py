@@ -16,6 +16,7 @@ import io
 import re
 import sys
 import threading
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -27,7 +28,7 @@ from aguayluz import hydro_inventory as hi
 from aguayluz import hydro_watershed as hw
 from aguayluz.hazard_adapters import river_rise, stage_iv_qpe
 from aguayluz.hazard_adapters.nwps_gauges import FLOOD_CATEGORIES, parse_time
-from aguayluz.hazard_plane import current_records
+from aguayluz.hazard_plane import HazardRecord, HazardRelationship, Manifestation, current_records
 from aguayluz.hydromet import store
 from server.backend import main as legacy
 
@@ -59,6 +60,53 @@ def _iso(value: datetime) -> str:
 
 def _registry() -> dict[str, Any]:
     return store.load_source_registry()
+
+
+_plane_lock = threading.Lock()
+_plane_cache: dict[str, tuple[Any, Any]] = {}
+
+
+def _file_state(path: Path) -> tuple[str, int, int] | None:
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    return str(path), stat.st_mtime_ns, stat.st_size
+
+
+def _cached(name: str, files: tuple[Path, ...], load: Callable[[Path], Any]) -> Any:
+    """``load(DATA_DIR)``, kept until one of ``files`` changes.
+
+    The plane holds tens of thousands of rows, and one page asks for it several times at once.
+    The lock lets simultaneous first requests share one read. The file states are taken before
+    the read, so a file replaced during it is read again next time. Callers must not modify
+    what this returns.
+    """
+    with _plane_lock:
+        key = (DATA_DIR, tuple(_file_state(f) for f in files))
+        held = _plane_cache.get(name)
+        if held is None or held[0] != key:
+            held = (key, load(DATA_DIR))
+            _plane_cache[name] = held
+        return held[1]
+
+
+def _records() -> list[HazardRecord]:
+    return _cached("records", (store.hydromet_paths(DATA_DIR).records,), store.load_records)
+
+
+def _relationships() -> list[HazardRelationship]:
+    return _cached("relationships", (store.hydromet_paths(DATA_DIR).relationships,), store.load_relationships)
+
+
+def _manifestations() -> list[Manifestation]:
+    return _cached("manifestations", (store.hydromet_paths(DATA_DIR).manifestations,), store.load_manifestations)
+
+
+def _integrity() -> dict[str, Any]:
+    paths = store.hydromet_paths(DATA_DIR)
+    files = (paths.records, paths.relationships, paths.manifestations, paths.receipts)
+    return _cached("integrity", files, store.integrity)
 
 
 def _source_rows(now: datetime) -> list[dict[str, Any]]:
@@ -209,7 +257,7 @@ def _river_rise_watershed(episodes: list[dict[str, Any]],
     check = _INVENTORY.huc10_check(DATA_DIR)
     by_subject: dict[str, list[Any]] = {}
     recorded = 0
-    for rel in store.load_relationships(DATA_DIR):
+    for rel in _relationships():
         if rel.predicate.value == "SAME_WATERSHED":
             by_subject.setdefault(rel.subject_id, []).append(rel)
             recorded += 1
@@ -244,7 +292,7 @@ def _river_rise_watershed(episodes: list[dict[str, Any]],
         if (block["intakes"] or block["plants"]) and episode.get("site_no"):  # only a placed gauge has edges
             block["gauge_boundary"] = _boundary_verdict(check, hw.usgs_gauge_feature_id(str(episode["site_no"])))
         episode["watershed"] = block
-    manifestations = {m.manifestation_id: m for m in store.load_manifestations(DATA_DIR)}
+    manifestations = {m.manifestation_id: m for m in _manifestations()}
     files = []
     for man_id in cited:
         man = manifestations.get(man_id)
@@ -298,8 +346,8 @@ def _rainfall_row(record: Any, window: str) -> dict[str, Any]:
 @router.get("/hydromet/summary")
 def hydromet_summary() -> JSONResponse:
     now = _now()
-    records = store.load_records(DATA_DIR)
-    integrity = store.integrity(DATA_DIR)
+    records = _records()
+    integrity = _integrity()
     gauges = _gauge_rows(now)
     rise_rows = _river_rise_rows(now)
     rain_days = _rainfall_records(records, "1day")
@@ -398,7 +446,7 @@ def hydromet_river_rise(
         config = {"defaults": river_rise.DEFAULTS, "calibration": {"status": "CONFIG_INVALID"},
                   "promotion": {"enabled": False}}
     calibration = config.get("calibration") or {}
-    episodes = _river_rise_episodes(store.load_records(DATA_DIR))
+    episodes = _river_rise_episodes(_records())
     watershed = _river_rise_watershed(episodes, receipt)
     return JSONResponse({
         "scope": {"statement": RIVER_RISE_SCOPE, "completeness_claimed": False},
@@ -474,7 +522,7 @@ def hydromet_rainfall(
     """Stage IV rainfall per municipio for one window and 12Z-12Z data day."""
     if window not in stage_iv_qpe.WINDOW_DAYS:
         raise HTTPException(status_code=422, detail=f"window must be one of {list(stage_iv_qpe.WINDOW_DAYS)}")
-    by_date = _rainfall_records(store.load_records(DATA_DIR), window)
+    by_date = _rainfall_records(_records(), window)
     dates = sorted(by_date, reverse=True)
     chosen = date or (dates[0] if dates else None)
     if date and date not in by_date:
@@ -482,7 +530,7 @@ def hydromet_rainfall(
     rows = [_rainfall_row(r, window) for r in by_date.get(chosen or "", [])]
     rows.sort(key=lambda r: (-(r["obs_mean_in"] if isinstance(r["obs_mean_in"], (int, float)) else -1),
                              str(r["municipio"])))
-    manifestations = {m.manifestation_id: m for m in store.load_manifestations(DATA_DIR)}
+    manifestations = {m.manifestation_id: m for m in _manifestations()}
     files = []
     for man_id in dict.fromkeys(r["manifestation_id"] for r in rows):
         man = manifestations.get(man_id)
