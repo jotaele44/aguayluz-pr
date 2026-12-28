@@ -1,15 +1,17 @@
 """In the packaged app the package sits beside ``config/`` and ``schemas/``.
 
 ``desktop/pyinstaller.spec`` puts ``src`` on ``pathex`` and bundles ``config/``
-and ``schemas/`` at the bundle root, so the packaged layout is::
+and ``schemas/`` at the bundle root. The build is a folder with the executable
+and an ``_internal`` folder beside it, so the packaged layout is::
 
-    <bundle>/aguayluz/__init__.py
-    <bundle>/config/
-    <bundle>/schemas/
+    <app>/PRII-AGUAYLUZ                    the executable
+    <app>/_internal/aguayluz/__init__.py
+    <app>/_internal/config/
+    <app>/_internal/schemas/
 
 A source checkout holds the package one folder deeper (``src/aguayluz``), which
 is what ``REPO_ROOT`` in ``aguayluz/__init__.py`` counts from. PyInstaller
-reports the bundle root as ``sys._MEIPASS``.
+reports ``<app>/_internal`` as ``sys._MEIPASS``; the tests call it the bundle.
 
 These tests build that layout in a temporary folder and import the package from
 it in a fresh interpreter with ``sys._MEIPASS`` set, as the packaged app does.
@@ -58,7 +60,7 @@ print(json.dumps(report))
 
 @pytest.fixture
 def bundle(tmp_path: Path) -> Path:
-    root = tmp_path / "bundle"
+    root = tmp_path / "app" / "_internal"
     shutil.copytree(
         REPO_ROOT / "src" / "aguayluz",
         root / "aguayluz",
@@ -107,7 +109,13 @@ def test_packaged_layout_loads_the_caves_schema(bundle: Path) -> None:
 
 
 def test_packaged_layout_keeps_written_folders_out_of_the_bundle(bundle: Path) -> None:
-    """DATA_DIR and OUTPUTS_DIR are written to; the bundle is read-only."""
+    """DATA_DIR and OUTPUTS_DIR are written to, so they stay out of ``sys._MEIPASS``.
+
+    With no workspace set they fall back to ``<app>/data`` and ``<app>/outputs``,
+    beside the executable, as before the roots were fixed. The desktop runtime
+    sets ``AGUAYLUZ_DATA_HOME`` before the backend is imported, so the packaged
+    app does not use that fallback; the next test covers the workspace.
+    """
     report = _probe(bundle)
 
     for key in ("data_dir", "outputs_dir"):

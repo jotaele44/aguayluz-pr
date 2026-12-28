@@ -16,8 +16,9 @@ Este borrador sustituye la solicitud "RR01" que el solicitante tenía preparada.
   Oficiales de Información. RR01 iba dirigida a la división de GIS.
 - **Lo que ya es público.** De los 23 lugares que RR01 nombraba, 21 ya tienen un registro
   oficial con ubicación: el Inventario Nacional de Represas (USACE NID), los nombres
-  geográficos del USGS (GNIS) o la capa de instalaciones de la AAA que está pública en ArcGIS
-  Online desde 2020. Esa capa no la publicó la AAA: su registro indica una cuenta de HORNE LLP.
+  geográficos del USGS (GNIS) o la capa de instalaciones de la AAA creada en 2020 y hoy de
+  acceso público en ArcGIS Online. Esa capa no la publicó la AAA: su registro indica una cuenta
+  de HORNE LLP.
   Pedirlos de nuevo invita a una respuesta de "ya es público" (Art. 4). Quedan dos: Lago
   Gelita y Lago Molina.
 - **Identificación del solicitante.** RR01 se presentaba "en nombre del Spiderweb
@@ -55,8 +56,8 @@ documentos que se describen abajo. Mis datos de contacto son: [nombre], [direcci
 En ArcGIS Online está pública la capa "PR_PRASA_Facilities" (identificador
 c189dd9e74c54981afcac8f923b10f35), descrita como instalaciones de la AAA obtenidas en mayo
 de 2020, con nombre, tipo, región, municipio, estado, capacidad y coordenadas de 4,325
-instalaciones. Según el registro del artículo, la publicó el 27 de mayo de 2020 la cuenta
-"HorneAdmin", de la organización HORNE LLP, y no la Autoridad; el registro no indica
+instalaciones. Según su registro, se creó el 27 de mayo de 2020 y pertenece a la cuenta
+"HorneAdmin", de la organización HORNE LLP, no a la Autoridad; el registro no indica
 licencia. No solicito esa versión.
 
 ## 2. Documentos que se solicitan
@@ -86,7 +87,8 @@ así se indique por escrito y que se identifique, de conocerse, la entidad que l
 
 ## 4. Información que se considere sensitiva
 
-La Autoridad ya publicó las coordenadas de sus instalaciones en 2020. Si aun así entiende
+Las coordenadas de las instalaciones de la Autoridad ya están públicas en ArcGIS Online, en
+la capa de 2020 descrita en la sección 1, que no publicó la Autoridad. Si aun así entiende
 que alguna parte de lo solicitado es confidencial (por ejemplo, planos de instalaciones
 críticas), pido que:
 

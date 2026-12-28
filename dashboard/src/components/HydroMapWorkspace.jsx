@@ -160,7 +160,7 @@ export default function HydroMapWorkspace() {
         </div>
       )}
       <p className="mt-2 text-[10px] leading-relaxed text-slate-400">
-        Only geometry published by the sources is drawn (USGS HA 730-N aquifers, NHD streams, canals (grey) and waterbodies, WBD watersheds, USFWS NWI wetlands, located wells, springs and gauges, USACE NID dams, PRASA facilities and EPA-permitted wastewater plants). Wells: green monitored now, amber historical only, grey no readings; a white ring means USGS assigns the well to an aquifer. PRASA facility points come from PRASA's public May 2020 layer; NWI wetland mapping is largely from 1980s imagery. Features whose source publishes no location, such as SDWIS wells, intakes and treatment plants, are listed on the Hydro Inventory page and never placed.
+        Only geometry published by the sources is drawn (USGS HA 730-N aquifers, NHD streams, canals (grey) and waterbodies, WBD watersheds, USFWS NWI wetlands, located wells, springs and gauges, USACE NID dams, PRASA facilities and EPA-permitted wastewater plants). Wells: green monitored now, amber historical only, grey no readings; a white ring means USGS assigns the well to an aquifer. PRASA facility points come from a public May 2020 layer published by HORNE LLP, not by PRASA; NWI wetland mapping is largely from 1980s imagery. Features whose source publishes no location, such as SDWIS wells, intakes and treatment plants, are listed on the Hydro Inventory page and never placed.
       </p>
     </div>
   )

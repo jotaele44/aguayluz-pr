@@ -56,7 +56,7 @@ a network connection; bundled data and dashboard views keep working offline.
 
 ## How it works
 
-- `desktop/config.py` — the only per-repo file: app title/branding, the
+- `desktop/config.py` — the per-repo settings: app title/branding, the
   FastAPI import path (`server.backend.app:app`), the frontend directory
   (`dashboard/`), the requirement files installed into the private `.venv`,
   the workspace data-home env var (`AGUAYLUZ_DATA_HOME`), and the `LAUNCHPAD`

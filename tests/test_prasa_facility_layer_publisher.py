@@ -42,6 +42,8 @@ def test_source_registry_names_the_publisher_of_the_layer() -> None:
     # No licence is stated on the item, and the registry says so instead of leaving it out.
     assert publisher["license"] is None
     assert "none stated" in publisher["license_note"]
+    # Both fields the note cites are among the ones the record was read for.
+    assert "licenseInfo" in publisher["basis"] and "accessInformation" in publisher["basis"]
 
 
 def test_publisher_record_is_the_one_the_source_reads() -> None:
@@ -81,6 +83,20 @@ STATEMENTS_THE_RECORD_DOES_NOT_SUPPORT = [
     ("scripts/ingest_hydro_infrastructure.py", "PRASA's public ArcGIS layer"),
     ("scripts/ingest_hydro_infrastructure.py", "PRASA publishes"),
     ("dashboard/src/pages/HydroInventoryPage.jsx", "PRASA's public layer"),
+    ("docs/prasa_production/solicitud_inventario_instalaciones_v0.1.md", "La Autoridad ya publicó"),
+    ("docs/HYDRO_FEATURE_INVENTORY.md", "The PRASA, GNIS, NHD, NID and NWI sources publish"),
+    ("dashboard/src/components/HydroMapWorkspace.jsx", "PRASA's public May 2020 layer"),
+    (".federation/gui-capabilities.json", "PRASA's public May 2020 facility layer"),
+]
+
+# The item record gives the day the item was created and that it is public now. It holds no
+# sharing history, so it does not say since when the layer has been public or who made it so
+# on which day. In the drafts "Art." is an article of Ley 141-2019, not the ArcGIS item.
+STATEMENTS_THAT_SAY_MORE_THAN_THE_RECORD = [
+    ("docs/prasa_production/solicitud_inventario_instalaciones_v0.1.md", "Online desde 2020"),
+    ("docs/prasa_production/solicitud_inventario_instalaciones_v0.1.md", "la publicó el 27 de mayo de 2020"),
+    ("docs/prasa_production/solicitud_inventario_instalaciones_v0.1.md", "registro del artículo"),
+    ("docs/pr_iom/solicitud_aaa_inventario_equipos_v0.1.md", "Online desde 2020"),
 ]
 
 
@@ -94,6 +110,18 @@ def test_documents_do_not_say_prasa_published_the_layer(path: str, statement: st
     assert statement not in _text(path)
 
 
+@pytest.mark.parametrize(("path", "statement"), STATEMENTS_THAT_SAY_MORE_THAN_THE_RECORD)
+def test_drafts_say_no_more_than_the_record_about_dates(path: str, statement: str) -> None:
+    assert statement not in _text(path)
+
+
+def test_draft_request_states_the_creation_date_and_the_owner_account() -> None:
+    text = _text("docs/prasa_production/solicitud_inventario_instalaciones_v0.1.md")
+
+    assert 'se creó el 27 de mayo de 2020 y pertenece a la cuenta "HorneAdmin"' in text
+    assert "no a la Autoridad; el registro no indica licencia" in text
+
+
 @pytest.mark.parametrize(
     "path",
     [
@@ -104,6 +132,8 @@ def test_documents_do_not_say_prasa_published_the_layer(path: str, statement: st
         "README.md",
         "scripts/ingest_hydro_infrastructure.py",
         "dashboard/src/pages/HydroInventoryPage.jsx",
+        "dashboard/src/components/HydroMapWorkspace.jsx",
+        ".federation/gui-capabilities.json",
     ],
 )
 def test_documents_that_describe_the_layer_name_its_publisher(path: str) -> None:

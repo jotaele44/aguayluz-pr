@@ -240,7 +240,7 @@ How it works:
 - **Coordinate accuracy where it is published.** The accuracy comes from the USGS
   `horizontal_positional_accuracy_code` on the claim that supplied the coordinates. The USGS
   code table is frozen by SHA-256, and a code converts at 30.9 m per arc-second (`S` is
-  ±30.9 m). The PRASA, GNIS, NHD, NID and NWI sources publish no accuracy.
+  ±30.9 m). The PRASA facility layer, GNIS, NHD, NID and NWI state no accuracy.
 - **Distances in metres.** Distance is to the nearest *other* full-resolution HUC10. It is
   measured on a local equirectangular projection at 18.2°N, with under 0.3 % scale error
   across Puerto Rico.
