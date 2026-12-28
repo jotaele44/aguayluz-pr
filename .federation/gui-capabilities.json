@@ -3568,6 +3568,27 @@
       }
     },
     {
+      "id": "federation-export-production-mode-checks",
+      "classification": "internal",
+      "status": "active",
+      "requires_terminal": false,
+      "rationale": "Machine-to-machine guard inside the federation exporter: with --mode production it refuses to write a package when any row is flagged synthetic (today the seeded alert rows) or when there is no input at all, and exits 1 before anything is written. It is reached only when the exporter is invoked with --mode production, by a federation run or CI rather than by an operator in the GUI; this producer's declared export_canonical in federation.json currently runs --mode test, so nothing invokes it today. The GUI export action (POST /admin/run-export, system-tools capability) calls the exporter with no arguments, which is test mode, so no GUI path exercises these checks and they add no route, endpoint, control or operator workflow. Test-mode behaviour, which the GUI uses, is unchanged.",
+      "analysis": {
+        "files": [
+          "scripts/federation_export.py"
+        ],
+        "symbols": [
+          "scripts/federation_export.py:main"
+        ]
+      },
+      "tests": {
+        "contract": [
+          "tests/test_federation_export.py",
+          "tests/test_gui_parity.py"
+        ]
+      }
+    },
+    {
       "id": "electric-grid-status-monitor-v1",
       "classification": "operator",
       "status": "active",
