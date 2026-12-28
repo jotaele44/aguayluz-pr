@@ -9,13 +9,14 @@
 
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { lstat, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { CONSTRUCT_MARK, probeHash, probePlugin } from './probe-plugin.mjs'
+import { privateCacheDirectory, privateWorkRoot } from './work-root.mjs'
 
 const run = promisify(execFile)
 const SELF = fileURLToPath(import.meta.url)
@@ -53,21 +54,20 @@ async function filesOf(folder) {
 // The folder is hashed with an index and an object store of our own: `git add`
 // and `git write-tree` in its own repository would write there.
 async function hashFolder(folder, work, isRepository) {
-  const store = path.join(work, 'folders.git')
-  if (!existsSync(store)) {
-    await mkdir(work, { recursive: true })
-    await run('git', ['init', '--quiet', '--bare', store])
-  }
-  const own = (name) => path.join(work, `folder-${process.pid}.${name}`)
+  work = await privateWorkRoot(work)
+  const store = await privateCacheDirectory(path.join(work, 'folders.git'))
+  if (!existsSync(path.join(store, 'HEAD'))) await run('git', ['init', '--quiet', '--bare', store])
+  const scratch = await mkdtemp(path.join(work, 'folder-'))
+  const own = (name) => path.join(scratch, name)
   const env = { GIT_DIR: store, GIT_WORK_TREE: folder, GIT_INDEX_FILE: own('index') }
   try {
     if (isRepository) {
-      await writeFile(own('files'), (await filesOf(folder)).join('\0'))
+      await writeFile(own('files'), (await filesOf(folder)).join('\0'), { flag: 'wx', mode: 0o600 })
       await git(folder, ['--literal-pathspecs', 'add', '--force', `--pathspec-from-file=${own('files')}`, '--pathspec-file-nul'], env)
     } else await git(folder, ['add', '--all', '.'], env)
     return { treeId: await git(folder, ['write-tree'], env), store }
   } finally {
-    for (const name of ['index', 'files']) await rm(own(name), { force: true })
+    await rm(scratch, { recursive: true, force: true })
   }
 }
 
@@ -93,13 +93,14 @@ export async function describeTree(spec, { repo = REPO, work = DEFAULT_WORK } = 
 
 async function unpack({ treeId, store }, dir) {
   await rm(dir, { recursive: true, force: true })
-  await mkdir(dir, { recursive: true })
-  const archive = `${dir}.tar`
+  await privateCacheDirectory(dir)
+  const scratch = await mkdtemp(path.join(path.dirname(dir), 'archive-'))
+  const archive = path.join(scratch, 'tree.tar')
   try {
     await run('git', [`--git-dir=${store}`, 'archive', '--format=tar', `--output=${archive}`, treeId])
     await run('tar', ['-xf', archive, '-C', dir])
   } finally {
-    await rm(archive, { force: true })
+    await rm(scratch, { recursive: true, force: true })
   }
 }
 
@@ -144,22 +145,41 @@ async function assertProbed(dist) {
 
 // Returns the tree with `dir` (the copy) and `reused`.
 export async function buildTree(spec, { repo = REPO, work = DEFAULT_WORK, log = () => {} } = {}) {
+  work = await privateWorkRoot(work)
   const tree = await describeTree(spec, { repo, work })
-  const dir = path.join(work, 'trees', tree.treeId)
-  const marker = path.join(dir, '.perf-build.json')
-  const probe = probeHash()
-  const previous = await readFile(marker, 'utf8').then(JSON.parse, () => null)
-  if (previous?.probe === probe) return { ...tree, dir, reused: true }
+  const trees = await privateCacheDirectory(path.join(work, 'trees'))
+  // Never remove a competing build's tree. A crashed lock must be cleared
+  // only when no other run is active, not by guessing another PID's age.
+  const lock = path.join(trees, `${tree.treeId}.build-lock`)
+  try {
+    await mkdir(lock, { mode: 0o700 })
+  } catch (error) {
+    if (error.code === 'EEXIST') throw new Error('another build holds the performance cache lock: ' + tree.treeId)
+    throw error
+  }
+  try {
+    const dir = await privateCacheDirectory(path.join(trees, tree.treeId))
+    const marker = path.join(dir, '.perf-build.json')
+    const probe = probeHash()
+    const markerInfo = await lstat(marker).catch((error) => { if (error.code !== 'ENOENT') throw error })
+    if (markerInfo && (!markerInfo.isFile() || markerInfo.isSymbolicLink())) {
+      throw new Error('performance cache marker is not a regular file: ' + marker)
+    }
+    const previous = markerInfo ? await readFile(marker, 'utf8').then(JSON.parse).catch(() => null) : null
+    if (previous?.probe === probe) return { ...tree, dir, reused: true }
 
-  log(`building ${spec} (tree ${tree.treeId.slice(0, 12)})`)
-  await unpack(tree, dir)
-  const dashboard = path.join(dir, 'dashboard')
-  const packages = await linkOrInstallPackages(dashboard, repo)
-  await run(process.execPath, [SELF, '--here', dashboard], { cwd: dashboard, env: buildEnvironment(), maxBuffer: 1 << 26 })
-  await assertProbed(path.join(dashboard, 'dist'))
-  // Written last, so that an interrupted build is never taken for a finished one.
-  await writeFile(marker, `${JSON.stringify({ probe, packages, node: process.version }, null, 2)}\n`)
-  return { ...tree, dir, reused: false }
+    log(`building ${spec} (tree ${tree.treeId.slice(0, 12)})`)
+    await unpack(tree, dir)
+    const dashboard = path.join(dir, 'dashboard')
+    const packages = await linkOrInstallPackages(dashboard, repo)
+    await run(process.execPath, [SELF, '--here', dashboard], { cwd: dashboard, env: buildEnvironment(), maxBuffer: 1 << 26 })
+    await assertProbed(path.join(dashboard, 'dist'))
+    // Written last and exclusively. Malformed JSON is not reusable.
+    await writeFile(marker, `${JSON.stringify({ probe, packages, node: process.version }, null, 2)}\n`, { flag: 'wx', mode: 0o600 })
+    return { ...tree, dir, reused: false }
+  } finally {
+    await rm(lock, { recursive: true, force: true })
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === SELF) {

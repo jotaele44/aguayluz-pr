@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // The facilities whose positions the USGS keeps back. The owner decides whether the map may draw them.
@@ -20,6 +20,7 @@ vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url', () => ({ default: 
 import { MESSAGES } from '../messages.js'
 import { WorkspaceProvider } from '../state/WorkspaceProvider.jsx'
 import { WorkspaceDataProvider, useDrawnFeatures, useLayers } from '../data/WorkspaceData.jsx'
+import SourcePanel from '../frame/SourcePanel.jsx'
 import { bookmarkView, readLink } from '../state/urlState.js'
 import { createWorkspaceStore } from '../state/workspaceStore.js'
 import { point } from '../../../test/records.js'
@@ -130,5 +131,23 @@ describe('a map without the facilities', () => {
     const kinds = asked.map((address) => new URL(address).searchParams.get('type')).filter(Boolean)
     expect(kinds).not.toEqual([])
     expect(kinds.filter((kind) => FACILITIES.includes(`${kind}s`))).toEqual([])
+  })
+
+  it('names none of them among the sources, though the server lists every layer it knows', async () => {
+    const listed = [...FACILITIES, 'dams'].map((id) => ({ layer_id: id, dataset_id: `dataset of ${id}` }))
+    vi.stubGlobal('fetch', async (address) => (String(address).includes('/gis-workspace/manifest')
+      ? new Response(JSON.stringify({ contract_version: 'manifest', layers: listed }))
+      : new Response('{}', { status: 404 })))
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <WorkspaceProvider store={createWorkspaceStore({ registry: REGISTRY })}>
+          <WorkspaceDataProvider active><SourcePanel /></WorkspaceDataProvider>
+        </WorkspaceProvider>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText('dataset of dams')).toBeInTheDocument()
+    expect(screen.getByText(MESSAGES.en['layer.dams'])).toBeInTheDocument()
+    expect(screen.queryByText(/^dataset of (?!dams)/)).not.toBeInTheDocument()
+    for (const id of FACILITIES) expect(screen.queryByText(MESSAGES.en[`layer.${id}`]), id).not.toBeInTheDocument()
   })
 })

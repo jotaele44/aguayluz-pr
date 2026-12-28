@@ -42,11 +42,11 @@ export function createPointer() {
 }
 
 /**
- * `map`: the engine's map. `pickAt`: from `AssetMap`. `getFeatures(layerId)`: what the map draws of a layer.
- * `registry`: the workspace's. `getInsets()`: what covers the map now. `history`: `{ back, forward, canBack,
- * canForward }`. `pointer`: from `createPointer`. `redraw(layerId)`: from the layer runtime.
+ * `map`: the engine's map. `pickAt` and `watershedsAt`: from `AssetMap`. `getFeatures(layerId)`: what the map draws
+ * of a layer. `registry`: the workspace's. `getInsets()`: what covers the map now. `history`: `{ back, forward,
+ * canBack, canForward }`. `pointer`: from `createPointer`. `redraw(layerId)`: from the layer runtime.
  */
-export function createMapApi({ map, registry, pickAt, getFeatures, getInsets, history, pointer, redraw }) {
+export function createMapApi({ map, registry, pickAt, watershedsAt, getFeatures, getInsets, history, pointer, redraw }) {
   const show = (extent) => {
     if (!extent) return false
     const [west, south, east, north] = extent
@@ -72,6 +72,7 @@ export function createMapApi({ map, registry, pickAt, getFeatures, getInsets, hi
     redraw,
     /** The records at a point of the map, `[x, y]` in px, topmost first, as `onSelect` of the map gives them. */
     pickAt,
+    watershedsAt,
     /** Where the pointer is, `[lon, lat]` or null. `useMapPointer` follows it. */
     get pointer() {
       return pointer.get()

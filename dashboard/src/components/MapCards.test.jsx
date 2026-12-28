@@ -73,6 +73,8 @@ function show({ on = [], api = null } = {}) {
 const button = (name) => screen.getByRole('button', { name })
 const rgb = (hex) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`
 const legend = () => screen.getByRole('group', { name: 'Map legend' })
+// The title of a layer in the note of what cannot be shown. The legend names every layer that is on, in a span of its own.
+const PROBLEM = 'span.text-red-300'
 const settings = (id) => store.select.layer(store.getState(), id)
 const setStatus = (id, status) => act(() => store.actions.setStatus(id, status))
 
@@ -176,7 +178,7 @@ describe('a layer that cannot be shown', () => {
     show()
     expect(screen.queryByText('Barrios', { selector: 'span' })).not.toBeInTheDocument()
     fireEvent.click(button('Barrios'))
-    const problem = (await screen.findByText('Barrios', { selector: 'span' })).parentElement
+    const problem = (await screen.findByText('Barrios', { selector: PROBLEM })).parentElement
     expect(problem).toHaveTextContent('Could not load. The source answered with error 503.')
 
     server['/barrios.geojson'] = SERVER['/barrios.geojson']
@@ -192,7 +194,7 @@ describe('a layer that cannot be shown', () => {
   ])('is named when %s cannot be read', async (path, id) => {
     server[path] = 503
     show({ on: [id] })
-    const problem = (await screen.findByText(t(REGISTRY.layerById[id].titleKey), { selector: 'span' })).parentElement
+    const problem = (await screen.findByText(t(REGISTRY.layerById[id].titleKey), { selector: PROBLEM })).parentElement
     expect(problem).toHaveTextContent('Could not load. The source answered with error 503.')
   })
 
@@ -200,7 +202,7 @@ describe('a layer that cannot be shown', () => {
     // The rows hold the assets without a place. The map file, which holds the others, arrived.
     server['/assets'] = 503
     show()
-    const problem = (await screen.findByText('Wastewater assets', { selector: 'span' })).parentElement
+    const problem = (await screen.findByText('Wastewater assets', { selector: PROBLEM })).parentElement
     expect(problem).toHaveTextContent('Part of this data is missing. The source answered with error 503.')
     expect(button('Wastewater 0')).toHaveAttribute('aria-pressed', 'true')
 
@@ -220,7 +222,7 @@ describe('a layer that cannot be shown', () => {
     show({ on: ['barrios'], api })
     await waitFor(() => expect(button('Barrios')).toHaveAttribute('aria-pressed', 'true'))
     setStatus('barrios', { state: 'error', reason: 'not_drawn' })
-    const problem = (await screen.findByText('Barrios', { selector: 'span' })).parentElement
+    const problem = (await screen.findByText('Barrios', { selector: PROBLEM })).parentElement
     expect(problem).toHaveTextContent('Could not load. The map could not draw this layer.')
     const reads = asked.length
     fireEvent.click(within(problem).getByRole('button', { name: 'Try again' }))
@@ -236,7 +238,7 @@ describe('a layer that cannot be shown', () => {
     show({ on: ['barrios'] })
     await waitFor(() => expect(button('Barrios')).toHaveAttribute('aria-pressed', 'true'))
     setStatus('barrios', { state: 'error', reason: 'not_drawn' })
-    const problem = (await screen.findByText('Barrios', { selector: 'span' })).parentElement
+    const problem = (await screen.findByText('Barrios', { selector: PROBLEM })).parentElement
     expect(within(problem).queryByRole('button')).not.toBeInTheDocument()
   })
 
@@ -337,7 +339,7 @@ describe('the legend', () => {
   it('lists the kinds that are on the map now', async () => {
     show()
     await screen.findByText('4/4')
-    const kinds = () => within(legend()).getAllByRole('group').map((group) => group.querySelector('summary').textContent)
+    const kinds = () => Array.from(legend().querySelectorAll('[data-legend-title]')).map((title) => title.textContent)
     expect(kinds()).toEqual(['Power assets', 'Water infrastructure', 'Water monitoring sites', 'Service events'])
     fireEvent.click(button('Power 1'))
     expect(kinds()).toEqual(['Water infrastructure', 'Water monitoring sites', 'Service events'])
@@ -351,10 +353,13 @@ describe('the legend', () => {
     fireEvent.click(button('River gauges 1'))
     const { hazard_alerts: alerts, river_gauges: gauges, municipio_status: fill } = REGISTRY.layerById
     await within(legend()).findByText('Drought (USDM)')
-    for (const [classes, side] of [[alerts.classes, 'borderColor'], [gauges.classes, 'background'], [fill.subjects.drought.classes, 'background']]) {
+    for (const [classes, side] of [[alerts.classes, 'borderColor'], [gauges.classes, 'backgroundColor'], [fill.subjects.drought.classes, 'backgroundColor']]) {
       for (const { labelKey, color } of classes.items) {
-        const rows = within(legend()).getAllByText(t(labelKey))
-        expect(rows.some((row) => row.firstElementChild?.style[side] === rgb(color)), labelKey).toBe(true)
+        const names = within(legend()).getAllByText(t(labelKey))
+        expect(names.some((name) => name.previousElementSibling?.style[side] === rgb(color)), labelKey).toBe(true)
+        // An alert is a ring on the map: its mark has no filling in another colour, and nothing else has a ring.
+        const filled = names.some((name) => name.previousElementSibling?.style.backgroundColor === rgb(color))
+        expect(filled, labelKey).toBe(side === 'backgroundColor')
       }
     }
   })
@@ -368,6 +373,53 @@ describe('the legend', () => {
     show()
     await within(legend()).findByText('Drought (USDM)')
     expect(within(legend()).queryByText('No data')).not.toBeInTheDocument()
+  })
+
+  it('starts the compact legend folded at phone width and exposes an accessible 44px toggle', async () => {
+    const original = window.innerWidth
+    vi.stubGlobal('innerWidth', 390)
+    try {
+      show()
+      const toggle = within(legend()).getByRole('button', { name: 'Map legend' })
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(document.getElementById(toggle.getAttribute('aria-controls'))).not.toBeVisible()
+      fireEvent.click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      await waitFor(() => expect(within(legend()).getByText('Power assets', { exact: true })).toBeVisible())
+      fireEvent.click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    } finally {
+      vi.stubGlobal('innerWidth', original)
+    }
+  })
+
+  it('counts filtered classes from the real shared data, and reflects registry color and size changes', async () => {
+    show({ on: ['barrios'] })
+    await screen.findByText('4/4')
+    const title = within(legend()).getByText('Power assets', { exact: true })
+    const group = title.closest('details')
+    expect(group.querySelector('summary')).toHaveTextContent('1')
+    fireEvent.click(group.querySelector('summary'))
+    const row = within(group).getByText('Other power assets').parentElement
+    expect(row).toHaveTextContent('1')
+    const municipios = Array.from(legend().querySelectorAll('details')).find((entry) => entry.querySelector('summary')?.textContent.startsWith('Municipios'))
+    await waitFor(() => expect(municipios.querySelector('summary')).toHaveTextContent('2'))
+    fireEvent.click(municipios.querySelector('summary'))
+    act(() => store.actions.setLayerStyle('municipios', { color: '#ff00ff', size: 2 }))
+    const mark = municipios.querySelector('li button [aria-hidden="true"]')
+    expect(mark).toHaveStyle({ backgroundColor: '#ff00ff', width: '20px' })
+    const barrios = Array.from(legend().querySelectorAll('details')).find((entry) => entry.querySelector('summary')?.textContent.startsWith('Barrios'))
+    await waitFor(() => expect(barrios.querySelector('summary')).toHaveTextContent('1'))
+    act(() => store.actions.setLayerFilter('power_assets', { text: 'no matching record' }))
+    expect(within(legend()).getByText('Power assets', { exact: true }).parentElement).toHaveTextContent('0')
+    expect(within(legend()).queryByText('Other power assets')).not.toBeInTheDocument()
+  })
+
+  it('shows a distinct count for approximate records rather than counting a second source', async () => {
+    show()
+    await screen.findByText('4/4')
+    const ring = within(legend()).getByText('Ring: approximate place').parentElement.parentElement
+    expect(within(ring).getByText('Service events').parentElement).toHaveTextContent('1')
   })
 
   it('explains alerts and gauges only while they are shown', async () => {
@@ -384,9 +436,13 @@ describe('the legend', () => {
   it('names under each layer only the kinds that are on the map now', async () => {
     show()
     await screen.findByText('4/4')
-    const kinds = [...legend().querySelectorAll('details')].map((layer) => [...layer.querySelectorAll('summary + div > div')].map((row) => row.textContent.trim()))
+    // A row is the mark, the name and how many of that kind are drawn. A layer of the overview has its title marked.
+    const layers = [...legend().querySelectorAll('[data-legend-title]')].map((title) => title.closest('details'))
+    const kinds = layers.map((layer) => [...layer.querySelectorAll('summary + div > div')].map((row) => row.children[1].textContent.trim()))
     expect(kinds).toEqual([['power.other'], ['water.reservoir'], ['monitoring.lake', 'monitoring.other'], ['event.other']]
       .map((names) => names.map((name) => t(`class.${name}`))))
+    const counts = layers.flatMap((layer) => [...layer.querySelectorAll('summary + div > div')].map((row) => row.children[2].textContent))
+    expect(counts).toEqual(['1', '1', '1', '1', '1'])
   })
 })
 
@@ -402,7 +458,7 @@ describe('pictures from the network', () => {
     expect(screen.getByText(/^NWS radar: live · tiles loaded \d/)).toBeInTheDocument()
     setStatus('nws_radar', { state: 'error', reason: 'network' })
     // It is said there, and not once more in the list of layers.
-    expect(screen.queryByText(t(REGISTRY.layerById.nws_radar.titleKey), { selector: 'span' })).not.toBeInTheDocument()
+    expect(screen.queryByText(t(REGISTRY.layerById.nws_radar.titleKey), { selector: PROBLEM })).not.toBeInTheDocument()
     expect(screen.getByText('NWS radar: unavailable from NWS (The source did not answer.)')).toBeInTheDocument()
   })
 

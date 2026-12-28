@@ -53,6 +53,16 @@ the backend, so they track the data rather than this file.
   a layer that the map could not draw can be offered to it again with "Try again".
   A date that its source wrote as midnight UTC although it means a day (EPA's
   water-quality violations, OSHA's inspections) counts as that day in Puerto Rico.
+  The button "Workspace modes and views" in the header opens the controls of the
+  map: modes and saved views, the list of all layers, the timeline, a chart and
+  a table of the records on the map, the data sources and the watershed answer.
+  Each of them can also be docked at the left, the right or the bottom of the map;
+  the assets list, the cards of the map and its spatial tools are hidden while a
+  dock is open.
+  These controls read the same data as the map, so they say the same about it:
+  a part that could not be read is called missing, not zero. A dock that the page
+  closes for lack of room is not a change of the person, so it is not saved and
+  a link stays in the address. "Map only" (Alt+M) hides everything but the map.
   The outlines and names of the municipios come with the app, so there is a map
   without the network. Hovering
   an asset, service event, alert or river gauge previews its whole record at once,

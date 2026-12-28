@@ -164,8 +164,8 @@ export function createStage({ build, browser, asset, log = () => {} }) {
     await settle(tab)
     await tab.call('arm', await measures[id].stop(ctx))
     await measures[id].start(ctx)
-    const { start, stop, drawnAt, readAt, features } = await tab.finished()
-    return { total: stop - start, drawn: drawnAt - start, read: readAt === null ? undefined : readAt - start, features }
+    const { start, stop, drawnAt, readAt, features, observed } = await tab.finished()
+    return { total: stop - start, drawn: drawnAt - start, read: readAt === null ? undefined : readAt - start, features, ...(observed && { observed }) }
   }
 
   const actRepeatedly = async (tab, id, times) => {
@@ -183,8 +183,8 @@ export function createStage({ build, browser, asset, log = () => {} }) {
 const single = (id, route = 'map') => ({
   ids: [id],
   take: ({ visit, act }, record) => visit(route, async (tab) => {
-    const { total, features } = await act(tab, id)
-    record(id, total, { features })
+    const { total, features, observed } = await act(tab, id)
+    record(id, total, { features, ...(observed && { observed }) })
   }),
 })
 const ACTIVATIONS = ['layer_activation.barrios', 'layer_activation.gauges', 'layer_activation.alerts']
@@ -207,12 +207,14 @@ export const SCENARIOS = [
   },
   {
     ids: ['map_init', 'sources_at_start', 'layers_at_start', 'cpu_idle'],
-    take: ({ visit, browser }, record) => visit('map', async (tab) => {
+    take: ({ visit, browser }, record, wanted) => visit('map', async (tab) => {
       const { constructed, loaded } = await tab.call('times')
       record('map_init', loaded - constructed)
       const { sources, layers } = await tab.call('size')
       record('sources_at_start', sources)
       record('layers_at_start', layers)
+      // Unrequested idle has no sample; the prior clocks are unchanged.
+      if (wanted && !wanted.has('cpu_idle')) return
       // Some time after a page has loaded Chromium tidies its memory. That work would
       // fall into some of the measured windows and not into others.
       await collectGarbage(tab)

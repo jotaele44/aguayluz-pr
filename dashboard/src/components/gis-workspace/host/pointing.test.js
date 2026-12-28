@@ -57,3 +57,21 @@ describe('the records at a point', () => {
     ])
   })
 })
+
+describe('explicit watershed hit only', () => {
+  it('queries only the registered HUC10 fill, deduplicates, ignores malformed or larger outlines', () => {
+    const queryMap = { getLayer: id => id === 'watersheds-hit', queryRenderedFeatures: (_point, { layers }) => {
+      expect(layers).toEqual(['watersheds-hit'])
+      return [
+        { properties: { level: 'huc10', id: 'HUC10:2101000102' } },
+        { properties: { level: 'huc10', id: 'HUC10:2101000101' } },
+        { properties: { level: 'huc10', id: 'HUC10:2101000102' } },
+        { properties: { level: 'huc8', id: 'HUC10:2101000103' } },
+        { properties: { level: 'huc10', id: 'invalid' } },
+      ]
+    } }
+    const tool = createPointing({ map: queryMap, runtime: { pickLayers: () => [] }, shapeRecordsOf: () => undefined })
+    expect(tool.watershedsAt(POINT)).toEqual(['HUC10:2101000101', 'HUC10:2101000102'])
+    expect(tool.targetAt(POINT)).toBeNull()
+  })
+})
