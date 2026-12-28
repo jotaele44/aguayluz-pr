@@ -304,6 +304,9 @@ const SERIES_VECTORS = {
 const S = (tone, label) => ({ tone, label })
 const UNREACHABLE = S('unreachable', 'Unreachable')
 
+/** Null once threshold alerts have loaded. Until then a tab must not read as clear. */
+const alertsUnknown = (alerts) => (alerts.isPending ? S('none', 'Checking') : !alerts.data ? S('unreachable', 'Alerts unknown') : null)
+
 function vectorStatus(keys, health, alerts) {
   if (health.isPending) return S('none', 'Checking')
   if (!health.data) return UNREACHABLE
@@ -311,7 +314,7 @@ function vectorStatus(keys, health, alerts) {
   if (!vectors.length) return S('none', 'No data')
   const open = (alerts.data?.items ?? []).filter((a) => a.state !== 'resolved' && vectors.some((v) => v.metric === a.metric)).length
   if (open) return S('alert', `${open} past threshold`)
-  return vectors.some((v) => v.quality?.freshness === 'fresh') ? S('ok', 'Current') : S('stale', 'Stale')
+  return vectors.some((v) => v.quality?.freshness === 'fresh') ? alertsUnknown(alerts) ?? S('ok', 'Current') : S('stale', 'Stale')
 }
 
 function sourceState(summary, id) {
@@ -341,7 +344,7 @@ export function boardStatus([health, alerts, hydromet, drought, grid, hazards]) 
   const active = hazards.data?.total
   const past = (alerts.data?.items ?? []).filter((a) => a.state !== 'resolved').length
   status.incidents = hazards.isPending ? S('none', 'Checking') : active == null ? UNREACHABLE
-    : active + past > 0 ? S('alert', `${active + past} active`) : S('ok', 'None active')
+    : active + past > 0 ? S('alert', `${active + past} active`) : alertsUnknown(alerts) ?? S('ok', 'None active')
   status.map = S('none', 'Reference')
   return status
 }

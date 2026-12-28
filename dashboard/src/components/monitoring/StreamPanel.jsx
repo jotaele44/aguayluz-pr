@@ -92,6 +92,9 @@ export default function StreamPanel({ domain, stream: raw, range, onRange, site,
   const [t0, t1] = useMemo(() => timeWindow(range, now, rows), [range, now, rows])
   const t = cursor == null ? t1 : Math.max(t0, Math.min(t1, cursor))
   const live = cursor == null
+  // A linked pane or a neighbouring panel can set a time this range does not reach. The slack
+  // is for the window's own start, which moves on with the clock.
+  const outside = !live && cursor < t0 - (t1 - t0) * 0.01
 
   const scales = useMemo(() => {
     const inWindow = (row) => (row.points ?? []).filter((p) => p.t >= t0)
@@ -157,6 +160,7 @@ export default function StreamPanel({ domain, stream: raw, range, onRange, site,
         <div className="ayl-stream-body">
           <div className="ayl-panel">
             {query.isError && <p className="ayl-notice" role="alert">The last refresh failed. These rows are from {formatMoment(query.dataUpdatedAt)}.</p>}
+            {outside && <p className="ayl-notice" role="status">The time line is set to {formatMoment(cursor, now - cursor)}, before this {range} range. These readings are from {formatMoment(t0, t1 - t0)}, where the range starts.</p>}
             {rows.length > SHOWN && (
               <label className="ayl-search"><Search aria-hidden="true" /><input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Find by name or place" aria-label={`Find in ${streamLabel(stream)}`} /></label>
             )}
