@@ -1,0 +1,63 @@
+{
+  "contract_version": "federation-spatial-impact/1.0",
+  "producer_repo": "aguayluz-pr",
+  "branch": "claude/optimistic-heisenberg-7dnmmn",
+  "base_sha": "313475d6ad18432a96a4ce75115c371d86f7ccd2",
+  "head_sha": null,
+  "changes": {
+    "contracts": [
+      "gis-workspace-manifest/1.0: new and local to this repository. It borrows field names and allowed values from federation-spatial-contract/1.0 and claims no conformity with it.",
+      "aguayluz.gis-workspace-layers/1.0: new and local, the hand-written part of the manifest (config/gis_workspace_layers.json).",
+      "aguayluz.gis-workspace-preferences/1.0: new and local, the saved layout and view choices."
+    ],
+    "schemas": [],
+    "geometry_semantics": [
+      "The manifest counts located records in two parts: at their own location, or at a stand-in point that only names a municipio or a linked asset. No coordinate and no shape changes.",
+      "Planned on this branch, not built yet: a watershed summary assigns records to a HUC10 by point, not by clipped area. A record with only a stand-in point is assigned to none."
+    ],
+    "crs": [],
+    "api": [
+      "GET /gis-workspace/manifest: new, read-only.",
+      "GET /gis-workspace/preferences: new, read-only.",
+      "POST /gis-workspace/preferences: new. It replaces one file in the user workspace on the same computer, needs the API key when one is set, and is not on the Guest list. A folder or another thing in the place of that file cannot be replaced: it is renamed and kept."
+    ]
+  },
+  "affected_consumers": [
+    {
+      "repo": "spiderweb-pr",
+      "impact": "NONE",
+      "reason": "The routes are additive and read-only apart from the local preferences file. No existing route, schema, geometry or CRS changes, and no contract copied from spiderweb-pr is edited. No Cell_ID is computed, the identity default stays CANDIDATE_NOT_IDENTITY, and federation-spatial-index/1 is unchanged. spiderweb-pr reads this repository's exports and copies of its data files, none of which change, and none of its code calls this API.",
+      "migration": null
+    },
+    {
+      "repo": "moneysweep-pr",
+      "impact": "NONE",
+      "reason": "The routes are additive and read-only apart from the local preferences file. No existing route, schema, geometry or CRS changes, no Cell_ID is computed, and none of moneysweep-pr's code calls this API. The manifest holds no capital, contract or ownership data.",
+      "migration": null
+    },
+    {
+      "repo": "aguayluz-pr",
+      "impact": "REQUIRED",
+      "reason": "The map workspace of this repository is built on the manifest and keeps its layout through the preferences route. The pages, routes and exports that exist today need no change. The planned watershed summary assigns records to a HUC10 by point and is local to this repository; anything that crosses repositories still goes through Cell_ID.",
+      "migration": "None for existing pages. The workspace must read a layer without data as unavailable, never as zero, and must mark a stand-in point as approximate."
+    },
+    {
+      "repo": "skywatcher-pr",
+      "impact": "NONE",
+      "reason": "The routes are additive and read-only apart from the local preferences file. No existing route, schema, geometry or CRS changes, no Cell_ID is computed, the identity default stays CANDIDATE_NOT_IDENTITY, and none of skywatcher-pr's code calls this API. It keeps its own layer catalog.",
+      "migration": null
+    }
+  ],
+  "backward_compatible": true,
+  "rollback": "Revert the commits, or remove the gis_workspace_api import and include_router lines from server/backend/app.py. No tracked data, schema or database changes. A preferences/gis-workspace.json left in a user workspace is not read by earlier versions and can stay or be deleted.",
+  "gates": {
+    "schema": "OPEN",
+    "geometry": "OPEN",
+    "tests": "OPEN",
+    "security": "OPEN",
+    "performance": "OPEN",
+    "desktop": "OPEN",
+    "ios": "OPEN",
+    "federation": "BLOCKED"
+  }
+}

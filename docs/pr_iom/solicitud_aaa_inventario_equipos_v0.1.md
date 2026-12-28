@@ -45,7 +45,8 @@ No solicito los siguientes documentos, que ya obtuve de fuentes públicas:
 - "Preconstruction CIP Summary Report" y "Construction CIP Summary Report", revisión del 16
   de junio de 2026, publicados en el portal del Senado de Puerto Rico.
 - "PRASA's FAASt Workplan", decimonovena revisión (enero de 2026).
-- La capa "PR_PRASA_Facilities" publicada en ArcGIS Online en 2020.
+- La capa "PR_PRASA_Facilities", creada en 2020 y hoy de acceso público en ArcGIS Online.
+  Según su registro, la publicó una cuenta de HORNE LLP, no la Autoridad.
 
 Ninguno de estos documentos identifica los equipos por marca, modelo, año o condición.
 

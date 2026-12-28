@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { EMPTY_HYDRO_SUMMARY, getAquiferWells, getHuc10Check, getHydroFeature, getHydroFeatures, getHydroSummary } from './hydro-inventory-api'
+import {
+  EMPTY_HYDRO_SUMMARY, getAquiferWells, getHuc10Check, getHydroFeature, getHydroFeatures, getHydroPoints, getHydroSummary, getHydroTiles,
+} from './hydro-inventory-api'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -45,6 +47,15 @@ describe('hydro inventory API client', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respond(503, {})))
     await expect(getHydroSummary()).rejects.toThrow(/HTTP 503 from \/hydro\/inventory\/summary/)
     await expect(getHuc10Check(['PLANT:PRASA:WTP0000131CDM0701'])).rejects.toThrow(/HTTP 503 from \/hydro\/huc10-check/)
+  })
+
+  it('joins the files of the subbasins, and gives none of them when one cannot be read', async () => {
+    const answers = { 'streams-1': { features: ['a'] }, 'streams-2': { features: ['b', 'c'] }, 'streams-3': { hello: 1 } }
+    vi.stubGlobal('fetch', async (url) => respond(200, answers[url.match(/geo\/(.+)\.geojson$/)[1]]))
+    await expect(getHydroTiles('streams', ['1', '2'])).resolves.toEqual({ type: 'FeatureCollection', features: ['a', 'b', 'c'] })
+    await expect(getHydroTiles('streams', ['1', '3'])).rejects.toMatchObject({ reason: 'unreadable', message: expect.stringContaining('/hydro/geo/streams-3.geojson') })
+    vi.stubGlobal('fetch', async () => respond(200, null))
+    await expect(getHydroPoints('well')).rejects.toMatchObject({ reason: 'unreadable' })
   })
 
   it('claims no inventory in the static offline export, and makes no request', async () => {
