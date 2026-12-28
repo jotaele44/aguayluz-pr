@@ -5,12 +5,25 @@ import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { REPO, buildEnvironment, buildTree, describeTree, isFolder } from './build.mjs'
+import { DEFAULT_WORK, REPO, buildEnvironment, buildTree, cacheFolder, describeTree, isFolder } from './build.mjs'
 
 describe('isFolder', () => {
   it('tells a path from a git ref by its first characters', () => {
     expect(['/a/b', './main', '../x', '.', '..', 'C:\\repo'].every(isFolder)).toBe(true)
     expect(['main', 'origin/main', 'v1.2', 'HEAD~2', 'feature/.x'].some(isFolder)).toBe(false)
+  })
+})
+
+describe('the default work folder', () => {
+  it('belongs to one account on every system, and never to all of them', () => {
+    expect(cacheFolder('linux', {}, '/home/ana')).toBe('/home/ana/.cache')
+    expect(cacheFolder('linux', { XDG_CACHE_HOME: '/data/ana' }, '/home/ana')).toBe('/data/ana')
+    // A relative path is not valid there, and would follow the folder the harness is started from.
+    expect(cacheFolder('linux', { XDG_CACHE_HOME: 'cache' }, '/home/ana')).toBe('/home/ana/.cache')
+    expect(cacheFolder('darwin', { XDG_CACHE_HOME: '/data/ana' }, '/Users/ana')).toBe('/Users/ana/Library/Caches')
+    expect(cacheFolder('win32', {}, '/Users/ana')).toBe('/Users/ana/AppData/Local')
+    expect(cacheFolder('win32', { LOCALAPPDATA: '/Local' }, '/Users/ana')).toBe('/Local')
+    expect(DEFAULT_WORK).toBe(path.join(cacheFolder(), 'aguayluz-perf'))
   })
 })
 

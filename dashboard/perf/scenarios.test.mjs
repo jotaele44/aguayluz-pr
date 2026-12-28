@@ -357,9 +357,12 @@ describe.skipIf(process.platform === 'win32')('what a page saved on the server',
     const saved = path.join(workspace, 'preferences/map.json')
     const found = []
     const onOpen = async () => {
-      found.push(existsSync(saved))
       await mkdir(path.dirname(saved), { recursive: true })
-      await writeFile(saved, '{"zoom":12}')
+      // `wx` refuses to write over a file, so writing it also tells whether it was there.
+      found.push(await writeFile(saved, '{"zoom":12}', { flag: 'wx' }).then(() => false, (error) => {
+        if (error.code !== 'EEXIST') throw error
+        return true
+      }))
     }
     const { stage } = standIn({ onOpen, home })
     for (const turn of [1, 2]) {

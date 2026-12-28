@@ -21,7 +21,7 @@ const PATIENT = { timeout: 10_000 }
 
 describe.skipIf(problem)('in a real browser', { timeout: 30_000 }, () => {
   // The app's own server. A test puts its answers in here.
-  const answers = {}
+  const answers = new Map()
   const asked = []
   let server
   let base
@@ -36,7 +36,7 @@ describe.skipIf(problem)('in a real browser', { timeout: 30_000 }, () => {
   const open = async (html = '', options = {}) => {
     const tab = await browser.open({ ready: { drawn: ['pins'] }, ...options })
     opened.push(tab)
-    answers['/'] = (_, response) => response.setHeader('content-type', 'text/html').end(`<!doctype html>${html}`)
+    answers.set('/', (_, response) => response.setHeader('content-type', 'text/html').end(`<!doctype html>${html}`))
     tab.page.setDefaultNavigationTimeout(PATIENT.timeout)
     await tab.page.goto(base)
     return tab
@@ -45,8 +45,9 @@ describe.skipIf(problem)('in a real browser', { timeout: 30_000 }, () => {
   beforeAll(async () => {
     server = createServer((request, response) => {
       asked.push(`${request.method} ${request.url}`)
-      const answer = answers[request.url] ?? ((_, other) => other.writeHead(204).end())
-      answer(request, response)
+      const answer = answers.get(request.url)
+      if (typeof answer === 'function') answer(request, response)
+      else response.writeHead(204).end()
     })
     await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve) })
     base = `http://127.0.0.1:${server.address().port}`
@@ -98,9 +99,9 @@ describe.skipIf(problem)('in a real browser', { timeout: 30_000 }, () => {
   })
 
   it('notes everything that went wrong on the page, in the same words on every run', async () => {
-    answers['/summary?full=1'] = (_, response) => response.writeHead(500).end()
-    answers['/alerts'] = (request) => request.socket.destroy()
-    answers['/slow'] = () => {}
+    answers.set('/summary?full=1', (_, response) => response.writeHead(500).end())
+    answers.set('/alerts', (request) => request.socket.destroy())
+    answers.set('/slow', () => {})
     const tab = await open()
     await tab.page.evaluate(async (outside) => {
       setTimeout(() => { throw new Error('x is undefined') })
@@ -146,9 +147,9 @@ describe.skipIf(problem)('in a real browser', { timeout: 30_000 }, () => {
 
   it('waits for what a page was saving when it is left, and lets it save nothing more', async () => {
     let answer
-    answers['/save'] = (_, response) => { answer = () => response.end() }
+    answers.set('/save', (_, response) => { answer = () => response.end() })
     // Never answered. Nobody has to wait for something that only reads.
-    answers['/slow'] = () => {}
+    answers.set('/slow', () => {})
     const tab = await open()
     await tab.page.evaluate(() => {
       const save = (address) => fetch(address, { method: 'POST', keepalive: true, body: '{}' })
@@ -196,7 +197,7 @@ describe.skipIf(problem)('in a real browser', { timeout: 30_000 }, () => {
     })
 
     it('closes a page whose save never ends', async () => {
-      answers['/save'] = () => {}
+      answers.set('/save', () => {})
       const tab = await open()
       await tab.page.evaluate(() => { fetch('/save', { method: 'POST' }).catch(() => {}) })
       await vi.waitFor(() => expect(asked).toContain('POST /save'), PATIENT)
@@ -240,7 +241,7 @@ document.querySelector('button').onclick = () => map.setLayoutProperty('more', '
         }],
       })
       for (const { fileName, code, source } of output) {
-        answers[`/${fileName}`] = (_, response) => response.setHeader('content-type', 'text/javascript').end(code ?? source)
+        answers.set(`/${fileName}`, (_, response) => response.setHeader('content-type', 'text/javascript').end(code ?? source))
       }
       const { fileName } = output.find(({ isEntry }) => isEntry)
       tab = await open(`<div id="map" style="position:fixed;inset:0"></div><button style="position:fixed">more</button><script type="module" src="/${fileName}"></script>`,
