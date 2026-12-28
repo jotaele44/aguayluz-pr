@@ -39,7 +39,6 @@ def _bundle_root() -> Path:
 
     desktop/pyinstaller.spec places the package at <_MEIPASS>/research/pr_iom_v0_1, while
     REPO_ROOT, computed from aguayluz/__init__.py, lands one level above that in a bundle.
-    Same resolution as src/aguayluz/ionosphere_transport.py.
     """
     return Path(getattr(sys, "_MEIPASS", REPO_ROOT))
 

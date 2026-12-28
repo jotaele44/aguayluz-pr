@@ -1,6 +1,8 @@
 # Ionosphere RC3 — cross-repository frozen transport and scope closure
 
 Overall state: PROVISIONAL. No production activation or skill promotion.
+
+> **RETIRED 2026-12-21 (issue #492).** The `ionosphere-preview` capability (API, panel, route, preview flags and their tests) was removed instead of being promoted or extended: ION-05 was UNRESOLVED, ION-08 to ION-10 were not closed, and no dated next milestone was named. This document is kept as audit history; code and paths it describes no longer exist. Frozen evidence in `data-sources/ionosphere/` and the CI evidence tooling (`scripts/capture_ionosphere_evidence.py`, `scripts/audit_ionosphere_reference_coverage.py`) remain. Gate state at retirement: ION-05 acquisition PASS but interpretation and redistribution UNRESOLVED; ION-02/08 bounded acceptance pending; ION-09/10 BLOCKED. Text below about consumer wiring, preview flags and the exact-candidate acceptance workflow describes code that was removed. The PFAS frozen-scope gate (release asset, receipt and verifier) is unchanged. `SHA256.txt` records the RC3 tree as accepted and is a historical record, not a live gate: it already stopped verifying on `main` before retirement (for example after the 2026-12-13 move of the PFAS bundle to a release asset) and is not regenerated.
 Preserve RC0, RC1, RC2 and all original capture bytes; no mutable TEC source was
 redownloaded for this tranche. Producer PR: https://github.com/jotaele44/skywatcher-pr/pull/354
 Consumer PR: https://github.com/jotaele44/aguayluz-pr/pull/367

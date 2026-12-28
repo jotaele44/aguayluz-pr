@@ -1,9 +1,11 @@
 # Ionosphere RC0 — staged audit and contract prototype
 
+> **RETIRED 2026-12-21 (issue #492).** The `ionosphere-preview` capability (API, panel, route, preview flags and their tests) was removed instead of being promoted or extended: ION-05 was UNRESOLVED, ION-08 to ION-10 were not closed, and no dated next milestone was named. This document is kept as audit history; code and paths it describes no longer exist. Frozen evidence in `data-sources/ionosphere/` and the CI evidence tooling (`scripts/capture_ionosphere_evidence.py`, `scripts/audit_ionosphere_reference_coverage.py`) remain.
+
 Scope: TEC and ROTI context for Aguayluz. State: AUDIT_ONLY; live integration,
 release, production monitoring and reusable skill promotion are BLOCKED.
 Repository stable ID: 1257600730. Baseline: add9e356618451bec3b1f156a26f6f7bda705077.
-Audit date: 2026-10-23. Preview expiry: 2026-11-23.
+Audit date: 2026-10-23. Preview expiry: none; the preview was retired on 2026-12-21 (see above).
 
 ## Evidence and limitations
 

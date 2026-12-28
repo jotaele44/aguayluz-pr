@@ -39,8 +39,6 @@ const NAV_GROUPS = [
         links: [
           { to: '/hydromet', label: 'NWS Hydromet' },
           { to: '/drought', label: 'Drought Operations' },
-          // Staged preview (ionosphere-preview capability): listed only when the flag is on.
-          ...(import.meta.env.VITE_IONOSPHERE_PREVIEW === '1' ? [{ to: '/ionosphere', label: 'Space weather / Clima espacial' }] : []),
           { to: '/aquifer-bands', label: 'Aquifer Bands' },
           { to: '/water-use', label: 'Water Use' },
           { to: '/hydro-inventory', label: 'Hydro Inventory' },
