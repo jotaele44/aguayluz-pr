@@ -174,6 +174,10 @@ test("a shared link shows somebody else the same map, and stores nothing for the
     const { REGISTRY } = await import("/src/components/gis-workspace/registry/index.js");
     return shareLink(window.__gisWorkspace.store.getState(), REGISTRY);
   });
+  // The first person's own arrangement is saved 600 ms after their last change, and a save reads the file first.
+  // Wait until it is stored: a page that is closed earlier still sends it, and it would then arrive after the
+  // file is emptied below and be taken for something that the link stored.
+  await expect.poll(async () => Number((await stored(request)).camera?.zoom?.toFixed(2)), { timeout: 15_000 }).toBe(shared.zoom);
   await page.close();
   await expect(await forget(request)).toBeOK();
 
