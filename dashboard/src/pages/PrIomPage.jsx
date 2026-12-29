@@ -69,10 +69,10 @@ function Summary({ data }) {
     <div className="space-y-4 text-sm text-slate-300">
       <p>{data.reading_rule}</p>
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Ledger counts">
-        <div><dt className="text-xs text-slate-400">Component records</dt><dd className="text-lg text-slate-100">{r.total}</dd></div>
-        <div><dt className="text-xs text-slate-400">Past O0_UNVERIFIED</dt><dd className="text-lg text-slate-100">{r.total - (r.by_obsolescence_status?.O0_UNVERIFIED ?? 0)}</dd></div>
-        <div><dt className="text-xs text-slate-400">Sources recorded</dt><dd className="text-lg text-slate-100">{data.sources.total}</dd></div>
-        <div><dt className="text-xs text-slate-400">PW 10710 stated total</dt><dd className="text-lg text-slate-100">{money(data.pw10710.stated_total)}</dd></div>
+        <div><dt className="text-xs text-slate-400">Component records</dt><dd className="font-heading text-lg text-slate-100">{r.total}</dd></div>
+        <div><dt className="text-xs text-slate-400">Past O0_UNVERIFIED</dt><dd className="font-heading text-lg text-slate-100">{r.total - (r.by_obsolescence_status?.O0_UNVERIFIED ?? 0)}</dd></div>
+        <div><dt className="text-xs text-slate-400">Sources recorded</dt><dd className="font-heading text-lg text-slate-100">{data.sources.total}</dd></div>
+        <div><dt className="text-xs text-slate-400">PW 10710 stated total</dt><dd className="font-heading text-lg text-slate-100">{money(data.pw10710.stated_total)}</dd></div>
       </dl>
       <p>
         PW 10710 (FEMA 673691): {data.pw10710.lines} lines summing to {money(data.pw10710.line_sum)}

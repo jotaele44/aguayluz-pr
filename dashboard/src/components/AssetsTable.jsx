@@ -81,9 +81,15 @@ const COLS = [
   { key: 'status', label: 'Evidence' },
 ]
 
-export default function AssetsTable({ assets = [], isLoading, selectedId, onSelect, syncUrl = false }) {
+// `active`: false while the list is mounted behind another page, whose keys are not for it.
+// `failure`: what stands in place of the rows when the list could not be read. No rows would mean that there are none.
+export default function AssetsTable({ assets = [], isLoading, failure = null, selectedId, onSelect, syncUrl = false, active = true }) {
   const [{ type, subtype, status, reviewOnly, unmappedOnly, q }, setFilters] = useAssetFilters(syncUrl)
   const [sort, setSort] = useState({ col: 'asset_name', dir: 'asc' })
+  // The filter whose list is open. A list is drawn outside the page, where nothing hides it, so it closes with the page.
+  const [openList, setOpenList] = useState(null)
+  if (openList && !active) setOpenList(null)
+  const list = (name) => ({ open: openList === name, onOpenChange: (open) => setOpenList(open ? name : null) })
   const scrollRef = useRef(null)
   const searchRef = useRef(null)
 
@@ -141,6 +147,7 @@ export default function AssetsTable({ assets = [], isLoading, selectedId, onSele
 
   // "/" focuses search; j/k move the selection (skips while typing in a field).
   useEffect(() => {
+    if (!active) return undefined
     const handler = (e) => {
       const tag = document.activeElement?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA') return
@@ -163,7 +170,7 @@ export default function AssetsTable({ assets = [], isLoading, selectedId, onSele
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [rows, selectedId, onSelect, virtualizer])
+  }, [active, rows, selectedId, onSelect, virtualizer])
 
   const clear = () => setFilters(DEFAULT_FILTERS)
 
@@ -180,7 +187,7 @@ export default function AssetsTable({ assets = [], isLoading, selectedId, onSele
     <div className="flex flex-col h-full">
       <div className="space-y-2 border-b border-slate-900 px-2 pb-2">
         <div className="flex items-center gap-2">
-          <div className="w-12 shrink-0 text-xs text-slate-400">{rows.length}</div>
+          <div className="w-12 shrink-0 text-xs text-slate-400">{failure ? '–' : rows.length}</div>
           <Input
             value={q}
             onChange={(e) => setFilters({ q: e.target.value })}
@@ -191,17 +198,17 @@ export default function AssetsTable({ assets = [], isLoading, selectedId, onSele
           <Button size="sm" variant="outline" onClick={clear} aria-label="Clear filters" title="Clear filters" className="h-8 border-slate-800 bg-slate-950 px-2 text-xs text-slate-400 hover:text-slate-100">
             <FilterX className="h-3.5 w-3.5" />
           </Button>
-          <Button size="sm" variant="outline" onClick={() => downloadCSV('assets.csv', rows, ['asset_id','asset_name','asset_type','asset_subtype','municipality','status','operator','evidence_tier','lat','lon'])} className="h-8 border-slate-800 bg-slate-950 px-2 text-xs text-slate-400 hover:text-slate-100" title="Export CSV">
+          <Button size="sm" variant="outline" disabled={Boolean(failure)} onClick={() => downloadCSV('assets.csv', rows, ['asset_id','asset_name','asset_type','asset_subtype','municipality','status','operator','evidence_tier','lat','lon'])} className="h-8 border-slate-800 bg-slate-950 px-2 text-xs text-slate-400 hover:text-slate-100" title="Export CSV">
             <Download className="h-3.5 w-3.5" />
           </Button>
         </div>
         <div className="flex items-center gap-2">
           {/* Changing type resets subtype: the subtype list is scoped to the type. */}
-          <Select value={type} onValueChange={(v) => setFilters({ type: v, subtype: 'all' })}>
+          <Select {...list('type')} value={type} onValueChange={(v) => setFilters({ type: v, subtype: 'all' })}>
             <SelectTrigger className="h-7 flex-1 border-slate-800 bg-slate-950 text-xs" aria-label="Filter by asset type"><SelectValue /></SelectTrigger>
             <SelectContent>{types.map((t) => <SelectItem key={t} value={t} className="text-xs capitalize">{t}</SelectItem>)}</SelectContent>
           </Select>
-          <Select value={subtype} onValueChange={(v) => setFilters({ subtype: v })}>
+          <Select {...list('subtype')} value={subtype} onValueChange={(v) => setFilters({ subtype: v })}>
             <SelectTrigger className="h-7 flex-1 border-slate-800 bg-slate-950 text-xs" aria-label="Filter by asset subtype">
               <SelectValue placeholder="Subtype" />
             </SelectTrigger>
@@ -213,7 +220,7 @@ export default function AssetsTable({ assets = [], isLoading, selectedId, onSele
               ))}
             </SelectContent>
           </Select>
-          <Select value={status} onValueChange={(v) => setFilters({ status: v })}>
+          <Select {...list('status')} value={status} onValueChange={(v) => setFilters({ status: v })}>
             <SelectTrigger className="h-7 flex-1 border-slate-800 bg-slate-950 text-xs" aria-label="Filter by status"><SelectValue /></SelectTrigger>
             <SelectContent>{statuses.map((s) => <SelectItem key={s} value={s} className="text-xs capitalize">{s}</SelectItem>)}</SelectContent>
           </Select>
@@ -305,9 +312,9 @@ export default function AssetsTable({ assets = [], isLoading, selectedId, onSele
             {paddingBottom > 0 && <tr aria-hidden="true"><td colSpan={COLS.length} style={{ height: paddingBottom }} /></tr>}
           </TableBody>
         </Table>
-        {rows.length === 0 && (
+        {failure ?? (rows.length === 0 && (
           <div className="flex h-40 items-center justify-center text-sm text-slate-400">No assets match the active filters.</div>
-        )}
+        ))}
       </div>
     </div>
   )

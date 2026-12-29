@@ -322,7 +322,7 @@ export default function SolidWasteClosure() {
     <section className="mb-6 rounded-lg border border-slate-800 bg-slate-900/60" aria-label="Solid-waste closure agreements">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800 px-4 py-3">
         <div className="min-w-0 flex-1 basis-96">
-          <h2 className="text-sm font-semibold text-slate-100">Closure agreements (EPA&apos;s table against the registry)</h2>
+          <h2 className="font-heading text-base text-slate-100">Closure agreements (EPA&apos;s table against the registry)</h2>
           <p className="mt-1 text-xs text-slate-400">
             What EPA&apos;s September 2016 closure table and the agreement documents it links say about
             landfills the registry also holds. A difference is a retained contradiction, not a finding

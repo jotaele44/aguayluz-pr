@@ -86,7 +86,7 @@ export default function ElectricityReviews({ locale, sourceRevision }) {
   }
 
   return <section aria-label={t.title} className="space-y-3 min-w-0">
-    <h2>{t.title}</h2><p>{t.scope}</p>
+    <h2 className="font-heading text-base">{t.title}</h2><p>{t.scope}</p>
     {query.isPending && <p role="status">{t.loading}</p>}
     {query.isError && <p role="alert">{t.unavailable}</p>}
     <div className="flex flex-wrap gap-2">
@@ -108,7 +108,7 @@ export default function ElectricityReviews({ locale, sourceRevision }) {
           <button className={control} disabled={disabled}>{busy ? t.busy : t.submit}</button>
         </div>
       </form>
-      <h3>{t.history}</h3>
+      <h3 className="font-heading text-base">{t.history}</h3>
       <div className="overflow-x-auto"><table aria-label={t.history} className="w-full text-sm"><thead><tr>{[t.time, t.action, t.reason, t.actor, t.event].map(label => <th key={label} className="p-2 text-left">{label}</th>)}</tr></thead><tbody>{data.events.map(event => <tr key={event.event_id}><td className="p-2">{event.recorded_at}</td><td>{t.actions[event.action]}</td><td>{t.reasons[event.reason_code]}</td><td>{event.actor}</td><td className="break-all">{event.event_id}{event.reverses && <span className="block">↩ {event.reverses}</span>}</td></tr>)}</tbody></table></div>
     </>}
     <output aria-live="polite" className="block break-all">{notice}</output>

@@ -9,15 +9,18 @@ import {
   postDecision, postRunExport,
   patchEvent, patchAsset,
 } from '@/lib/api'
+import { REQUIRED } from '@/lib/read-failures'
 
 export const useHealth = () => useQuery({ queryKey: ['health'], queryFn: getHealth, refetchInterval: 15_000 })
 export const useSummary = () => useQuery({ queryKey: ['summary'], queryFn: getSummary })
 export const useSummarySectors = () => useQuery({ queryKey: ['summary/sectors'], queryFn: getSummarySectors })
-export const useAssets = (f = {}) => useQuery({ queryKey: ['assets', f], queryFn: () => getAssets(f) })
-export const useAssetsGeojson = () => useQuery({ queryKey: ['assets.geojson'], queryFn: getAssetsGeojson })
-export const useMunicipiosGeojson = () => useQuery({ queryKey: ['municipios.geojson'], queryFn: getMunicipiosGeojson })
+// The map shares the answers of the reads marked REQUIRED: when one fails there is no data, and no empty list either.
+// `active: false` keeps what was read and asks for nothing: the map view stays mounted behind the other pages.
+export const useAssets = (f = {}, { active = true } = {}) => useQuery({ queryKey: ['assets', f], queryFn: () => getAssets(f, REQUIRED), enabled: active })
+export const useAssetsGeojson = () => useQuery({ queryKey: ['assets.geojson'], queryFn: () => getAssetsGeojson(REQUIRED) })
+export const useMunicipiosGeojson = () => useQuery({ queryKey: ['municipios.geojson'], queryFn: () => getMunicipiosGeojson(REQUIRED) })
 export const useMunicipiosSummary = () => useQuery({ queryKey: ['municipios/summary'], queryFn: getMunicipiosSummary, retry: false })
-export const useBarriosGeojson = () => useQuery({ queryKey: ['barrios.geojson'], queryFn: getBarriosGeojson })
+export const useBarriosGeojson = () => useQuery({ queryKey: ['barrios.geojson'], queryFn: () => getBarriosGeojson(REQUIRED) })
 export const useEventDensity = (f = {}) => useQuery({
   queryKey: ['municipios/event_density', f],
   queryFn: () => getEventDensity(f),
@@ -26,7 +29,7 @@ export const useEventDensity = (f = {}) => useQuery({
 export const DEFAULT_EVENT_LIMIT = 500
 export const useEvents = (f = {}) => {
   const params = { limit: DEFAULT_EVENT_LIMIT, ...f }
-  return useQuery({ queryKey: ['events', params], queryFn: () => getEvents(params) })
+  return useQuery({ queryKey: ['events', params], queryFn: () => getEvents(params, REQUIRED) })
 }
 export const useEventsPaged = (f = {}) => {
   const params = { limit: DEFAULT_EVENT_LIMIT, ...f }
@@ -43,7 +46,7 @@ export const useMunicipioSummary = (name) => useQuery({ queryKey: ['municipio', 
 export const useReadingsEnvelope = (f = {}) => useQuery({
   queryKey: ['readings-envelope', f],
   queryFn: async () => {
-    const result = await getReadings(f)
+    const result = await getReadings(f, REQUIRED)
     return Array.isArray(result) ? { items: result, quality: null, provenance: null } : result
   },
 })
@@ -56,13 +59,13 @@ export const useReadings = (f = {}) => useQuery({
 })
 export const useReviewQueue = (f = {}) => useQuery({ queryKey: ['review', f], queryFn: () => getReviewQueue(f) })
 export const useReviewQueuePaged = (f = {}) => useQuery({ queryKey: ['review/paged', f], queryFn: () => getReviewQueuePaged(f) })
-export const useCoverage = () => useQuery({ queryKey: ['summary/coverage'], queryFn: getCoverage })
+export const useCoverage = ({ active = true } = {}) => useQuery({ queryKey: ['summary/coverage'], queryFn: getCoverage, enabled: active })
 export const useSystemStatus = () => useQuery({ queryKey: ['system/status'], queryFn: getSystemStatus, refetchInterval: 30_000 })
 
 export const DEFAULT_ALERT_LIMIT = 500
 export const useAlerts = (f = {}) => {
   const params = { limit: DEFAULT_ALERT_LIMIT, ...f }
-  return useQuery({ queryKey: ['alerts', params], queryFn: () => getAlerts(params) })
+  return useQuery({ queryKey: ['alerts', params], queryFn: () => getAlerts(params, REQUIRED) })
 }
 export const useAlertsPaged = (f = {}) => {
   const params = { limit: DEFAULT_ALERT_LIMIT, ...f }
@@ -70,7 +73,7 @@ export const useAlertsPaged = (f = {}) => {
 }
 export const useAlert = (id) => useQuery({ queryKey: ['alert', id], queryFn: () => getAlert(id), enabled: !!id })
 export const useAlertFacets = () => useQuery({ queryKey: ['alerts/facets'], queryFn: getAlertFacets })
-export const useAlertsGeojson = (f = {}) => useQuery({ queryKey: ['alerts.geojson', f], queryFn: () => getAlertsGeojson(f) })
+export const useAlertsGeojson = (f = {}) => useQuery({ queryKey: ['alerts.geojson', f], queryFn: () => getAlertsGeojson(f, REQUIRED) })
 export const useAlertDependencies = (f = {}) => useQuery({ queryKey: ['alerts/dependencies', f], queryFn: () => getAlertDependencies(f) })
 export const useAlertGaps = () => useQuery({ queryKey: ['alerts/gaps'], queryFn: getAlertGaps })
 
@@ -135,6 +138,8 @@ export const useFlagAsset = () => {
     mutationFn: ({ id, reviewStatus }) => patchAsset(id, { review_status: reviewStatus }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['assets'] })
+      // The map draws the same records from this file.
+      qc.invalidateQueries({ queryKey: ['assets.geojson'] })
     },
   })
 }

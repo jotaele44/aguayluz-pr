@@ -16,7 +16,9 @@ Este borrador sustituye la solicitud "RR01" que el solicitante tenía preparada.
   Oficiales de Información. RR01 iba dirigida a la división de GIS.
 - **Lo que ya es público.** De los 23 lugares que RR01 nombraba, 21 ya tienen un registro
   oficial con ubicación: el Inventario Nacional de Represas (USACE NID), los nombres
-  geográficos del USGS (GNIS) o la capa de instalaciones que la propia AAA publicó en 2020.
+  geográficos del USGS (GNIS) o la capa de instalaciones de la AAA creada en 2020 y hoy de
+  acceso público en ArcGIS Online. Esa capa no la publicó la AAA: su registro indica una cuenta
+  de HORNE LLP.
   Pedirlos de nuevo invita a una respuesta de "ya es público" (Art. 4). Quedan dos: Lago
   Gelita y Lago Molina.
 - **Identificación del solicitante.** RR01 se presentaba "en nombre del Spiderweb
@@ -51,10 +53,12 @@ documentos que se describen abajo. Mis datos de contacto son: [nombre], [direcci
 
 ## 1. Lo que ya es público y no se solicita
 
-La Autoridad publicó en ArcGIS Online la capa "PR_PRASA_Facilities" (identificador
+En ArcGIS Online está pública la capa "PR_PRASA_Facilities" (identificador
 c189dd9e74c54981afcac8f923b10f35), descrita como instalaciones de la AAA obtenidas en mayo
 de 2020, con nombre, tipo, región, municipio, estado, capacidad y coordenadas de 4,325
-instalaciones. No solicito esa versión.
+instalaciones. Según su registro, se creó el 27 de mayo de 2020 y pertenece a la cuenta
+"HorneAdmin", de la organización HORNE LLP, no a la Autoridad; el registro no indica
+licencia. No solicito esa versión.
 
 ## 2. Documentos que se solicitan
 
@@ -83,7 +87,8 @@ así se indique por escrito y que se identifique, de conocerse, la entidad que l
 
 ## 4. Información que se considere sensitiva
 
-La Autoridad ya publicó las coordenadas de sus instalaciones en 2020. Si aun así entiende
+Las coordenadas de las instalaciones de la Autoridad ya están públicas en ArcGIS Online, en
+la capa de 2020 descrita en la sección 1, que no publicó la Autoridad. Si aun así entiende
 que alguna parte de lo solicitado es confidencial (por ejemplo, planos de instalaciones
 críticas), pido que:
 
@@ -125,7 +130,7 @@ Atentamente,
 
   | Inciso | Probabilidad | Razón |
   |---|---|---|
-  | 1. Capa vigente de instalaciones | ~70% | ya se publicó una versión; el riesgo es una objeción de seguridad sobre coordenadas, que la solicitud prevé |
+  | 1. Capa vigente de instalaciones | ~70% | ya está pública una versión de 2020, publicada por una cuenta de HORNE LLP y no por la Autoridad; el riesgo es una objeción de seguridad sobre coordenadas, que la solicitud prevé |
   | 2. Lago Gelita y Lago Molina | ~50% | puede que no exista un documento que los identifique con ese nombre |
   | 3.1 Certificados de terminación | ~75% | FEMA los exige para cerrar proyectos |
   | 3.2 Planos as-built | ~45% | probable objeción por infraestructura crítica; se pide supresión parcial |

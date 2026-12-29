@@ -132,6 +132,16 @@ jobs:
         shell: bash
         run: python -m pytest --noconftest tests/test_desktop_launchpad.py tests/test_launchpad_declaration.py -q
 
+      # The check of the packaged app further down is tested here first, on every
+      # system: with small stand-ins for the app it must find each defect, and it
+      # must put a harmless program in place of this system's browser. No
+      # bytecode: the app is built from this checkout, and it would be packed.
+      - name: The route check finds a defective app
+        shell: bash
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python -m pytest --noconftest tests/test_desktop_check_routes.py -q
+
       - name: Visual and accessibility smoke
         if: runner.os == 'Linux'
         shell: bash
@@ -267,6 +277,26 @@ jobs:
           ln -s /Applications "$staging/Applications"
           hdiutil create -volname "PRII-AGUAYLUZ" -srcfolder "$staging" -ov -format UDZO "PRII-AGUAYLUZ-macOS.dmg"
           rm -rf "$staging"
+
+      # --smoke only asks /livez. This starts the bundle that is uploaded, on a
+      # temporary user folder, and compares its data routes with this checkout.
+      # It comes after packaging, so that the run cannot change the packages, and
+      # before the upload, so that a failure stops it. The check runs in this
+      # step's own process: a cancelled job asks only that one to end, and it
+      # still has to stop the app.
+      - name: Check the data routes of the packaged app
+        shell: python
+        run: |
+          import os, pathlib, sys
+          name = "PRII-AGUAYLUZ"
+          dist = pathlib.Path("dist-desktop")
+          if sys.platform == "darwin":
+              exe = dist / f"{name}.app" / "Contents" / "MacOS" / name
+          else:
+              exe = dist / name / (name + (".exe" if sys.platform == "win32" else ""))
+          sys.path.insert(0, os.getcwd())
+          from desktop.check_routes import main
+          sys.exit(main(["--exe", str(exe)]))
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

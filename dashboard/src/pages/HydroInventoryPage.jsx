@@ -127,7 +127,7 @@ function Tiles({ summary }) {
       {tiles.map(({ label, value, icon: Icon, testid }) => (
         <div key={label} data-testid={testid} className="rounded-lg border border-slate-800 bg-slate-900/70 p-4">
           <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-slate-400"><Icon className="h-4 w-4" aria-hidden="true" />{label}</div>
-          <div className="mt-2 text-2xl font-semibold text-slate-100">{value}</div>
+          <div className="mt-2 font-heading text-2xl text-slate-100">{value}</div>
         </div>
       ))}
     </div>
@@ -254,7 +254,7 @@ function FeatureDetail({ id, onClose }) {
   return (
     <Panel>
       <div className="flex items-start justify-between gap-3">
-        <h2 className="text-xs font-semibold uppercase tracking-widest text-slate-400">Feature detail</h2>
+        <h2 className="font-heading text-base text-slate-200">Feature detail</h2>
         <Button size="sm" variant="outline" onClick={onClose} className="h-7 border-slate-700 bg-slate-950 text-xs text-slate-300">Close detail</Button>
       </div>
       <PanelState isLoading={query.isLoading} isError={query.isError} errorText={`Feature unavailable: ${String(query.error?.message ?? query.error)}`} isEmpty={!data} emptyText="No detail.">
@@ -556,7 +556,7 @@ export default function HydroInventoryPage() {
               {section === 'springs' && <WellTable key="springs" onSelect={setSelected} type="spring" label="Springs" />}
               {section === 'surface' && <SurfaceSection onSelect={setSelected} />}
               {section === 'infrastructure' && <SurfaceSection key="infrastructure" onSelect={setSelected} types={INFRA_TYPES} groupLabel="Infrastructure feature type"
-                note="Dams from the USACE National Inventory of Dams; PRASA facilities from PRASA's public layer, a May 2020 snapshot; wastewater plants also from EPA NPDES permits; treatment plants also from EPA SDWIS, which publishes no coordinates. Publishers share no facility id, so PRASA, EPA and USACE records are linked only as candidates. Wells and intakes from PRASA are under Wells and Surface water." />}
+                note="Dams from the USACE National Inventory of Dams; PRASA facilities from a public ArcGIS layer, a May 2020 snapshot published by HORNE LLP, not by PRASA; wastewater plants also from EPA NPDES permits; treatment plants also from EPA SDWIS, which publishes no coordinates. Publishers share no facility id, so PRASA, EPA and USACE records are linked only as candidates. Wells and intakes from PRASA are under Wells and Surface water." />}
               {section === 'wetlands' && <SurfaceSection key="wetlands" onSelect={setSelected} types={WETLAND_TYPES} groupLabel="Wetland feature type"
                 note="USFWS National Wetlands Inventory polygons. The Puerto Rico mapping is largely from 1980s imagery. Riverine and deepwater polygons are excluded (streams and open water are listed elsewhere); NWI ponds inside an NHD waterbody are candidates, not merges." />}
               {section === 'conflicts' && <ConflictList />}

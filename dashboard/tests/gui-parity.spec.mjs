@@ -2,6 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { freshMap } from "./fresh-map.mjs";
+
+test.beforeEach(freshMap);
 
 function findRepositoryRoot(start) {
   let current = start;
@@ -359,11 +362,6 @@ test("map spatial controls expose density failure, retry, and evidence state", a
     contentType: "image/png",
     headers: { "access-control-allow-origin": "*" },
     body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAABFUlEQVR4nO3BMQEAAADCoPVP7WsIoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAeAMBPAABPO1TCQAAAABJRU5ErkJggg==", "base64"),
-  }));
-  await page.route("https://demotiles.maplibre.org/font/**", route => route.fulfill({
-    contentType: "application/x-protobuf",
-    headers: { "access-control-allow-origin": "*" },
-    body: Buffer.alloc(0),
   }));
   const consoleErrors = [];
   page.on("console", (message) => {

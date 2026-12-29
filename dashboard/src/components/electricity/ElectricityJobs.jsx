@@ -62,7 +62,7 @@ export default function ElectricityJobs({ locale }) {
   }
   const disabled = query.isError || !data
   return <section aria-label={t.title} className="space-y-3 min-w-0">
-    <h2>{t.title}</h2><p>{t.scope}</p>
+    <h2 className="font-heading text-base">{t.title}</h2><p>{t.scope}</p>
     {query.isPending && <p role="status">{t.loading}</p>}
     {query.isError && <p role="alert">{t.unavailable}</p>}
     <button className={style} disabled={query.isFetching} onClick={() => query.refetch()}>{t.refresh}</button>
@@ -77,7 +77,7 @@ export default function ElectricityJobs({ locale }) {
     {data && !query.isError && <>
       {!data.jobs.length && <p>{t.empty}</p>}
       {data.jobs.map(job => <section key={job.job_id} aria-label={job.job_id} className="border border-slate-700 rounded p-3 space-y-3 min-w-0">
-        <h3 className="break-all">{job.job_id}</h3><p role="status" aria-label={t.jobStatus}>{t.states[job.status]} · {t.phases[job.phase]} · {t.version} {job.version}</p>
+        <h3 className="font-heading text-base break-all">{job.job_id}</h3><p role="status" aria-label={t.jobStatus}>{t.states[job.status]} · {t.phases[job.phase]} · {t.version} {job.version}</p>
         <p>{job.spec.endpoint} / {job.spec.data_column} / PR · {job.spec.start} — {job.spec.end}</p>
         <p>{t.rows}: {job.rows} · {t.total}: {job.total ?? t.unknown}</p>
         {job.lease_expires_at && <p>{t.lease}: {job.lease_expires_at}</p>}

@@ -2,7 +2,7 @@ export default function WaterDisruption() {
   return (
     <main className="mx-auto w-full max-w-7xl p-6">
       <div className="mb-4">
-        <h1 className="text-2xl font-semibold text-slate-100">Water Disruption Validation Console</h1>
+        <h1 className="font-heading text-2xl text-slate-100">Water Disruption Validation Console</h1>
         <p className="mt-1 text-sm text-slate-400">
           Shadow-mode intake, validation, canonical incidents, lifecycle, merge/split, and retractions. Notifications and production promotion remain disabled.
         </p>

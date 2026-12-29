@@ -4,6 +4,7 @@ import * as Sentry from '@sentry/react'
 // Self-hosted fonts (bundled; no external request — keeps the offline single-file export clean).
 import '@fontsource-variable/inter'
 import '@fontsource/jetbrains-mono'
+import '@fontsource/instrument-serif'
 import App from '@/App.jsx'
 import '@/index.css'
 import '@pr-federation/react/styles.css'

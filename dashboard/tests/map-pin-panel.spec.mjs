@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { freshMap } from "./fresh-map.mjs";
+
+test.beforeEach(freshMap);
 
 // Pins that share a point stay separate in the map's pin panel.
 //
@@ -8,12 +11,12 @@ import { expect, test } from "@playwright/test";
 // municipality collapsed into the first one: hovering the spot showed one event
 // and the overlapping-pin arrows and picker could not reach the rest.
 //
-// The data is stubbed so the scene is the same everywhere: one asset at the map's
-// opening centre, and two events in its municipality with no coordinates of their
+// The data is stubbed so the scene is the same everywhere: one asset in the middle
+// of the island, and two events in its municipality with no coordinates of their
 // own, so both are drawn on the asset. Hovering that point must list three pins,
 // and stepping through them must reach both events.
 
-const CENTER = [-66.4, 18.22]; // AssetMap's PR_CENTER, the map's opening centre
+const PLACE = [-66.4, 18.22];
 const MUNICIPALITY = "Stubville";
 const EVENTS = [
   { event_id: "STUB-EVT-A", event_type: "outage", municipality: MUNICIPALITY, evidence_tier: "T2" },
@@ -24,7 +27,7 @@ const ASSETS_GEOJSON = {
   features: [
     {
       type: "Feature",
-      geometry: { type: "Point", coordinates: CENTER },
+      geometry: { type: "Point", coordinates: PLACE },
       properties: { asset_id: "STUB-ASSET-1", name: "Stub plant", asset_type: "water", municipality: MUNICIPALITY },
     },
   ],
@@ -44,12 +47,9 @@ function json(route, body) {
 }
 
 test("events that share a point are each listed in the pin panel", async ({ page }) => {
-  // Base map and glyphs are not under test; keep them off the network.
+  // The base map is not under test; keep it off the network.
   await page.route("https://*.tile.openstreetmap.org/**", (route) =>
     route.fulfill({ contentType: "image/png", headers: { "access-control-allow-origin": "*" }, body: PNG_1X1 }),
-  );
-  await page.route("https://demotiles.maplibre.org/font/**", (route) =>
-    route.fulfill({ contentType: "application/x-protobuf", headers: { "access-control-allow-origin": "*" }, body: Buffer.alloc(0) }),
   );
   await page.route((url) => url.pathname === "/assets.geojson", (route) => json(route, ASSETS_GEOJSON));
   await page.route((url) => url.pathname === "/assets", (route) => json(route, []));
@@ -60,10 +60,12 @@ test("events that share a point are each listed in the pin panel", async ({ page
   await page.goto("/map", { waitUntil: "domcontentloaded" });
   const canvas = page.locator(".maplibregl-canvas").first();
   await expect(canvas).toBeVisible();
+  await expect(page.locator('[data-map-ready="true"]')).toBeVisible({ timeout: 30000 });
   const box = await canvas.boundingBox();
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
-  // The map is the backdrop; the opening centre must not sit under a panel.
+  // The map opens on the whole island, so where the asset lies depends on the window and its panels.
+  const point = await page.evaluate((place) => window.__gisWorkspace.map.project(place), PLACE);
+  const [x, y] = [box.x + point.x, box.y + point.y];
+  // The map is the backdrop; the middle of the island must not sit under a panel.
   expect(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.classList.contains("maplibregl-canvas"), [x, y])).toBe(true);
 
   // The layers draw once the style and the stubbed data have loaded; hover until they have.

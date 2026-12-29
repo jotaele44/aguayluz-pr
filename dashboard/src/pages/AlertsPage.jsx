@@ -285,7 +285,7 @@ export default function AlertsPage() {
 
       {total > items.length && (
         <div
-          // The AI launcher is fixed at bottom-right (z-40), so the control sits next
+          // The AI launcher is fixed at bottom-right, so the control sits next
           // to the count rather than pinned right, where the launcher would cover it.
           className="flex shrink-0 items-center gap-3 border-t border-slate-800 py-2 pl-4 pr-44 text-[11px] text-slate-400"
         >

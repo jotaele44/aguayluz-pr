@@ -12,11 +12,11 @@ proposed in [`docs/adr/ADR-0004-solid-waste-registry-ownership.md`](docs/adr/ADR
 The registry is populated from EPA sources (see *Real-data status*); its source denominator is
 still **OPEN**.
 
-> **Diagnostic-only surface (ADR 0001, Phase 2).** This repo's dashboard is a
-> development and diagnostic tool for this producer only. The supported product
-> surface for the PRII federation is the hub app
-> (`thehub-pr/server/frontend`), which renders this producer's data alongside
-> the other engines. See `thehub-pr/docs/adr/0001-federated-engines-single-hub.md`.
+> **Complete application for its own domain (ADR 0014).** This repo's dashboard is
+> the supported application for water, wastewater, power and outage monitoring, and
+> it works without the hub. Views that combine several producers live in the hub app
+> (`thehub-pr/server/frontend`). See
+> `thehub-pr/docs/adr/0014-spoke-guis-are-complete-domain-apps.md`.
 
 ## Federation role
 
@@ -90,10 +90,11 @@ corpus is real public data, with some sources external or point-in-time.
   Claims merge only on a published identifier, name and distance matches stay candidates, so
   counts are ranges (159 aquifer features, range 141–159; 7,321 wells, range 7,240–7,321; 228
   springs; 13,373 NHD stream reaches and 2,508 canal reaches grouped into 324 named watercourses;
-  4,949 waterbodies; 806 reservoirs; 1,670 gauges; 835 intakes). Phase 5 adds, from official
-  registries only, 36 USACE NID dams, PRASA's public facility layer (a May 2020 snapshot:
-  wells, intakes, plants, pump stations, tanks), EPA NPDES wastewater plants, EPA SDWIS treatment
-  plants (no coordinates), FEMA/EPA non-PRASA community systems and 7,960 NWI wetlands.
+  4,949 waterbodies; 806 reservoirs; 1,670 gauges; 835 intakes). Phase 5 adds 36 USACE
+  NID dams, a public ArcGIS layer of PRASA facilities (a May 2020 snapshot published by a HORNE LLP
+  account, not by PRASA: wells, intakes, plants, pump stations, tanks), EPA NPDES wastewater plants,
+  EPA SDWIS treatment plants (no coordinates), FEMA/EPA non-PRASA community systems and 7,960 NWI
+  wetlands; all but that layer come from official registries.
   Source disagreements are kept unresolved. The USGS polygons declare NAD27 but fit the coastline
   only as Puerto Rico 1940, which the ingest re-checks every run. Shown on the Hydro Inventory page
   and as an aquifer filter on Monitoring; see
@@ -234,7 +235,7 @@ or JSX attributes, code after a `return`, or a leftover conflict marker. The
 
 ## Native electricity evidence workspace
 
-The diagnostic app includes a discoverable **Electricity Intelligence** workspace
+The dashboard includes a discoverable **Electricity Intelligence** workspace
 at `/electricity`, served by `server.backend.app:app`. It exposes separate
 observed/reconstructed/forecast/source-candidate views, source receipts, generator
 claims, contradiction inspection, guarded EIA workbook acquisition and offline
@@ -291,6 +292,10 @@ The Map page's GIS tools (layer catalog, identify, search, polygon query and exp
 views, print, dependency tracing and outage scenarios) are served by `/gis/*`. See
 [`docs/GIS_VIEWER_API.md`](docs/GIS_VIEWER_API.md). Dependency results that use
 proximity-inferred links are labelled as proxies, and scenarios are always `HYPOTHESIS`.
+
+[`docs/fuga-gis/`](docs/fuga-gis/README.md) holds a proposal for one map workspace across the
+federation, with an audit of what each repository's maps do today. The federation has not
+accepted it; the Map page of this repository is its pilot.
 
 ## Federation contract
 
