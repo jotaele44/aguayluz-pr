@@ -47,8 +47,8 @@ options; the app restarts on the page.
 Guest mode keeps a shared desktop tidy. It does not stop someone who can already
 run programs under your account.
 
-`requirements-desktop.txt` pins a `prii-desktop` that includes the Launch Pad
-(0.3.0). If you set the app up before that pin moved, run
+`requirements-desktop.txt` pins `prii-desktop` 0.4.0, which includes the Launch
+Pad. If you set the app up before that pin moved, run
 `python desktop/setup.py --force` once to install the newer runtime.
 
 Offline caveat: map tiles and live refresh sources (USGS/EPA feeds) still need
@@ -56,7 +56,7 @@ a network connection; bundled data and dashboard views keep working offline.
 
 ## How it works
 
-- `desktop/config.py` — the only per-repo file: app title/branding, the
+- `desktop/config.py` — the per-repo settings: app title/branding, the
   FastAPI import path (`server.backend.app:app`), the frontend directory
   (`dashboard/`), the requirement files installed into the private `.venv`,
   the workspace data-home env var (`AGUAYLUZ_DATA_HOME`), and the `LAUNCHPAD`
@@ -68,7 +68,11 @@ a network connection; bundled data and dashboard views keep working offline.
   the shared `prii_desktop` package (from `thehub-pr/packages/prii_desktop`,
   consumed as a git-pinned dependency so the launcher runtime — same-origin
   serving, the native window, the per-user lock, Setup & Diagnostics — is
-  written once for the whole federation).
+  written once for the whole federation). Setup installs the requirement
+  files, not this project, so in a source checkout `desktop/launch.py` puts
+  the checkout's `src/` folder first on the import path; the backend then
+  imports the `aguayluz` package from the same checkout as `server/`, also
+  when another copy is installed.
 - `desktop/setup.py` — idempotent one-time setup (stdlib only): creates the
   `.venv`, installs backend + desktop requirements (constrained by
   `constraints-desktop.txt` when present, for reproducible installs), and
@@ -82,6 +86,24 @@ python3 desktop/setup.py            # one-time setup
 .venv/bin/python desktop/launch.py --browser  # browser tab instead
 .venv/bin/python desktop/launch.py --no-window  # server only
 ```
+
+## Checking a packaged app
+
+`--smoke` only shows that a packaged app answers. To check what it answers, run
+this in the checkout that the app was built from, with its built dashboard and
+the same Python environment (which also needs `httpx`):
+
+```bash
+python desktop/check_routes.py --exe dist-desktop/PRII-AGUAYLUZ/PRII-AGUAYLUZ
+```
+
+It starts the packaged app on a temporary settings folder and workspace,
+compares every document the map draws from with this repository's own backend,
+and checks that the Operator can save a map layout and a Guest cannot. It also
+compares the packed data and the packed interface with the checkout, file by
+file. It does not open the setup screen. Your own settings and workspace are not
+touched. CI runs it on Linux, macOS and Windows
+(`.github/workflows/desktop-build.yml`) before a bundle is uploaded.
 
 ## macOS app icon
 

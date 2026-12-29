@@ -178,8 +178,7 @@ test('groundwater series on Monitoring can be filtered by aquifer', async ({ pag
   const failures = trackRuntimeFailures(page)
   const wells = await (await request.get(`${backendUrl}/hydro/aquifer-wells?aquifer=AQ:USGS_AQFR:110SCPL`)).json()
   expect(wells.authoritative).toBeGreaterThan(100)
-  await page.goto('/monitoring', { waitUntil: 'domcontentloaded' })
-  await page.getByRole('button', { name: /Groundwater/ }).first().click()
+  await page.goto('/monitoring?tab=groundwater', { waitUntil: 'domcontentloaded' })
   await page.getByRole('combobox', { name: 'Monitoring series' }).click()
   await page.getByRole('option', { name: 'Groundwater depth (discrete)' }).click()
   const filter = page.getByTestId('aquifer-filter')
@@ -202,7 +201,7 @@ test('the Monitoring map workspace draws source geometry and the aquifer series 
   const series = await (await request.get(`${backendUrl}/hydro/aquifer-series?aquifer=AQ:USGS_AQFR:110SCPL`)).json()
   expect(series.limits).toContain('not a water-table elevation')
 
-  await page.goto('/monitoring', { waitUntil: 'domcontentloaded' })
+  await page.goto('/monitoring?tab=map', { waitUntil: 'domcontentloaded' })
   const workspace = page.getByTestId('hydro-map-workspace')
   await expect(workspace).toBeVisible()
   await expect(workspace.getByRole('group', { name: 'Map layers' }).getByRole('checkbox')).toHaveCount(11)
@@ -210,7 +209,7 @@ test('the Monitoring map workspace draws source geometry and the aquifer series 
   await expect(workspace.getByLabel('Wetlands (NWI)')).not.toBeChecked()
   await expect(workspace.locator('canvas')).toBeVisible()
 
-  await page.getByRole('button', { name: /Groundwater/ }).first().click()
+  await page.getByRole('tab', { name: /Groundwater/ }).click()
   await page.getByRole('combobox', { name: 'Monitoring series' }).click()
   await page.getByRole('option', { name: 'Groundwater depth (discrete)' }).click()
   await page.getByTestId('aquifer-filter').getByRole('combobox', { name: 'Aquifer filter' }).click()

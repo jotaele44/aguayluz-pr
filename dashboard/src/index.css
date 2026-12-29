@@ -68,6 +68,8 @@
   background: hsl(var(--primary) / 0.6);
 }
 
+.ayl-header { z-index: var(--fd-layer-sticky); }
+
 /* Full-window map (/map). The map is the page's backdrop: fixed to the whole
    window, behind everything else, and never resized when a panel opens or
    closes. What floats over it (header, KPI strip, navigation panel, assets list)
@@ -76,8 +78,66 @@
 .ayl-map-host {
   position: fixed;
   inset: 0;
-  z-index: 0;
+  z-index: var(--fd-layer-base);
 }
+
+/* The map view around it (WorkspaceHost.jsx), which stays mounted while other pages
+   are shown. Its box is the window; its padding leaves the box of <main> and, on a wide
+   screen, what the open navigation panel does not cover. */
+.gw-host {
+  position: fixed;
+  inset: 0;
+  z-index: var(--fd-layer-base);
+  box-sizing: border-box;
+  padding-top: var(--gw-top, 0px);
+}
+
+/* Never `display: none`: a map without a box shrinks to 400 × 300 and starts again when it
+   comes back. Visibility alone is not enough either: the map library keeps its attribution visible. */
+.gw-host[data-active="false"] {
+  visibility: hidden;
+  opacity: 0;
+}
+
+/* From 768px the open navigation panel lies over the map view and pushes nothing. What it
+   would cover starts at its right edge instead: the figures of the KPI strip, the controls in
+   the header, and what floats over the map. The boxes of the header, the strip and the map stay. */
+@media (min-width: 768px) {
+  .ayl-shell[data-map-backdrop="true"][data-sidebar-open="true"] {
+    --ayl-covered-left: calc(var(--fd-layout-sidebar-panel) + 0.75rem);
+  }
+
+  /* The button that opened the panel is under it now. The panel has its own to close it, and the
+     same mark and name. No transition here: the button takes the focus as soon as it is back. */
+  .ayl-shell[data-map-backdrop="true"][data-sidebar-open="true"] .ayl-brand { visibility: hidden; }
+}
+
+.ayl-strip,
+.gw-host { padding-left: var(--ayl-covered-left, 0px); }
+
+/* The header's own padding on the left is 0.75rem. */
+.ayl-brand { min-width: calc(var(--ayl-covered-left, 0.75rem) - 0.75rem); }
+
+.ayl-strip,
+.gw-host,
+.ayl-brand {
+  transition: padding-left var(--fd-motion-sidebar), min-width var(--fd-motion-sidebar);
+}
+
+.ayl-brand *,
+.ayl-page[data-instant="true"] :is(.ayl-strip, .gw-host, .ayl-brand) { transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ayl-strip,
+  .gw-host,
+  .ayl-brand { transition: none; }
+}
+
+/* The workspace's controls in the header fold by the width that is left for them. */
+.ayl-header-slot { container-type: inline-size; }
+
+/* "Map only": the header and the KPI strip keep their boxes, so nothing moves when they come back. */
+.ayl-shell[data-map-only="true"] .ayl-chrome { visibility: hidden; }
 
 /* The uncovered part of the map. Overlays are positioned inside it; the frame
    itself lets the pointer through to the map. */
@@ -87,7 +147,7 @@
   right: var(--map-inset-right, 0px);
   bottom: var(--map-inset-bottom, 0px);
   left: var(--map-inset-left, 0px);
-  z-index: 10;
+  z-index: var(--fd-layer-map-control);
   pointer-events: none;
   container-type: inline-size;
 }
@@ -98,9 +158,9 @@
   .ayl-map-intel { display: none; }
 }
 
-/* With the assets list hidden the frame reaches the window's bottom-right
-   corner, where the "Ask AI" launcher floats; keep the summary above it. */
-.ayl-shell[data-map-backdrop="true"] .ayl-map-intel { bottom: 4.25rem; }
+/* The "Ask AI" launcher floats in the bottom right corner of the frame, above the
+   credits of the map; keep the summary above both. */
+.ayl-shell[data-map-backdrop="true"] .ayl-map-intel { bottom: 6.25rem; }
 
 .ayl-map .maplibregl-ctrl-top-left,
 .ayl-map .maplibregl-ctrl-bottom-left { left: var(--map-inset-left, 0px); }
@@ -115,7 +175,7 @@
    items they would paint below the fixed backdrop. They stay translucent. */
 .ayl-shell[data-map-backdrop="true"] .ayl-chrome {
   position: relative;
-  z-index: 20;
+  z-index: var(--fd-layer-sticky);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }

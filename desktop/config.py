@@ -1,7 +1,7 @@
 """Desktop-wrapper configuration for this repo.
 
-The desktop/ folder is a shared PRII federation template; only this file
-differs between repos.
+The desktop/ folder is a shared PRII federation template; this file holds the
+settings that differ between repos.
 """
 
 from __future__ import annotations
@@ -102,7 +102,7 @@ LAUNCHPAD = {
     "tagline": "Water, power and utility monitoring for Puerto Rico",
     "summary": (
         "AguaYLuz is the federation's water, wastewater, power and outage "
-        "monitoring producer. This diagnostic dashboard shows utility assets, "
+        "monitoring producer. This application shows utility assets, "
         "alerts and outages, hydrology and regulatory records, and the review "
         "queues behind what the producer exports to TheHub."
     ),

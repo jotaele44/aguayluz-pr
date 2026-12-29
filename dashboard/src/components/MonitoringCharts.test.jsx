@@ -66,3 +66,12 @@ describe('MonitoringCharts time range', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 })
+
+describe('MonitoringCharts limited to a domain', () => {
+  it('starts on the asked series and asks only for it', () => {
+    calls.length = 0
+    render(<MemoryRouter><MonitoringCharts seriesKeys={['streamflow', 'gage_height']} initialSeries="gage_height" /></MemoryRouter>)
+    expect(screen.getByRole('combobox', { name: 'Monitoring series' })).toHaveTextContent(/gage height/i)
+    expect(new Set(calls.map((c) => c?.metric).filter(Boolean))).toEqual(new Set(['gage_height']))
+  })
+})

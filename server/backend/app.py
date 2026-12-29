@@ -20,6 +20,7 @@ from server.backend.electricity_api import router as electricity_router
 from server.backend.environmental_exposure_api import router as environmental_exposure_router
 from server.backend.gis_wiring import core_router as gis_core_router
 from server.backend.gis_wiring import domain_router as gis_domain_router
+from server.backend.gis_workspace_api import router as gis_workspace_router
 from server.backend.grid_v2_api import router as grid_v2_router
 from server.backend.hydro_inventory_api import router as hydro_inventory_router
 from server.backend.hydromet_api import router as hydromet_router
@@ -99,6 +100,7 @@ app.include_router(pr_iom_router)
 # history, documents and per-layer GeoJSON (docs/GIS_VIEWER_API.md).
 app.include_router(gis_core_router)
 app.include_router(gis_domain_router)
+app.include_router(gis_workspace_router)
 
 # Single source of truth: server.backend.main.READING_VECTOR_REGISTRY (see its definition
 # for the full reasoning). Referencing it here rather than keeping a second hand-maintained
