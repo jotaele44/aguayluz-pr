@@ -1,5 +1,5 @@
 import { Suspense, useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import PageFallback from './PageFallback'
 import StatsBar from '@/components/StatsBar'
@@ -11,6 +11,7 @@ import { SIDEBAR_ID, SidebarProvider, useSidebar } from '@/contexts/SidebarConte
 import { PanelLeft } from 'lucide-react'
 import brandMark from "@/assets/icon-64.png?inline";
 import HomeBrand from "./HomeBrand.js"
+import { pageFont } from '@/lib/page-font'
 import { scrollRegion } from '@/lib/scrollRegion';
 
 function Inner({ workspace }) {
@@ -18,6 +19,7 @@ function Inner({ workspace }) {
   // what floats above the page (assistant, messages) would lie on it, so it is hidden too.
   const { open, mobile, covered, instant, toggle, onMap, mapOnly } = useSidebar()
 
+  const { pathname } = useLocation()
   // The floating panel pushes the page over while it is open on a wide screen. On the map it lies
   // over the page instead (GUI standard section 4.2), and index.css moves what it would cover.
   const paddingLeft = open && !mobile && !onMap ? 'calc(var(--fd-layout-sidebar-panel) + 0.75rem)' : 0
@@ -66,7 +68,7 @@ function Inner({ workspace }) {
         <section className="ayl-chrome ayl-strip shrink-0" aria-label="System status summary">
           <StatsBar />
         </section>
-        <main {...scrollRegion()} className={`flex-1 min-h-0 ${onMap ? 'overflow-hidden' : 'overflow-auto'}`}>
+        <main {...scrollRegion()} data-display={pageFont(pathname)} className={`flex-1 min-h-0 ${onMap ? 'overflow-hidden' : 'overflow-auto'}`}>
           <Suspense fallback={<PageFallback />}>
             <Outlet />
           </Suspense>

@@ -199,7 +199,7 @@ export default function RegulatoryReviewPage() {
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
                           <p className="text-xs uppercase tracking-wide text-slate-400">{detail.candidate_id}</p>
-                          <h3 className="mt-1 text-xl font-semibold text-slate-100">{detail.candidate_asset_id}</h3>
+                          <h3 className="font-heading mt-1 text-xl text-slate-100">{detail.candidate_asset_id}</h3>
                           <p className="mt-1 text-sm text-slate-400">
                             Observation: {detail.observation?.provider} · {detail.observation?.provider_record_id}
                           </p>
@@ -215,7 +215,7 @@ export default function RegulatoryReviewPage() {
                     </article>
 
                     <section aria-labelledby="match-features" className="rounded-lg border border-slate-800 bg-slate-900/70 p-5">
-                      <h3 id="match-features" className="flex items-center gap-2 font-semibold text-slate-100">
+                      <h3 id="match-features" className="font-heading text-base flex items-center gap-2 text-slate-100">
                         <Hash className="h-4 w-4 text-sky-400" aria-hidden="true" /> Match evidence
                       </h3>
                       <p className="mt-1 text-xs text-slate-400">Match strength: {titleCase(detail.match_strength)}</p>
@@ -230,7 +230,7 @@ export default function RegulatoryReviewPage() {
                     </section>
 
                     <section aria-labelledby="contradictions" className="rounded-lg border border-slate-800 bg-slate-900/70 p-5">
-                      <h3 id="contradictions" className="flex items-center gap-2 font-semibold text-slate-100">
+                      <h3 id="contradictions" className="font-heading text-base flex items-center gap-2 text-slate-100">
                         <ShieldAlert className="h-4 w-4 text-amber-400" aria-hidden="true" /> Contradictions
                       </h3>
                       {hasContradictions ? (
@@ -247,7 +247,7 @@ export default function RegulatoryReviewPage() {
                     </section>
 
                     <section aria-labelledby="decision-form" className="rounded-lg border border-slate-800 bg-slate-900/70 p-5">
-                      <h3 id="decision-form" className="font-semibold text-slate-100">Record a decision</h3>
+                      <h3 id="decision-form" className="font-heading text-base text-slate-100">Record a decision</h3>
                       <div className="mt-3 space-y-3">
                         <div>
                           <label htmlFor="actor-input" className="text-[11px] uppercase tracking-wide text-slate-400">Actor</label>

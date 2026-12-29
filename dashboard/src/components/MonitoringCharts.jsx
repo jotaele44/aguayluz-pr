@@ -168,7 +168,7 @@ export default function MonitoringCharts({ seriesKeys, initialSeries } = {}) {
     <div {...scrollRegion("Monitoring charts")} className="h-full overflow-auto p-3 space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h4 className="flex items-center gap-2 text-sm font-medium text-slate-200">
+          <h4 className="font-heading flex items-center gap-2 text-base text-slate-200">
             <Activity className="h-4 w-4 text-sky-300" /> Statistics, gaps and anomalies
           </h4>
           <p className="mt-1 text-[11px] leading-relaxed text-slate-400">

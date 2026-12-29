@@ -62,7 +62,7 @@ function MetricCard({ label, value, detail, icon: Icon }) {
         <Icon className="h-4 w-4" aria-hidden="true" />
         {label}
       </div>
-      <div className="mt-2 text-2xl font-semibold text-slate-100">{value}</div>
+      <div className="mt-2 font-heading text-2xl text-slate-100">{value}</div>
       {detail && <div className="mt-1 text-xs text-slate-400">{detail}</div>}
     </div>
   )
@@ -267,7 +267,7 @@ export default function RegulatoryPage() {
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
                             <p className="text-xs uppercase tracking-wide text-slate-400">{detail.observation_id}</p>
-                            <h3 className="mt-1 text-xl font-semibold text-slate-100">{detail.provider} · {detail.provider_record_id}</h3>
+                            <h3 className="font-heading mt-1 text-xl text-slate-100">{detail.provider} · {detail.provider_record_id}</h3>
                           </div>
                           <FreshnessBadge state={detail.freshness_state} />
                         </div>
@@ -286,7 +286,7 @@ export default function RegulatoryPage() {
 
                       {detail.identifiers?.length > 0 && (
                         <section aria-labelledby="observation-identifiers" className="rounded-lg border border-slate-800 bg-slate-900/70 p-5">
-                          <h3 id="observation-identifiers" className="flex items-center gap-2 font-semibold text-slate-100">
+                          <h3 id="observation-identifiers" className="font-heading text-base flex items-center gap-2 text-slate-100">
                             <Hash className="h-4 w-4 text-sky-400" aria-hidden="true" /> Identifiers
                           </h3>
                           <ul className="mt-3 space-y-2">
@@ -301,14 +301,14 @@ export default function RegulatoryPage() {
                       )}
 
                       <section aria-labelledby="observation-payload" className="rounded-lg border border-slate-800 bg-slate-900/70 p-5">
-                        <h3 id="observation-payload" className="font-semibold text-slate-100">Payload</h3>
+                        <h3 id="observation-payload" className="font-heading text-base text-slate-100">Payload</h3>
                         <pre {...scrollRegion("Observation payload")} className="mt-3 overflow-auto rounded-md border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-300">
                           {JSON.stringify(detail.payload ?? {}, null, 2)}
                         </pre>
                       </section>
 
                       <section aria-labelledby="observation-receipt" className="rounded-lg border border-slate-800 bg-slate-900/70 p-5">
-                        <h3 id="observation-receipt" className="flex items-center gap-2 font-semibold text-slate-100">
+                        <h3 id="observation-receipt" className="font-heading text-base flex items-center gap-2 text-slate-100">
                           <FileText className="h-4 w-4 text-violet-400" aria-hidden="true" /> Source receipt
                         </h3>
                         {detail.receipt ? (

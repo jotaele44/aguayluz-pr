@@ -7,7 +7,7 @@ export default function Panel({ title, className, children }) {
   return (
     <FederationPanel className={cn('p-5', className)}>
       {title && (
-        <h3 className="mb-4 text-xs font-semibold uppercase tracking-widest text-slate-400">{title}</h3>
+        <h3 className="font-heading mb-4 text-base text-slate-200">{title}</h3>
       )}
       {children}
     </FederationPanel>

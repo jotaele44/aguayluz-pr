@@ -72,7 +72,7 @@ export default function MunicipioDetailPage() {
 
       <div className="flex items-center gap-3">
         <MapPin className="h-5 w-5 text-sky-400" />
-        <h1 className="text-xl font-bold text-slate-100">{decoded}</h1>
+        <h1 className="font-heading text-xl text-slate-100">{decoded}</h1>
         <Badge variant="outline" className="text-xs border-slate-700">Municipio</Badge>
       </div>
 
@@ -102,10 +102,10 @@ export default function MunicipioDetailPage() {
             : 'Not listed in source series'
         return (
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-            <h2 className="text-xs font-semibold uppercase tracking-widest text-slate-400 mb-3 flex items-center gap-2">
+            <h2 className="font-heading text-base text-slate-200 mb-3 flex items-center gap-2">
               <FileText className="h-3.5 w-3.5" /> Flood Risk Document
               {flood.byte_certification?.certification_state === 'PASS' ? (
-                <Badge variant="outline" className="ml-auto text-[10px] border-emerald-800 text-emerald-300">
+                <Badge variant="outline" className="ml-auto font-body text-[10px] border-emerald-800 text-emerald-300">
                   Byte certified {flood.byte_certification?.counts?.byte_verified_count ?? 78}/
                   {flood.byte_certification?.counts?.municipality_denominator ?? 78}
                 </Badge>
@@ -166,9 +166,9 @@ export default function MunicipioDetailPage() {
       })()}
 
       <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-        <h2 className="text-xs font-semibold uppercase tracking-widest text-slate-400 mb-3 flex items-center gap-2">
+        <h2 className="font-heading text-base text-slate-200 mb-3 flex items-center gap-2">
           <Activity className="h-3.5 w-3.5" /> Monitoring
-          <span className="ml-auto text-slate-400 font-normal">Water, drought &amp; precipitation conditions</span>
+          <span className="ml-auto font-body text-xs text-slate-400">Water, drought &amp; precipitation conditions</span>
         </h2>
         {monitoringTiles.length === 0
           ? <p className="text-sm text-slate-400 text-center py-8">No monitoring stations in this municipio</p>
@@ -180,7 +180,7 @@ export default function MunicipioDetailPage() {
                 return (
                   <div key={series.key} className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
                     <div className="text-[10px] uppercase tracking-wide text-slate-400">{series.label}</div>
-                    <div className={`mt-1 text-lg font-semibold ${meta ? meta.tone : 'text-slate-100'}`}>
+                    <div className={`mt-1 font-heading text-lg ${meta ? meta.tone : 'text-slate-100'}`}>
                       {isDrought ? meta.label : `${latest.value} ${series.unit}`}
                     </div>
                     <div className="mt-1 text-[10px] text-slate-400">
@@ -196,9 +196,9 @@ export default function MunicipioDetailPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
         <div className="lg:col-span-3 rounded-xl border border-slate-800 bg-slate-900 p-5">
-          <h2 className="text-xs font-semibold uppercase tracking-widest text-slate-400 mb-3 flex items-center gap-2">
+          <h2 className="font-heading text-base text-slate-200 mb-3 flex items-center gap-2">
             <AlertTriangle className="h-3.5 w-3.5" /> Recent Events
-            <span className="ml-auto text-slate-400 font-normal">{totalEvents.toLocaleString()} total</span>
+            <span className="ml-auto font-body text-xs text-slate-400">{totalEvents.toLocaleString()} total</span>
           </h2>
           {eventsLoading
             ? Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 mb-2 rounded" />)
@@ -225,7 +225,7 @@ export default function MunicipioDetailPage() {
         </div>
 
         <div className="lg:col-span-2 rounded-xl border border-slate-800 bg-slate-900 p-5">
-          <h2 className="text-xs font-semibold uppercase tracking-widest text-slate-400 mb-3 flex items-center gap-2">
+          <h2 className="font-heading text-base text-slate-200 mb-3 flex items-center gap-2">
             <Database className="h-3.5 w-3.5" /> Assets
           </h2>
           {assets.length === 0

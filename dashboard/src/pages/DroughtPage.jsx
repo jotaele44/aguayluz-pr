@@ -60,7 +60,7 @@ function SourceRow({ label, value, detail, warning = false }) {
 function Panel({ title, children }) {
   return (
     <section className="rounded-xl border border-slate-800 bg-slate-950/70">
-      <h2 className="border-b border-slate-800 px-3 py-2 text-xs font-semibold text-slate-200">{title}</h2>
+      <h2 className="font-heading border-b border-slate-800 px-3 py-2 text-base text-slate-200">{title}</h2>
       <div className="p-3">{children}</div>
     </section>
   )
@@ -151,7 +151,7 @@ export default function DroughtPage() {
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-3">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-lg font-semibold text-slate-100">Puerto Rico Drought Operations</h1>
+            <h1 className="font-heading text-lg text-slate-100">Puerto Rico Drought Operations</h1>
             <span className={`rounded border px-2 py-0.5 text-[10px] font-semibold ${freshnessTone(summary?.freshness?.state)}`}>
               {summary?.freshness?.state || 'UNKNOWN'}
             </span>

@@ -45,7 +45,7 @@ export default function IncidentOperationsConsole() {
     <section className="m-3 rounded-lg border border-slate-800 bg-slate-900 p-3" aria-label="Incident operations console">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold text-slate-100">Incident operations</h3>
+          <h3 className="font-heading text-base text-slate-100">Incident operations</h3>
           <p className="text-[11px] text-slate-400">Append-only ledger · {data.event_count} events · replay {data.replay_equals_materialized_state ? 'verified' : 'failed'}</p>
         </div>
         <div className="rounded border border-slate-700 px-2 py-1 text-[10px] text-slate-400">Live notification delivery disabled</div>

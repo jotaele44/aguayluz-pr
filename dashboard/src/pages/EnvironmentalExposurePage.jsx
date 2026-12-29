@@ -60,7 +60,7 @@ function SolidWasteSites({ summary, onRetry }) {
     <section className="mb-6 rounded-lg border border-slate-800 bg-slate-900/60" aria-label="Solid-waste site registry">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800 px-4 py-3">
         <div className="min-w-0 flex-1 basis-96">
-          <h2 className="text-sm font-semibold text-slate-100">Solid-waste sites (vertedero registry)</h2>
+          <h2 className="font-heading text-base text-slate-100">Solid-waste sites (vertedero registry)</h2>
           <p className="mt-1 text-xs text-slate-400">
             Bounded registry from EPA LMOP and EPA ECHO only. It is not a complete inventory: unauthorized
             dumps, the Puerto Rico solid-waste authority list and EPA Region 2 enforcement records are not
@@ -140,7 +140,7 @@ function MetricCard({ label, value, detail, icon: Icon }) {
         <Icon className="h-4 w-4" aria-hidden="true" />
         {label}
       </div>
-      <div className="mt-2 text-2xl font-semibold text-slate-100">{value}</div>
+      <div className="mt-2 font-heading text-2xl text-slate-100">{value}</div>
       {detail && <div className="mt-1 text-xs text-slate-400">{detail}</div>}
     </div>
   )
@@ -209,7 +209,7 @@ export default function EnvironmentalExposurePage() {
           <section className="mb-6 rounded-lg border border-slate-800 bg-slate-900/60" aria-label="Puerto Rico hazard advisory plane">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800 px-4 py-3">
               <div>
-                <h2 className="text-sm font-semibold text-slate-100">Puerto Rico Hazard & Advisory Plane</h2>
+                <h2 className="font-heading text-base text-slate-100">Puerto Rico Hazard & Advisory Plane</h2>
                 <p className="mt-1 text-xs text-slate-400">
                   Food recalls, water-health advisories, agriculture/animal health, infectious disease and wastewater surveillance.
                 </p>
@@ -257,7 +257,7 @@ export default function EnvironmentalExposurePage() {
 
                 <div className="border-t border-slate-800">
                   <div className="px-4 py-3">
-                    <h3 className="text-xs font-medium uppercase tracking-wide text-slate-400">Current hazard records</h3>
+                    <h3 className="font-heading text-base text-slate-200">Current hazard records</h3>
                   </div>
                   {hazardEvents.length === 0 ? (
                     <div className="px-4 pb-4 text-sm text-slate-400">
@@ -332,7 +332,7 @@ export default function EnvironmentalExposurePage() {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800 px-4 py-3">
                     <div>
-                      <h2 className="text-sm font-semibold text-slate-100">
+                      <h2 className="font-heading text-base text-slate-100">
                         Puerto Rico PFAS evidence plane
                       </h2>
                       <p className="mt-1 text-xs text-slate-400">
@@ -394,7 +394,7 @@ export default function EnvironmentalExposurePage() {
 
               <section className="rounded-lg border border-slate-800 bg-slate-900/60">
                 <div className="border-b border-slate-800 px-4 py-3">
-                  <h2 className="text-sm font-semibold text-slate-100">Temporal relationships</h2>
+                  <h2 className="font-heading text-base text-slate-100">Temporal relationships</h2>
                   <p className="mt-1 text-xs text-slate-400">
                     Empty is a valid state: structural integrity is not a claim that the public-source corpus is complete.
                   </p>

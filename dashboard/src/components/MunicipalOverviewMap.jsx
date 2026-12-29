@@ -110,7 +110,7 @@ export default function MunicipalOverviewMap({
     <section className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900" aria-labelledby="municipal-map-title">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800 px-4 py-3">
         <div>
-          <h2 id="municipal-map-title" className="flex items-center gap-2 text-sm font-semibold text-slate-100">
+          <h2 id="municipal-map-title" className="font-heading flex items-center gap-2 text-base text-slate-100">
             <MapPinned className="h-4 w-4 text-sky-400" />
             Puerto Rico Municipal Conditions
           </h2>
@@ -199,7 +199,7 @@ export default function MunicipalOverviewMap({
             <div className="space-y-4">
               <div>
                 <div className="text-[10px] uppercase tracking-widest text-slate-400">Selected municipio</div>
-                <h3 className="mt-1 text-lg font-semibold text-slate-100">{selected.name}</h3>
+                <h3 className="font-heading mt-1 text-lg text-slate-100">{selected.name}</h3>
                 <div className="font-mono text-[10px] text-slate-400">GEOID {selected.geoid}</div>
               </div>
 
