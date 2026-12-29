@@ -1,6 +1,6 @@
 import { lazy, useState } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./Sidebar', () => ({ default: () => <nav aria-label="Main navigation" /> }))
@@ -65,6 +65,25 @@ describe('DashboardLayout over the map', () => {
 
     expect(container.querySelector('.ayl-shell')).not.toHaveAttribute('data-map-backdrop')
     expect(screen.getByRole('main')).toHaveClass('overflow-auto')
+  })
+})
+
+describe('DashboardLayout heading font', () => {
+  it('follows the domain of the page when the page changes', () => {
+    render(
+      <MemoryRouter initialEntries={['/hydromet']}>
+        <Routes>
+          <Route element={<DashboardLayout />}>
+            <Route path="/hydromet" element={<Link to="/electricity">to electricity</Link>} />
+            <Route path="/electricity" element={<p>electricity page</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('main')).toHaveAttribute('data-display', 'serif')
+    fireEvent.click(screen.getByRole('link', { name: 'to electricity' }))
+    expect(screen.getByText('electricity page')).toBeInTheDocument()
+    expect(screen.getByRole('main')).toHaveAttribute('data-display', 'mono')
   })
 })
 

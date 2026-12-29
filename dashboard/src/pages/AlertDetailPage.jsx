@@ -163,7 +163,7 @@ export default function AlertDetailPage() {
           <div className="min-w-0">
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <ShieldAlert className={cn('h-5 w-5', sev.tone)} />
-              <h1 className="text-lg font-semibold text-slate-100">
+              <h1 className="font-heading text-lg text-slate-100">
                 {alert.source_title || alert.alert_id}
               </h1>
             </div>
@@ -253,7 +253,7 @@ export default function AlertDetailPage() {
 
       {linkedIds.length > 0 && (
         <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-          <h2 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-slate-400">
+          <h2 className="font-heading mb-3 flex items-center gap-2 text-base text-slate-200">
             <MapPin className="h-3.5 w-3.5" /> Linked assets ({linkedIds.length})
           </h2>
           {hydroIds.length > 0 && <Huc10CheckNote query={huc10} ids={hydroIds} />}
@@ -288,7 +288,7 @@ export default function AlertDetailPage() {
 
       {edges.length > 0 && (
         <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-          <h2 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-slate-400">
+          <h2 className="font-heading mb-3 flex items-center gap-2 text-base text-slate-200">
             <Network className="h-3.5 w-3.5" /> Dependency edges ({edges.length})
           </h2>
           <div className="space-y-2">

@@ -420,7 +420,7 @@ function RiverRisePanel({ up }) {
   const uncalibrated = calibration?.status && calibration.status !== 'CALIBRATED_PASS'
   return (
     <Panel>
-      <h2 className="mb-4 text-xs font-semibold uppercase tracking-widest text-slate-400">River rise (USGS rate of rise)</h2>
+      <h2 className="font-heading mb-4 text-base text-slate-200">River rise (USGS rate of rise)</h2>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-3xl text-xs text-slate-400">
           How fast each stream gauge is rising, from provisional USGS 15-minute stage. A rapid or flash rise is the first
@@ -539,7 +539,7 @@ function RainfallPanel({ up }) {
   const heavy = rows.filter((r) => r.heavy_rain_severity).length
   return (
     <Panel>
-      <h2 className="mb-4 text-xs font-semibold uppercase tracking-widest text-slate-400">Rainfall by municipio (Stage IV)</h2>
+      <h2 className="font-heading mb-4 text-base text-slate-200">Rainfall by municipio (Stage IV)</h2>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-xs text-slate-400">
           NWS Stage IV radar + gauge analysis, 12Z to 12Z, summarised over the 4.76 km HRAP cells whose centres fall
@@ -665,13 +665,13 @@ export default function HydrometPage() {
             ].map(({ label, value, icon: Icon }) => (
               <div key={label} className="rounded-lg border border-slate-800 bg-slate-900/70 p-4">
                 <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-slate-400"><Icon className="h-4 w-4" aria-hidden="true" />{label}</div>
-                <div className="mt-2 text-2xl font-semibold text-slate-100">{value}</div>
+                <div className="mt-2 font-heading text-2xl text-slate-100">{value}</div>
               </div>
             ))}
           </div>
 
           <Panel>
-            <h2 className="mb-4 text-xs font-semibold uppercase tracking-widest text-slate-400">Source health</h2>
+            <h2 className="font-heading mb-4 text-base text-slate-200">Source health</h2>
             <PanelState isLoading={sourcesQuery.isLoading} isError={!up && !sources.length} isEmpty={!sources.length} rows={2} emptyText="No hydromet sources registered.">
               <div className="space-y-3">
                 {sources.map((source) => (
@@ -691,7 +691,7 @@ export default function HydrometPage() {
           <RiverRisePanel up={up} />
 
           <Panel>
-            <h2 className="mb-4 text-xs font-semibold uppercase tracking-widest text-slate-400">River and reservoir gauges (NWPS)</h2>
+            <h2 className="font-heading mb-4 text-base text-slate-200">River and reservoir gauges (NWPS)</h2>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-slate-400">
                 Observed stage against NWS-published flood thresholds. NWS issues no stage forecasts for Puerto Rico points.

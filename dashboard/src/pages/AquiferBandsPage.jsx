@@ -188,7 +188,7 @@ function SourcePanel({ data }) {
   const discrepancies = data.items.flatMap((i) => i.ladder_discrepancies.map((d) => `${i.name}: ${d}`))
   return (
     <Panel>
-      <h2 className="mb-4 text-xs font-semibold uppercase tracking-widest text-slate-400">Source and provenance</h2>
+      <h2 className="font-heading mb-4 text-base text-slate-200">Source and provenance</h2>
       <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-4" data-testid="aquifer-source">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -281,13 +281,13 @@ export default function AquiferBandsPage() {
             ].map(({ label, value, icon: Icon }) => (
               <div key={label} className="rounded-lg border border-slate-800 bg-slate-900/70 p-4">
                 <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-slate-400"><Icon className="h-4 w-4" aria-hidden="true" />{label}</div>
-                <div className="mt-2 text-2xl font-semibold text-slate-100">{value}</div>
+                <div className="mt-2 font-heading text-2xl text-slate-100">{value}</div>
               </div>
             ))}
           </div>
 
           <Panel>
-            <h2 className="mb-4 text-xs font-semibold uppercase tracking-widest text-slate-400">Observation wells</h2>
+            <h2 className="font-heading mb-4 text-base text-slate-200">Observation wells</h2>
             <p className="mb-3 max-w-3xl text-xs text-slate-400">
               Depth to water in feet below land surface: a larger number is a deeper water table. The latest local reading of each
               well is placed against its own bands; the marker on each bar is clamped at the end of the chart axis.

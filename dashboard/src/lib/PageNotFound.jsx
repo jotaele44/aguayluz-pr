@@ -10,11 +10,11 @@ export default function PageNotFound() {
     <div className="min-h-screen flex items-center justify-center p-6 bg-slate-950 text-slate-200">
       <div className="max-w-md w-full text-center space-y-6">
         <div className="space-y-2">
-          <h1 className="text-7xl font-light text-slate-400">404</h1>
+          <h1 className="font-heading text-7xl text-slate-400">404</h1>
           <div className="h-0.5 w-16 bg-slate-800 mx-auto"></div>
         </div>
         <div className="space-y-3">
-          <h2 className="text-2xl font-medium text-slate-100">Page Not Found</h2>
+          <h2 className="font-heading text-2xl text-slate-100">Page Not Found</h2>
           <p className="text-slate-400 leading-relaxed">
             The page <span className="font-medium text-slate-300">"{pageName}"</span> could not be found.
           </p>

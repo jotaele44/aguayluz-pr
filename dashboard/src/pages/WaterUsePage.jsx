@@ -222,7 +222,7 @@ function SourcePanel({ source }) {
   const failed = source.last_status === 'FAIL'
   return (
     <Panel>
-      <h2 className="mb-4 text-xs font-semibold uppercase tracking-widest text-slate-400">Sources and provenance</h2>
+      <h2 className="font-heading mb-4 text-base text-slate-200">Sources and provenance</h2>
       <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-4" data-testid="water-use-source">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="text-xs text-slate-400">
@@ -296,13 +296,13 @@ export default function WaterUsePage() {
             ].map(({ label, value, icon: Icon }) => (
               <div key={label} className="rounded-lg border border-slate-800 bg-slate-900/70 p-4">
                 <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-slate-400"><Icon className="h-4 w-4" aria-hidden="true" />{label}</div>
-                <div className="mt-2 text-2xl font-semibold text-slate-100">{value}</div>
+                <div className="mt-2 font-heading text-2xl text-slate-100">{value}</div>
               </div>
             ))}
           </div>
 
           <Panel>
-            <h2 className="mb-4 text-xs font-semibold uppercase tracking-widest text-slate-400">Public supply by source</h2>
+            <h2 className="font-heading mb-4 text-base text-slate-200">Public supply by source</h2>
             <p className="mb-3 max-w-3xl text-xs text-slate-400">
               Million gallons per day withdrawn by PRASA and non-PRASA community water systems. Shares are of surface water
               plus groundwater.
@@ -329,7 +329,7 @@ export default function WaterUsePage() {
 
           {detailed && (
             <Panel>
-              <h2 className="mb-4 text-xs font-semibold uppercase tracking-widest text-slate-400">All freshwater categories, {detailed.year}</h2>
+              <h2 className="font-heading mb-4 text-base text-slate-200">All freshwater categories, {detailed.year}</h2>
               <p className="mb-3 max-w-3xl text-xs text-slate-400">
                 Public supply is one category. The last row is every category together; its split by source is not the
                 public-supply split, and the two are often confused.
@@ -340,7 +340,7 @@ export default function WaterUsePage() {
 
           {Object.keys(municipios).length > 0 && (
             <Panel>
-              <h2 className="mb-4 text-xs font-semibold uppercase tracking-widest text-slate-400">Public supply by municipality</h2>
+              <h2 className="font-heading mb-4 text-base text-slate-200">Public supply by municipality</h2>
               <p className="mb-3 max-w-3xl text-xs text-slate-400">
                 Withdrawals are counted where the intake is, not where the water is used: a municipality with no intake
                 shows zero and is still served.
