@@ -78,7 +78,7 @@ export default function EventDetailPage() {
           <div>
             <div className="flex items-center gap-2 mb-2">
               <AlertTriangle className={`h-5 w-5 ${typeClass.split(' ')[0]}`} />
-              <h1 className="text-lg font-semibold text-slate-100 capitalize">
+              <h1 className="font-heading text-lg text-slate-100 capitalize">
                 {(event.event_type || 'Event').replace(/_/g, ' ')}
               </h1>
             </div>
@@ -163,7 +163,7 @@ export default function EventDetailPage() {
 
       {linkedAssets.length > 0 && (
         <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-          <h2 className="text-xs font-semibold uppercase tracking-widest text-slate-400 mb-3 flex items-center gap-2">
+          <h2 className="font-heading text-base text-slate-200 mb-3 flex items-center gap-2">
             <MapPin className="h-3.5 w-3.5" /> Linked Assets ({linkedAssets.length})
           </h2>
           <div className="space-y-2">

@@ -12,7 +12,9 @@ Sources (``config/hydro_inventory_sources.v1.json``):
 
 Every mapped flowline reach becomes a claim (coastline segments are excluded by reason);
 canal/ditch reaches (FType 336) are claimed as canals. A
-reach's published ``gnis_id`` is what later joins it to its named watercourse (I2).
+reach's published ``gnis_id`` is what later joins it to its named watercourse (I2). Each
+reach keeps NHD's own ``flowdir``: whether water runs in the order the line is drawn, or
+NHD does not say. Direction is never inferred here from geometry or elevation.
 Geometry is simplified and written to committed files that stay under the size budget:
 
   * ``data/geo/streams/<huc8>.geojson``   reaches, one file per HUC8
@@ -51,6 +53,9 @@ GEO_FILE_BUDGET_BYTES = 2_000_000
 PAGE = 1000
 #: NHD FType 336 CanalDitch: a built conveyance, listed as a canal rather than a stream reach.
 CANAL_FTYPES = frozenset({"336"})
+#: NHD FlowDir domain. "with_digitized" means water flows from the first vertex to the last;
+#: "uninitialized" means NHD does not say, which is not evidence of either direction.
+FLOWDIR = {0: "uninitialized", 1: "with_digitized"}
 
 
 class AcquisitionError(RuntimeError):
@@ -82,6 +87,13 @@ def _gnis(value: Any) -> str | None:
     """NHD zero-pads GNIS ids ('01609456'); GNIS does not ('1609456'). Compare the numbers."""
     text = str(value or "").strip()
     return str(int(text)) if text.isdigit() else (text or None)
+
+
+def _flowdir(props: dict[str, Any], pid: str) -> str:
+    value = props.get("flowdir")
+    if value not in FLOWDIR:
+        raise AcquisitionError(f"reach {pid}: FlowDir {value!r} is not in the NHD domain {sorted(FLOWDIR)}")
+    return FLOWDIR[value]
 
 
 def acquire(config: dict[str, Any], src_dir: Path | None) -> dict[str, Any]:
@@ -161,7 +173,7 @@ def flowline_claims(raw: dict[str, Any], source: dict[str, Any], now: str) -> tu
                             "huc8": str(p.get("reachcode") or "")[:8] or None, "ftype": ftype,
                             "flow_type": source["ftype"].get(ftype, ftype), "fcode": p.get("fcode"),
                             "lengthkm": round(float(p["lengthkm"]), 3) if p.get("lengthkm") is not None else None,
-                            "innetwork": p.get("innetwork")},
+                            "innetwork": p.get("innetwork"), "flowdir": _flowdir(p, pid)},
                 disposition="EXCLUDED" if reason else "RETAINED", exclusion_reason=reason))
             if reason:
                 excluded[reason] = excluded.get(reason, 0) + 1
@@ -300,7 +312,8 @@ def write_geometry(raw: dict[str, Any], flow_claims: list[dict[str, Any]], wb_ge
                 continue
             a = c["attributes"]
             by_huc8.setdefault(a.get("huc8") or "unknown", []).append(
-                ({"id": pid, "name": c["name_raw"], "flow_type": a["flow_type"]}, shape(f["geometry"])))
+                ({"id": pid, "name": c["name_raw"], "flow_type": a["flow_type"],
+                  "flowdir": a["flowdir"]}, shape(f["geometry"])))
     sizes = {}
     stream_dir = data_dir / "geo" / "streams"
     for huc8, feats in sorted(by_huc8.items()):

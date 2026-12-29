@@ -53,7 +53,7 @@ export default function SectorDetailPage() {
           <ArrowLeft className="h-4 w-4" />
         </Link>
         <meta.icon className={`h-5 w-5 ${meta.color}`} />
-        <h1 className="text-xl font-semibold text-slate-100">{meta.label} Infrastructure</h1>
+        <h1 className="font-heading text-xl text-slate-100">{meta.label} Infrastructure</h1>
         <span className="text-slate-400 text-sm ml-1">
           {s.total ?? sectorAssets.length} assets · {s.pct_active ?? 0}% active
         </span>

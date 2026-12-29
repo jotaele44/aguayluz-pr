@@ -51,7 +51,7 @@ export default function LiveLogsPage() {
     <div className="flex flex-col h-full">
       <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-800 flex-wrap shrink-0">
         <div>
-          <h1 className="text-lg font-semibold text-slate-100">Live Logs</h1>
+          <h1 className="font-heading text-lg text-slate-100">Live Logs</h1>
           <div className="flex items-center gap-1.5 mt-0.5">
             <span className={cn('w-1.5 h-1.5 rounded-full', connected ? 'bg-emerald-400 animate-pulse' : 'bg-red-400')} />
             <span className="text-xs text-slate-400">{connected ? 'SSE connected · refreshes every 5 s' : 'Disconnected'}</span>

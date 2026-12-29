@@ -115,7 +115,7 @@ export default function ElectricityPage() {
 
   return <article lang={locale} className="p-4 md:p-6 space-y-5 max-w-7xl mx-auto">
     <header className="flex flex-wrap gap-4 justify-between items-start">
-      <div><h1 className="text-2xl font-semibold">{t.title}</h1><p>{t.subtitle}</p></div>
+      <div><h1 className="font-heading text-2xl">{t.title}</h1><p>{t.subtitle}</p></div>
       <label>{t.language} <select className={inputStyle} value={locale} onChange={e => setLocale(e.target.value)}><option value="en">English</option><option value="es">Español</option></select></label>
     </header>
     <p role="note" className="rounded border border-amber-600 bg-amber-950/30 p-3">{t.scope}</p>
@@ -130,9 +130,9 @@ export default function ElectricityPage() {
     {data && !query.isError && <>
       <p className="text-sm break-all">{data.certification} · revision {data.revision}</p>
       {tab === 'overview' && <section className="space-y-4">
-        <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3">{[[t.plants, data.generator_claims.length], [t.artifacts, data.sources.length], [t.contradictions, data.contradictions.length]].map(([label, count]) => <div key={label} className="border border-slate-700 rounded p-4"><dt>{label}</dt><dd className="text-2xl">{count}</dd></div>)}</dl>
-        <h2 className="text-lg">{t.links}</h2><div className="flex flex-wrap gap-4">{[['/outages', t.outage], ['/hydromet', t.hydro], ['/map', t.map], ['/regulatory', t.regulatory]].map(([to, label]) => <Link key={to} className="text-cyan-300 underline" to={to}>{label}</Link>)}</div>
-        <h2 className="text-lg">{t.stages}</h2><ul className="grid sm:grid-cols-2 gap-2">{modules[locale].map(name => <li key={name}>{name}: {t.blocked}</li>)}</ul>
+        <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3">{[[t.plants, data.generator_claims.length], [t.artifacts, data.sources.length], [t.contradictions, data.contradictions.length]].map(([label, count]) => <div key={label} className="border border-slate-700 rounded p-4"><dt>{label}</dt><dd className="font-heading text-2xl">{count}</dd></div>)}</dl>
+        <h2 className="font-heading text-lg">{t.links}</h2><div className="flex flex-wrap gap-4">{[['/outages', t.outage], ['/hydromet', t.hydro], ['/map', t.map], ['/regulatory', t.regulatory]].map(([to, label]) => <Link key={to} className="text-cyan-300 underline" to={to}>{label}</Link>)}</div>
+        <h2 className="font-heading text-lg">{t.stages}</h2><ul className="grid sm:grid-cols-2 gap-2">{modules[locale].map(name => <li key={name}>{name}: {t.blocked}</li>)}</ul>
       </section>}
       {tab === 'grid' && <section className="space-y-4">
         <div className="flex flex-wrap gap-3">
@@ -146,7 +146,7 @@ export default function ElectricityPage() {
         </>}
       </section>}
       {tab === 'registry' && <ElectricityRegistry key={data.revision} locale={locale} sourceRevision={data.revision} />}
-      {tab === 'evidence' && <section className="space-y-3"><h2>{t.missing}</h2><ul>{data.gaps.map(gap => <li key={gap}>{gap}</li>)}</ul><h2>{t.contradictions}</h2><pre className="overflow-auto">{JSON.stringify(data.contradictions, null, 2)}</pre><ElectricityReviews key={data.revision} locale={locale} sourceRevision={data.revision} /></section>}
+      {tab === 'evidence' && <section className="space-y-3"><h2 className="font-heading text-base">{t.missing}</h2><ul>{data.gaps.map(gap => <li key={gap}>{gap}</li>)}</ul><h2 className="font-heading text-base">{t.contradictions}</h2><pre className="overflow-auto">{JSON.stringify(data.contradictions, null, 2)}</pre><ElectricityReviews key={data.revision} locale={locale} sourceRevision={data.revision} /></section>}
       {tab === 'sources' && <section className="space-y-5">
         <ElectricityJobs locale={locale} />
         <p>{t.sourceNote}</p>
@@ -166,7 +166,7 @@ export default function ElectricityPage() {
           <button className={buttonStyle} disabled={busy}>{busy ? t.busy : t.import}</button>
         </form>
         <div className="overflow-x-auto"><table aria-label={t.artifacts} className="w-full text-sm"><thead><tr>{[t.authority, t.retrieved, t.source, t.raw].map(h => <th className="p-2 text-left" key={h}>{h}</th>)}</tr></thead><tbody>{data.sources.map((s, i) => <tr key={i}><td className="p-2">{s.authority}</td><td>{s.retrieved_at}</td><td><a className="text-cyan-300 underline" href={s.source_url} rel="noreferrer" target="_blank">EIA</a></td><td className="break-all">{s.sha256}</td></tr>)}</tbody></table></div>
-        <h2>{t.attempts}</h2><ul>{(data.acquisition_attempts || []).map((attempt, i) => <li key={i}>{attempt.recorded_at} · {attempt.code}</li>)}</ul>
+        <h2 className="font-heading text-base">{t.attempts}</h2><ul>{(data.acquisition_attempts || []).map((attempt, i) => <li key={i}>{attempt.recorded_at} · {attempt.code}</li>)}</ul>
       </section>}
     </>}
   </article>

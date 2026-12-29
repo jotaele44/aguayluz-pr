@@ -204,7 +204,7 @@ export default function OverviewPage() {
 
       {/* Sector cards */}
       <div>
-        <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Infrastructure Sectors</h2>
+        <h2 className="font-heading text-base text-slate-200 mb-3">Infrastructure Sectors</h2>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {Object.entries(SECTOR_META).map(([key, meta]) => {
             const s = sectors?.[key] ?? {}
@@ -221,12 +221,12 @@ export default function OverviewPage() {
                 </div>
                 {untracked ? (
                   <>
-                    <p className="font-mono text-2xl font-semibold text-slate-400">—</p>
+                    <p className="font-heading text-2xl text-slate-400">—</p>
                     <p className="mt-1 text-[11px] text-slate-400">No assets tracked in this sector</p>
                   </>
                 ) : (
                   <>
-                    <p className="text-2xl font-semibold font-mono text-slate-100">{s.total ?? '–'}</p>
+                    <p className="font-heading text-2xl text-slate-100">{s.total ?? '–'}</p>
                     <p className="text-[11px] text-slate-400 font-mono mt-1">
                       {s.active ?? '–'} active · {s.pct_active ?? 0}% nominal
                     </p>

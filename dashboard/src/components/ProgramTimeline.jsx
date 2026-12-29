@@ -35,7 +35,7 @@ export default function ProgramTimeline({ items, producerId, title = "Timeline",
     <section className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(18rem,.8fr)]" aria-label="Program timeline and upcoming work">
       <div className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="flex items-center justify-between gap-4 border-b border-border p-4">
-          <div><p className="font-mono text-[10px] font-bold tracking-[0.12em] text-muted-foreground">PROGRAM ACTIVITY</p><h2 className="mt-1 text-lg font-semibold">{title}</h2></div>
+          <div><p className="font-mono text-[10px] font-bold tracking-[0.12em] text-muted-foreground">PROGRAM ACTIVITY</p><h2 className="font-heading mt-1 text-lg">{title}</h2></div>
           <CalendarClock className="h-5 w-5 text-primary" />
         </div>
         <div className="grid gap-3 border-b border-border p-4">
@@ -68,7 +68,7 @@ export default function ProgramTimeline({ items, producerId, title = "Timeline",
 
       <div className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="flex items-center justify-between gap-4 border-b border-border p-4">
-          <div><p className="font-mono text-[10px] font-bold tracking-[0.12em] text-muted-foreground">NEXT QUEUE</p><h2 className="mt-1 text-lg font-semibold">{queueTitle}</h2></div>
+          <div><p className="font-mono text-[10px] font-bold tracking-[0.12em] text-muted-foreground">NEXT QUEUE</p><h2 className="font-heading mt-1 text-lg">{queueTitle}</h2></div>
           <CircleDot className="h-5 w-5 text-primary" />
         </div>
         <div className="px-4 py-2">

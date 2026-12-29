@@ -115,6 +115,13 @@ Rules specific to this phase:
   waterbody (`GAUGE_ON_WATERBODY`, `DERIVED_TOPOLOGICAL`). A gauge's reach on the stream
   network is not computed, because that needs network navigation, not distance.
 
+- **Flow direction is NHD's, never ours.** Every reach keeps the published `flowdir`:
+  `with_digitized` (water runs from the first vertex of the line to the last) or
+  `uninitialized` (NHD does not say). Of the 17,093 reaches read, 14,047 are the first kind and
+  3,046 the second, coastline included. Nothing fills the gap from elevation or line order, and
+  a code outside the NHD domain stops the ingest. Simplifying a line keeps its first and last
+  vertices, so the order still means what NHD meant.
+
 Geometry is committed simplified (0.0003°, five decimals) in files of at most 2 MB:
 `data/geo/streams/<huc8>.geojson`, `data/geo/pr_waterbodies.geojson` and
 `data/geo/pr_watersheds.geojson`. Feature rows are split the same way, one file per type and,
@@ -271,8 +278,9 @@ not `agrees`. It also records:
 - each input file with its SHA-256: the simplified polygons, the surface receipt, the USGS
   site claims and every features file that has a placed row.
 
-Result of the 2026-12-28 re-run. Every placement state and count is the same as on
-2026-12-15; the re-run added the USGS verdicts:
+Result of the 2026-12-29 re-run, made after the NHD flow-direction rebuild changed the surface
+receipt's bytes. Every placement state and count is the same as on 2026-12-15, and every USGS
+verdict is the same as when the verdicts were added on 2026-12-28:
 
 | | Located | Agrees | Near a boundary | Differs, unresolved | Other |
 |---|---|---|---|---|---|

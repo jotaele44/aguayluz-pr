@@ -19,7 +19,7 @@ function MetricCard({ field, name, unit, data }) {
   const value = data?.measurements?.[field]
   return <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4" data-testid={`grid-metric-${field}`}>
     <p className="text-xs font-medium text-slate-400">{name}</p>
-    <p className="mt-2 text-xl font-semibold text-slate-100">{label(value)}</p>
+    <p className="mt-2 font-heading text-xl text-slate-100">{label(value)}</p>
     <p className="mt-1 text-xs text-slate-400">{value == null ? 'No qualified measurement' : unit}</p>
   </div>
 }
@@ -54,7 +54,7 @@ export default function GridStatusPage() {
       </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <article className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-          <h2 className="flex items-center gap-2 font-semibold text-slate-100"><Database className="h-4 w-4" /> Source provenance</h2>
+          <h2 className="font-heading text-base flex items-center gap-2 text-slate-100"><Database className="h-4 w-4" /> Source provenance</h2>
           <dl className="mt-4 space-y-3 text-sm">
             <div><dt className="text-slate-400">Source family</dt><dd className="text-slate-200">{data?.source?.family ?? 'Unknown'}</dd></div>
             <div><dt className="text-slate-400">Most recent source observation</dt><dd className="text-slate-200">{iso(data?.source?.observation_at)}</dd></div>
@@ -64,7 +64,7 @@ export default function GridStatusPage() {
           </dl>
         </article>
         <article className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-          <h2 className="flex items-center gap-2 font-semibold text-slate-100"><ShieldCheck className="h-4 w-4" /> Evidence gates</h2>
+          <h2 className="font-heading text-base flex items-center gap-2 text-slate-100"><ShieldCheck className="h-4 w-4" /> Evidence gates</h2>
           <ul className="mt-4 space-y-2 text-sm text-slate-300">
             {(data?.limitations ?? [
               'Source data is not available.',

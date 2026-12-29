@@ -63,7 +63,7 @@ export default function ElectricityRegistry({ locale = 'en', sourceRevision }) {
     return <label>{t[key === 'plant_id' ? 'plantId' : key]}<input className={inputStyle} type={type} step={type === 'datetime-local' ? '1' : undefined} maxLength={key === 'search' ? 100 : undefined} pattern={key === 'plant_id' ? '[1-9][0-9]*' : undefined} value={draft[key]} onChange={e => setDraft({ ...draft, [key]: e.target.value })} /></label>
   }
   return <section aria-label={t.title} className="space-y-4 min-w-0">
-    <h2 className="text-xl">{t.title}</h2><p role="note">{t.note}</p>
+    <h2 className="font-heading text-xl">{t.title}</h2><p role="note">{t.note}</p>
     <form onSubmit={apply} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <label>{t.kind}<select aria-label={t.kind} className={inputStyle} value={draft.entity_kind} onChange={e => setDraft({ ...draft, entity_kind: e.target.value })}><option value="generator">{t.generator}</option><option value="plant">{t.plant}</option></select></label>
       <label>{t.source}<select aria-label={t.source} className={inputStyle} value={draft.source_system} onChange={e => setDraft({ ...draft, source_system: e.target.value })}><option value="">{t.all}</option>{['EIA-860M', 'EIA-860', 'EIA-923'].map(s => <option key={s}>{s}</option>)}</select></label>
@@ -84,7 +84,7 @@ export default function ElectricityRegistry({ locale = 'en', sourceRevision }) {
       </tr>)}</tbody></table></div>}
       <div className="flex flex-wrap gap-2"><button className={buttonStyle} disabled={!offset} onClick={() => { setOffset(Math.max(0, offset - 20)); setEntityId(null) }}>{t.previous}</button><button className={buttonStyle} disabled={data.next_offset === null} onClick={() => { setOffset(data.next_offset); setEntityId(null) }}>{t.next}</button></div>
       {entityId && <section aria-label={t.history} className="space-y-3 min-w-0">
-        <h3 className="text-lg">{t.history}</h3><button className={buttonStyle} onClick={() => setEntityId(null)}>{t.close}</button>
+        <h3 className="font-heading text-lg">{t.history}</h3><button className={buttonStyle} onClick={() => setEntityId(null)}>{t.close}</button>
         {history.isPending && <p role="status">{t.loading}</p>}{history.isError && <p role="alert">{t.error}</p>}
         {detail && !history.isError && <>
           <p className="break-all">{detail.entity.source_system} · {detail.entity.plant_id} / {detail.entity.generator_id ?? '—'} · {detail.entity.entity_id}</p>

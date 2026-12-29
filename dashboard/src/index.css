@@ -4,8 +4,8 @@
 
 /* Semantic design tokens tuned to the cyan lighthouse artwork,
    so the shadcn primitives (button, badge, select, sheet, table, tabs) blend with
-   the hand-styled slate surfaces. Fonts use the system stack — self-contained so
-   the offline single-file export has no external dependency. */
+   the hand-styled slate surfaces. Fonts are bundled (main.jsx), so the offline
+   single-file export has no external dependency. */
 @layer base {
   :root {
     --background: 222 47% 11%;
@@ -35,7 +35,6 @@
     --chart-3: 38 90% 60%;
     --chart-4: 270 60% 65%;
     --chart-5: 340 75% 60%;
-    --font-heading: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     --font-body: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     --font-display: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
@@ -50,6 +49,36 @@
   body {
     @apply bg-background text-foreground font-body;
   }
+
+  /* Titles and big numbers (`font-heading`) take the font of the page's domain.
+     DashboardLayout sets data-display on <main> from lib/page-font.js. */
+  :root,
+  [data-display='serif'] {
+    --font-heading: 'Instrument Serif', Georgia, serif;
+    --font-heading-adjust: 0.546;
+  }
+  [data-display='mono'] {
+    --font-heading: 'JetBrains Mono', ui-monospace, monospace;
+    --font-heading-adjust: 0.5;
+  }
+  [data-display='sans'] {
+    --font-heading: var(--font-body);
+    --font-heading-adjust: none;
+  }
+
+  /* 0.546 is Inter's x-height, so the narrow serif looks as large as the text
+     around it. 400 is the only weight Instrument Serif has. */
+  .font-heading {
+    font-size-adjust: var(--font-heading-adjust);
+    font-weight: 400;
+  }
+}
+
+/* Unlayered, so it wins over the shared federation stylesheet. */
+main .fd-stat-card__value {
+  font-family: var(--font-heading);
+  font-size-adjust: var(--font-heading-adjust);
+  font-weight: 400;
 }
 
 /* Custom scrollbar */

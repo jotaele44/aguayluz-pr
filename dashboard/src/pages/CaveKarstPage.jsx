@@ -67,7 +67,7 @@ function MetricCard({ label, value, detail, icon: Icon }) {
         <Icon className="h-4 w-4" aria-hidden="true" />
         {label}
       </div>
-      <div className="mt-2 text-2xl font-semibold text-slate-100">{value}</div>
+      <div className="mt-2 font-heading text-2xl text-slate-100">{value}</div>
       {detail && <div className="mt-1 text-xs text-slate-400">{detail}</div>}
     </div>
   )
@@ -195,7 +195,7 @@ export default function CaveKarstPage() {
               <div className="grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
                 <section aria-labelledby="cave-karst-assets">
                   <div className="mb-3 flex items-center justify-between">
-                    <h2 id="cave-karst-assets" className="text-sm font-semibold text-slate-100">Pilot assets</h2>
+                    <h2 id="cave-karst-assets" className="font-heading text-base text-slate-100">Pilot assets</h2>
                     <span className="text-xs text-slate-400">{assets.length} records</span>
                   </div>
                   <div className="space-y-2">
@@ -242,7 +242,7 @@ export default function CaveKarstPage() {
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
                             <p className="text-xs uppercase tracking-wide text-slate-400">{detail.asset_id}</p>
-                            <h3 className="mt-1 text-xl font-semibold text-slate-100">{detail.canonical_name}</h3>
+                            <h3 className="font-heading mt-1 text-xl text-slate-100">{detail.canonical_name}</h3>
                             <p className="mt-1 text-sm text-slate-400">{detail.municipalities?.join(', ') || 'Municipality unknown'}</p>
                           </div>
                           <StatusBadge status={detail.current_status} />
@@ -262,7 +262,7 @@ export default function CaveKarstPage() {
 
                       <div className="grid gap-5 lg:grid-cols-2">
                         <section aria-labelledby="hydrologic-profile" className="rounded-lg border border-slate-800 bg-slate-900/70 p-5">
-                          <h3 id="hydrologic-profile" className="flex items-center gap-2 font-semibold text-slate-100">
+                          <h3 id="hydrologic-profile" className="font-heading text-base flex items-center gap-2 text-slate-100">
                             <Droplets className="h-4 w-4 text-sky-400" aria-hidden="true" /> Hydrologic profile
                           </h3>
                           <DetailList items={[
@@ -274,7 +274,7 @@ export default function CaveKarstPage() {
                         </section>
 
                         <section aria-labelledby="infrastructure-profile" className="rounded-lg border border-slate-800 bg-slate-900/70 p-5">
-                          <h3 id="infrastructure-profile" className="flex items-center gap-2 font-semibold text-slate-100">
+                          <h3 id="infrastructure-profile" className="font-heading text-base flex items-center gap-2 text-slate-100">
                             <Wrench className="h-4 w-4 text-amber-400" aria-hidden="true" /> Infrastructure
                           </h3>
                           <DetailList items={[
@@ -287,7 +287,7 @@ export default function CaveKarstPage() {
                       </div>
 
                       <section aria-labelledby="coordinate-policy" className="rounded-lg border border-slate-800 bg-slate-900/70 p-5">
-                        <h3 id="coordinate-policy" className="flex items-center gap-2 font-semibold text-slate-100">
+                        <h3 id="coordinate-policy" className="font-heading text-base flex items-center gap-2 text-slate-100">
                           <MapPinOff className="h-4 w-4 text-slate-400" aria-hidden="true" /> Coordinate disclosure
                         </h3>
                         <p className="mt-2 text-sm text-slate-300">
@@ -299,7 +299,7 @@ export default function CaveKarstPage() {
                       </section>
 
                       <section aria-labelledby="unresolved-gaps" className="rounded-lg border border-slate-800 bg-slate-900/70 p-5">
-                        <h3 id="unresolved-gaps" className="font-semibold text-slate-100">Unresolved gaps</h3>
+                        <h3 id="unresolved-gaps" className="font-heading text-base text-slate-100">Unresolved gaps</h3>
                         {detail.unresolved_gaps?.length ? (
                           <ul className="mt-3 grid gap-2 sm:grid-cols-2">
                             {detail.unresolved_gaps.map((gap) => (
@@ -314,7 +314,7 @@ export default function CaveKarstPage() {
                       </section>
 
                       <section aria-labelledby="asset-alerts" className="rounded-lg border border-slate-800 bg-slate-900/70 p-5">
-                        <h3 id="asset-alerts" className="font-semibold text-slate-100">Active alerts</h3>
+                        <h3 id="asset-alerts" className="font-heading text-base text-slate-100">Active alerts</h3>
                         {selectedAlerts.length ? (
                           <ul className="mt-3 space-y-2">
                             {selectedAlerts.map((alert) => (
@@ -334,7 +334,7 @@ export default function CaveKarstPage() {
 
                       <div className="grid gap-5 xl:grid-cols-2">
                         <section aria-labelledby="status-history" className="rounded-lg border border-slate-800 bg-slate-900/70 p-5">
-                          <h3 id="status-history" className="flex items-center gap-2 font-semibold text-slate-100">
+                          <h3 id="status-history" className="font-heading text-base flex items-center gap-2 text-slate-100">
                             <Clock3 className="h-4 w-4 text-sky-400" aria-hidden="true" /> Status history
                           </h3>
                           {historyQuery.isLoading ? <LoadingBlock label="status history" /> : (
@@ -353,7 +353,7 @@ export default function CaveKarstPage() {
                         </section>
 
                         <section aria-labelledby="graph-edges" className="rounded-lg border border-slate-800 bg-slate-900/70 p-5">
-                          <h3 id="graph-edges" className="flex items-center gap-2 font-semibold text-slate-100">
+                          <h3 id="graph-edges" className="font-heading text-base flex items-center gap-2 text-slate-100">
                             <Network className="h-4 w-4 text-violet-400" aria-hidden="true" /> Graph edges
                           </h3>
                           {edgesQuery.isLoading ? <LoadingBlock label="graph edges" /> : (
@@ -370,7 +370,7 @@ export default function CaveKarstPage() {
                       </div>
 
                       <section aria-labelledby="provenance" className="rounded-lg border border-slate-800 bg-slate-900/70 p-5">
-                        <h3 id="provenance" className="font-semibold text-slate-100">Provenance</h3>
+                        <h3 id="provenance" className="font-heading text-base text-slate-100">Provenance</h3>
                         <p className="mt-1 text-xs text-slate-400">{provenanceQuery.data?.evidence_policy}</p>
                         {provenanceQuery.isLoading ? <LoadingBlock label="provenance" /> : (
                           <ul className="mt-3 space-y-3">
