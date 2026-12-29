@@ -115,6 +115,13 @@ Rules specific to this phase:
   waterbody (`GAUGE_ON_WATERBODY`, `DERIVED_TOPOLOGICAL`). A gauge's reach on the stream
   network is not computed, because that needs network navigation, not distance.
 
+- **Flow direction is NHD's, never ours.** Every reach keeps the published `flowdir`:
+  `with_digitized` (water runs from the first vertex of the line to the last) or
+  `uninitialized` (NHD does not say). Of the 17,093 reaches read, 14,047 are the first kind and
+  3,046 the second, coastline included. Nothing fills the gap from elevation or line order, and
+  a code outside the NHD domain stops the ingest. Simplifying a line keeps its first and last
+  vertices, so the order still means what NHD meant.
+
 Geometry is committed simplified (0.0003°, five decimals) in files of at most 2 MB:
 `data/geo/streams/<huc8>.geojson`, `data/geo/pr_waterbodies.geojson` and
 `data/geo/pr_watersheds.geojson`. Feature rows are split the same way, one file per type and,

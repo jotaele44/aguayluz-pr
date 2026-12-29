@@ -75,3 +75,47 @@ def test_an_empty_flowline_feed_stops_the_run(tmp_path):
     assert run(data, src) == 1
     receipt = json.loads((data / hi.HYDRO_DIR / "ingest_surface_receipt.json").read_text())
     assert receipt["last_status"] == "FAIL" and "no features" in receipt["last_error"]
+
+
+def _streams(data):
+    return {f["properties"]["id"]: f for p in (data / "geo" / "streams").glob("*.geojson")
+            for f in json.loads(p.read_text(encoding="utf-8"))["features"]}
+
+
+def test_flow_direction_is_the_published_value_in_claims_and_geometry(tmp_path):
+    data = prepared(tmp_path)
+    assert run(data) == 0
+    claims = {c["source_feature_id"]: c["attributes"]["flowdir"]
+              for c in hi.read_claims(data / hi.HYDRO_DIR / "claims_nhd_flowlines.jsonl")}
+    assert claims["26382173"] == "with_digitized"  # Río Tallaboa, FlowDir 1
+    assert claims["26387177"] == "uninitialized"  # an irrigation pipeline, FlowDir 0
+    streams = _streams(data)
+    assert streams and all(f["properties"]["flowdir"] == claims[pid] for pid, f in streams.items())
+
+
+def test_simplified_lines_keep_the_source_vertex_order(tmp_path):
+    # "with_digitized" is only meaningful while the first and last vertices stay first and last.
+    data = prepared(tmp_path)
+    assert run(data) == 0
+    raw = {f["properties"]["permanent_identifier"]: f["geometry"]["coordinates"]
+           for p in (FIXTURES / "nhd_flow").glob("page_*.json")
+           for f in json.loads(p.read_text(encoding="utf-8"))["features"]}
+    for pid, feature in _streams(data).items():
+        line = feature["geometry"]["coordinates"]
+        assert line[0] == [round(v, ingest.DECIMALS) for v in raw[pid][0]]
+        assert line[-1] == [round(v, ingest.DECIMALS) for v in raw[pid][-1]]
+
+
+@pytest.mark.parametrize("value", [None, 2])
+def test_a_flow_direction_outside_the_nhd_domain_stops_the_run(tmp_path, value):
+    # CONSTRUCTED: a missing or unknown code must not be read as a direction.
+    src = tmp_path / "src"
+    shutil.copytree(FIXTURES, src)
+    page = src / "nhd_flow" / "page_000.json"
+    doc = json.loads(page.read_text(encoding="utf-8"))
+    doc["features"][0]["properties"]["flowdir"] = value
+    page.write_text(json.dumps(doc), encoding="utf-8")
+    data = prepared(tmp_path)
+    assert run(data, src) == 1
+    receipt = json.loads((data / hi.HYDRO_DIR / "ingest_surface_receipt.json").read_text())
+    assert "FlowDir" in receipt["last_error"]
