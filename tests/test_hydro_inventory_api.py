@@ -152,15 +152,66 @@ def test_feature_detail_carries_its_huc10_check(data_dir):
     assert gauge["state"] == "DIFFERS_UNRESOLVED" and gauge["accuracy_code"] == "S"
     assert gauge["accuracy_description"] == "Accurate to + or - 1 sec."
     assert gauge["distance_m"] < gauge["accuracy_m"]
-    # A placed feature the check does not list agrees at both resolutions and is clear of the band.
+    # A placed feature the check does not list agrees at both resolutions and is clear of the band,
+    # and the HUC10 USGS publishes for it names that placement.
     assert client().get(f"/hydro/features/{AGUIRRE}").json()["huc10_check"] == {
         "feature_id": AGUIRRE, "state": "AGREES", "band_m": plant["band_m"], "current": True,
-        "generated_at": plant["generated_at"]}
+        "generated_at": plant["generated_at"], "usgs_huc": "210100040411", "usgs_level": 10,
+        "usgs_verdict": "agrees", "usgs_distance_m": None}
 
 
 def test_features_the_inventory_does_not_place_carry_no_huc10_check(data_dir):
     assert client().get("/hydro/features/AQ:USGS_AQFR:110SCPL").json()["huc10_check"] is None
     assert client().get("/hydro/features/WELL:SDWIS:PR0003373:1312").json()["huc10_check"] is None
+
+
+def test_summary_carries_the_usgs_huc_verdicts_and_the_code_table(data_dir):
+    check = client().get("/hydro/inventory/summary").json()["huc10_check"]
+    table = check["usgs_huc_codes"]
+    assert table["evidence_tier"] == "T1" and table["matches_wbd_huc10_and_huc8"] is True
+    assert table["url"].startswith("https://api.waterdata.usgs.gov/") and len(table["byte_sha256"]) == 64
+    verdicts, cross = check["usgs_huc_verdicts"], check["usgs_huc_crosscheck"]
+    for kind, v in verdicts.items():  # one verdict per coded site
+        assert sum(v["huc10"].values()) + sum(v["huc8"].values()) + v["region_only"] == sum(cross[kind].values())
+    assert {e["code"] for e in check["usgs_retired_codes"]} >= {"2101000601", "2101000602", "2101000603"}
+
+
+def _usgs_total(check: dict, verdicts: tuple[str, ...], kind: str | None = None) -> int:
+    return sum(v[level].get(name, 0) for k, v in check["usgs_huc_verdicts"].items() if kind in (None, k)
+               for level in ("huc10", "huc8") for name in verdicts)
+
+
+def test_usgs_huc_filter_lists_the_sites_behind_each_count(data_dir):
+    check = client().get("/hydro/inventory/summary").json()["huc10_check"]
+    for value in api.USGS_HUC_FILTERS:
+        wanted = hw.USGS_HUC_DIFFERS if value == "differs" else (value,)
+        body = client().get("/hydro/features", params={"usgs_huc": value, "limit": 10000}).json()
+        assert body["total"] == _usgs_total(check, wanted) > 0 and body["huc10_check_current"] is True
+        assert all(r["usgs_huc_check"]["usgs_verdict"] in wanted for r in body["items"])
+    gauges = client().get("/hydro/features", params={"type": "gauge", "usgs_huc": "retired_code", "limit": 10000}).json()
+    assert gauges["total"] == _usgs_total(check, ("retired_code",), "gauge")
+    beyond = client().get("/hydro/features", params={"type": "well", "usgs_huc": "beyond_accuracy", "limit": 1}).json()
+    found = beyond["items"][0]["usgs_huc_check"]
+    assert found["usgs_distance_m"] > 0 and found["usgs_level"] in (8, 10) and found["usgs_huc"]
+    assert "usgs_huc_check" not in client().get("/hydro/features", params={"type": "well", "limit": 1}).json()["items"][0]
+
+
+def test_usgs_huc_filter_refuses_other_values_and_a_missing_check(data_dir):
+    assert client().get("/hydro/features", params={"usgs_huc": "neither"}).status_code == 422
+    (data_dir / "hydro" / "huc10_boundary_check.json").unlink()
+    assert client().get("/hydro/features", params={"usgs_huc": "agrees"}).status_code == 422
+
+
+def test_a_stale_check_lists_no_unlisted_site_as_agreeing(data_dir):
+    geo = data_dir / "geo" / "pr_watersheds.geojson"
+    geo.write_text(json.dumps(json.loads(geo.read_text())))
+    body = client().get("/hydro/features", params={"usgs_huc": "agrees", "limit": 10000}).json()
+    rows = json.loads((data_dir / "hydro" / "huc10_boundary_check.json").read_text())["rows"]
+    assert body["huc10_check_current"] is False
+    assert body["total"] == sum(1 for r in rows if r.get("usgs_verdict") == "agrees")
+    retired = client().get("/hydro/features", params={"usgs_huc": "retired_code", "limit": 10000}).json()
+    assert retired["total"] == sum(1 for r in rows if r.get("usgs_verdict") == "retired_code")  # rows keep theirs
+    assert client().get(f"/hydro/features/{AGUIRRE}").json()["huc10_check"]["usgs_verdict"] is None
 
 
 def test_a_changed_input_marks_the_check_stale(data_dir):

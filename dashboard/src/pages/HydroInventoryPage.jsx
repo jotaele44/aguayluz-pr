@@ -157,6 +157,46 @@ const USGS_AGREES = {
   simplified: 'agrees with the simplified placement',
   neither: 'names another HUC10',
 }
+// Verdicts on the HUC USGS publishes for a site (src/aguayluz/hydro_watershed.py USGS_HUC_VERDICTS).
+const USGS_HUC_COLUMNS = [
+  ['agrees', 'Agrees'], ['within_accuracy', 'Within accuracy'], ['beyond_accuracy', 'Beyond accuracy'],
+  ['no_accuracy', 'No accuracy published'], ['retired_code', 'Retired code'],
+]
+const USGS_HUC_SHORT = Object.fromEntries(USGS_HUC_COLUMNS.map(([k, label]) => [k, label.toLowerCase()]))
+// GET /hydro/features?usgs_huc= values, offered on the lists of the types USGS codes.
+const USGS_HUC_FILTERS = [
+  ['', 'Any USGS HUC'], ['differs', 'Differs'], ['beyond_accuracy', 'Beyond accuracy'], ['within_accuracy', 'Within accuracy'],
+  ['no_accuracy', 'No accuracy published'], ['retired_code', 'Retired code'], ['agrees', 'Agrees'],
+]
+const USGS_HUC_FILTER_TEXT = {
+  differs: 'is current but names another HUC', beyond_accuracy: 'names another HUC farther away than the coordinates’ stated accuracy',
+  within_accuracy: 'names another HUC within the coordinates’ stated accuracy', no_accuracy: 'names another HUC, with no published coordinate accuracy',
+  retired_code: 'is no longer in USGS’s own current code table', agrees: 'names the HUC the site is placed in',
+}
+const USGS_HUC_TYPES = new Set(['well', 'spring', 'gauge'])
+const metres = (m) => (m == null ? '' : m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`)
+
+// One sentence on the HUC USGS publishes for a site, as the check weighed it.
+function usgsHucSentence(check) {
+  const code = check?.usgs_huc
+  if (!code) return null
+  const { usgs_verdict: verdict, usgs_level: level } = check
+  if (verdict === undefined) { // a check written before USGS verdicts
+    return `USGS publishes HUC ${code} for this site${check.usgs_agrees ? `, which ${USGS_AGREES[check.usgs_agrees]}` : ' (HUC8 only)'}.`
+  }
+  if (level == null) return `USGS publishes only the region code ${code} for this site, which is not compared.`
+  const unit = `HUC${level} ${code.slice(0, level)}`
+  const away = `${unit} is ${metres(check.usgs_distance_m)} from this site at full resolution`
+  switch (verdict) {
+    case 'agrees': return `USGS publishes HUC ${code} for this site, which ${level === 10 && check.usgs_agrees && check.usgs_agrees !== 'neither' ? USGS_AGREES[check.usgs_agrees] : `names the HUC${level} it is placed in`}.`
+    case 'retired_code': return `USGS publishes HUC ${code} for this site, but USGS’s own current code table no longer holds ${unit}, so it is not compared. At full resolution the site lies in ${check.full_huc10s?.length ? `HUC10 ${check.full_huc10s.join(' and ')}` : 'no HUC10'}.`
+    case 'within_accuracy': return `USGS publishes HUC ${code} for this site: ${away}, within the stated ±${check.accuracy_m} m coordinate accuracy.`
+    case 'beyond_accuracy': return `USGS publishes HUC ${code} for this site: ${away}, beyond the stated ±${check.accuracy_m} m coordinate accuracy. The cause is not established.`
+    case 'no_accuracy': return `USGS publishes HUC ${code} for this site: ${away}, and the coordinates carry no published accuracy.`
+    default: return `USGS publishes HUC ${code} for this site; not checked against the current inventory.`
+  }
+}
+const usgsHucShort = (u) => `USGS HUC ${u.usgs_huc}: ${USGS_HUC_SHORT[u.usgs_verdict] ?? 'not checked'}${u.usgs_distance_m != null ? `, ${metres(u.usgs_distance_m)} away` : ''}`
 
 // What the full-resolution HUC10 check says about one feature (GET /hydro/features/{id} huc10_check).
 function Huc10Check({ check }) {
@@ -164,6 +204,7 @@ function Huc10Check({ check }) {
   const clear = check.state === 'AGREES'
   const measured = check.distance_m != null
   const fullHucs = check.full_huc10s ?? []
+  const usgsLine = usgsHucSentence(check)
   return (
     <div role="note" aria-label="HUC10 boundary check" data-testid="feature-huc10-check"
       className={cn('rounded border p-2 text-[11px]', clear ? 'border-slate-800 bg-slate-950/60 text-slate-300' : 'border-amber-500/30 bg-amber-500/10 text-amber-100/90')}>
@@ -177,13 +218,14 @@ function Huc10Check({ check }) {
             : check.accuracy_code
               ? `USGS code ${check.accuracy_code}: ${check.accuracy_description ?? ''} (no figure published)`
               : 'The source publishes no coordinate accuracy.'}</li>
-          {check.usgs_huc && <li>USGS publishes HUC {check.usgs_huc} for this site{check.usgs_agrees ? `, which ${USGS_AGREES[check.usgs_agrees]}` : ' (HUC8 only)'}.</li>}
+          {usgsLine && <li>{usgsLine}</li>}
         </ul>
       ) : clear ? (
         <p className="mt-1">Both resolutions agree, and it is farther than {check.band_m} m (and than its published coordinate accuracy) from any other HUC10.</p>
       ) : (
         <p className="mt-1">The inventory changed after the check, so this feature may be new to it.</p>
       )}
+      {!measured && usgsLine && <p className="mt-1">{usgsLine}</p>}
       {check.current === false && <p className="mt-1">Checked against an older inventory; re-run scripts/check_hydro_huc10_boundaries.py.</p>}
       <p className="mt-1 text-slate-400">Checked {String(check.generated_at ?? '').slice(0, 10)} against the full-resolution USGS WBD; simplification band {check.band_m} m. A placement check, not a flow path.</p>
     </div>
@@ -234,7 +276,7 @@ function Huc10CheckSummary({ check }) {
           </tbody>
         </table>
       </div>
-      {cross.length > 0 && (
+      {check.usgs_huc_verdicts ? <UsgsHucSummary check={check} /> : cross.length > 0 && (
         <p className="text-slate-400">USGS's own published site HUC, compared and never used to place: {cross.map(([type, c]) =>
           `${type.replace(/_/g, ' ')}s ${c.agrees_with_both ?? 0} agree with both, ${c.agrees_with_full ?? 0} with full resolution only, ${c.agrees_with_simplified ?? 0} with the simplified polygons only, ${c.agrees_with_neither ?? 0} with neither, ${c.huc8_only ?? 0} HUC8 only`).join('; ')}.</p>
       )}
@@ -244,6 +286,55 @@ function Huc10CheckSummary({ check }) {
         <p className="text-slate-400">All {check.inputs?.length ?? 0} input files match what the check read.</p>
       )}
       <p className="text-slate-400">{check.file?.path} · sha256 {String(check.file?.byte_sha256 ?? '').slice(0, 12)}… · {check.file?.rows} listed features · checked {String(check.generated_at ?? '').slice(0, 10)}. {check.statement}</p>
+    </div>
+  )
+}
+
+// The verdicts on USGS's published site HUCs, by type and level (summary huc10_check.usgs_huc_verdicts).
+function UsgsHucSummary({ check }) {
+  const verdicts = Object.entries(check.usgs_huc_verdicts ?? {})
+  const table = check.usgs_huc_codes
+  const retired = check.usgs_retired_codes ?? []
+  const levels = [['huc10', 'HUC10'], ['huc8', 'HUC8 only']]
+  const sum = (level) => verdicts.reduce((acc, [, v]) => {
+    Object.entries(v[level] ?? {}).forEach(([k, n]) => { acc[k] = (acc[k] ?? 0) + n })
+    return acc
+  }, {})
+  const rows = [...verdicts.flatMap(([type, v]) => levels.map(([level, label]) => [`${type.replace(/_/g, ' ')} · ${label}`, v[level] ?? {}])),
+    ...levels.map(([level, label]) => [`All sites · ${label}`, sum(level)])]
+  const regionOnly = verdicts.reduce((n, [, v]) => n + (v.region_only ?? 0), 0)
+  const lies = (e) => Object.entries(e.full_huc10s ?? {}).map(([h, n]) => (h === 'outside' ? `${n} outside every HUC10` : `${n} in HUC10 ${h}`)).join(', ')
+  return (
+    <div className="space-y-2" data-testid="usgs-huc-check">
+      <div className="font-medium text-slate-300">USGS-published site HUC</div>
+      <p className="text-slate-400">
+        USGS publishes a HUC for each of its sites. It is compared at the level published (HUC10, or HUC8 for an 8-digit code), checked against
+        USGS's own current code table ({table ? `sha256 ${String(table.byte_sha256 ?? '').slice(0, 12)}…, ${table.codes} codes, ${table.matches_wbd_huc10_and_huc8 ? 'the same HUC8s and HUC10s as the WBD layer' : 'not the WBD layer\'s HUCs'}` : 'not recorded'}),
+        and never used to place a feature or decide a state. A current code that names another HUC is measured as the full-resolution distance from the site to that HUC, against the coordinates' published accuracy.
+      </p>
+      <div {...scrollRegion('USGS-published HUC table')} className="overflow-x-auto">
+        <table className="w-full min-w-[720px] text-left" aria-label="USGS-published HUC check">
+          <thead className="text-[11px] uppercase tracking-wide text-slate-400">
+            <tr className="border-b border-slate-800">
+              <th className="py-2 pr-3 font-medium">Feature type · level</th>
+              {USGS_HUC_COLUMNS.map(([k, label]) => <th key={k} className="py-2 pr-3 text-right font-medium">{label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([name, c]) => (
+              <tr key={name} className="border-b border-slate-900">
+                <th scope="row" className="py-1.5 pr-3 font-medium text-slate-200">{name}</th>
+                {USGS_HUC_COLUMNS.map(([k]) => <td key={k} className="py-1.5 pr-3 text-right text-slate-300">{c[k] ?? 0}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {regionOnly > 0 && <p className="text-slate-400">{regionOnly} more sites carry only the region code, which is not compared.</p>}
+      {retired.length > 0 && (
+        <p className="text-slate-400">Retired codes, not compared: {retired.map((e) => `${e.level === 8 ? 'HUC8' : 'HUC10'} ${e.code}, ${e.sites} sites (${lies(e)})`).join('; ')}. Where those sites lie is observed at full resolution, not a crosswalk USGS publishes.</p>
+      )}
+      <p className="text-slate-400">The USGS HUC filter on Wells, Springs and Surface water → Gauges lists the sites behind each count.</p>
     </div>
   )
 }
@@ -348,8 +439,13 @@ function WellTable({ onSelect, type = 'well', label = 'Wells' }) {
   const sourceOptions = POINT_SOURCES[type] ?? null
   const [q, setQ] = useState('')
   const [source, setSource] = useState('')
+  const [usgsHuc, setUsgsHuc] = useState('')
   const [offset, setOffset] = useState(0)
-  const params = useMemo(() => ({ type, q: q || undefined, source: source || undefined, limit: PAGE, offset }), [type, q, source, offset])
+  const summaryQuery = useHydroSummary()
+  const usgsFilter = USGS_HUC_TYPES.has(type) && Boolean(summaryQuery.data?.huc10_check?.usgs_huc_verdicts)
+  const usgsParam = usgsFilter && usgsHuc ? usgsHuc : undefined
+  const params = useMemo(() => ({ type, q: q || undefined, source: source || undefined, usgs_huc: usgsParam, limit: PAGE, offset }),
+    [type, q, source, usgsParam, offset])
   const query = useHydroFeatures(params)
   const items = query.data?.items ?? []
   const total = query.data?.total ?? 0
@@ -364,6 +460,20 @@ function WellTable({ onSelect, type = 'well', label = 'Wells' }) {
         </div>
         <span className="text-[11px] text-slate-400">{total} {label.toLowerCase()}</span>
       </div>
+      {usgsFilter && (
+        <div role="group" aria-label="USGS HUC" className="mb-3 flex flex-wrap items-center gap-1">
+          <span className="mr-1 text-[11px] text-slate-400">USGS-published HUC:</span>
+          {USGS_HUC_FILTERS.map(([key, text]) => (
+            <Button key={key || 'any'} size="sm" variant="outline" aria-pressed={usgsHuc === key} onClick={() => { setUsgsHuc(key); setOffset(0) }} className={cn('h-7 border-slate-700 bg-slate-950 text-xs', usgsHuc === key ? 'border-sky-500/60 text-sky-200' : 'text-slate-400')}>{text}</Button>
+          ))}
+        </div>
+      )}
+      {usgsParam && (
+        <p role="note" data-testid="usgs-huc-filter-note" className="mb-2 text-[11px] text-slate-400">
+          {label} whose USGS-published HUC {USGS_HUC_FILTER_TEXT[usgsParam]}, from the HUC10 boundary check.
+          {query.data?.huc10_check_current === false ? ' The check is older than the inventory, so a site it does not list is not shown as agreeing.' : ''}
+        </p>
+      )}
       <PanelState isLoading={query.isLoading} isError={query.isError} errorText={`${label} unavailable: ${String(query.error?.message ?? query.error)}`} isEmpty={!items.length} emptyText={`No ${label.toLowerCase()} match.`}>
         <div {...scrollRegion("Inventory by source table")} className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-left text-xs" aria-label={label}>
@@ -383,7 +493,7 @@ function WellTable({ onSelect, type = 'well', label = 'Wells' }) {
                   </th>
                   <td className="py-1.5 pr-3 text-slate-400">{f.sources.map(sourceLabel).join(' + ')}</td>
                   <td className="py-1.5 pr-3 text-slate-300">{detailFor(f) || '—'}</td>
-                  <td className="py-1.5 pr-3 text-slate-400">{f.located === false ? 'not published by the source' : f.lat != null ? `${f.lat}, ${f.lon}` : 'polygon'}{f.huc10 ? ` · HUC10 ${f.huc10}` : ''}</td>
+                  <td className="py-1.5 pr-3 text-slate-400">{f.located === false ? 'not published by the source' : f.lat != null ? `${f.lat}, ${f.lon}` : 'polygon'}{f.huc10 ? ` · HUC10 ${f.huc10}` : ''}{f.usgs_huc_check ? ` · ${usgsHucShort(f.usgs_huc_check)}` : ''}</td>
                   {type === 'well' && <td className="py-1.5 pr-3">{f.monitoring && <Badge className={STATE_TONE[f.monitoring.state]}>{STATE_LABEL[f.monitoring.state]}</Badge>}</td>}
                 </tr>
               ))}

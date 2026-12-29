@@ -22,10 +22,14 @@ from aguayluz.hydro_watershed import (
     INVENTORY_FILES,
     NOT_CHECKED,
     SOURCE_SYSTEM,
+    USGS_HUC_DIFFERS,
+    USGS_HUC_VERDICTS,
     boundary_phrase,
     load_boundary_check,
     load_watershed_index,
     usgs_gauge_feature_id,
+    usgs_huc_level,
+    usgs_site_huc,
 )
 
 REPO = Path(__file__).resolve().parents[1]
@@ -97,6 +101,7 @@ def test_the_committed_boundary_check_is_internally_consistent():
     # The band is the largest simplified-vs-full Hausdorff distance, rounded up to 0.1 m.
     assert band == math.ceil(max(doc["hausdorff_m_by_huc10"].values()) * 10) / 10
     listed: Counter[tuple[str, str]] = Counter()
+    listed_verdicts: Counter[tuple[str, str, str]] = Counter()
     for row in doc["rows"]:
         state, distance, accuracy = row["state"], row["distance_m"], row["accuracy_m"]
         assert state in BOUNDARY_STATES
@@ -107,9 +112,25 @@ def test_the_committed_boundary_check_is_internally_consistent():
             assert settled == (state == "DIFFERS_SETTLED")
         if state == "AGREES_NEAR_BOUNDARY":
             assert distance <= max(band, accuracy or 0)
-        if state == "AGREES":  # listed only because USGS's own HUC disagrees with both
+        if state == "AGREES":  # listed only because USGS's own HUC does not agree
             # Raw distance > threshold; stored to 0.1 m, so ≥ (the threshold is on that grid).
-            assert distance >= max(band, accuracy or 0) and row["usgs_agrees"] == "neither"
+            assert distance >= max(band, accuracy or 0)
+            assert row["usgs_verdict"] in ("retired_code", *USGS_HUC_DIFFERS)
+        verdict, level, to_usgs = row["usgs_verdict"], row["usgs_level"], row["usgs_distance_m"]
+        assert verdict is None or verdict in USGS_HUC_VERDICTS
+        assert (verdict is None) == (level is None)
+        if verdict is not None:
+            assert row["usgs_huc"] and level == usgs_huc_level(row["usgs_huc"])
+            listed_verdicts[(row["feature_type"], f"huc{level}", verdict)] += 1
+        assert (to_usgs is not None) == (verdict in USGS_HUC_DIFFERS)
+        if verdict == "within_accuracy":
+            assert to_usgs <= accuracy
+        if verdict == "beyond_accuracy":
+            assert to_usgs > accuracy
+        if verdict == "no_accuracy":
+            assert accuracy is None
+        if level == 10 and verdict != "agrees":
+            assert row["usgs_agrees"] == "neither"  # the HUC10-level cross-check says the same
     by_type = doc["counts"]["by_type"]
     total: Counter[str] = Counter()
     for kind, counts in by_type.items():
@@ -118,6 +139,35 @@ def test_the_committed_boundary_check_is_internally_consistent():
             assert counts.get(state, 0) == listed[(kind, state)]
         total.update(counts)
     assert dict(total) == doc["counts"]["total"]
+    # Every USGS-coded site has one verdict: the verdicts close against the cross-check, and
+    # every verdict but agrees is listed row by row.
+    verdicts, cross = doc["usgs_huc_verdicts"], doc["usgs_huc_crosscheck"]
+    assert set(verdicts) == set(cross)
+    for kind, v in verdicts.items():
+        assert sum(v["huc10"].values()) == sum(n for k, n in cross[kind].items() if k.startswith("agrees_with_"))
+        assert sum(v["huc8"].values()) + v["region_only"] == cross[kind]["huc8_only"]
+        for level in ("huc10", "huc8"):
+            for verdict in USGS_HUC_VERDICTS[1:]:
+                assert v[level].get(verdict, 0) == listed_verdicts[(kind, level, verdict)]
+    retired = doc["usgs_retired_codes"]
+    assert sum(e["sites"] for e in retired) == sum(v[lv].get("retired_code", 0) for v in verdicts.values()
+                                                   for lv in ("huc10", "huc8"))
+    table = doc["sources"]["usgs_hydrologic_unit_codes"]
+    assert table["evidence_tier"] == "T1" and table["matches_wbd_huc10_and_huc8"] is True
+    assert table["codes_by_digits"]["10"] == len(doc["hausdorff_m_by_huc10"])
+
+
+def test_the_usgs_site_huc_is_read_from_the_claim_that_placed_the_site():
+    feature = {"lat": 18.1, "lon": -66.1, "claim_ids": ["HCL_b", "HCL_a", "HCL_gone"]}
+    claims = {
+        "HCL_a": {"claim_id": "HCL_a", "lat": 18.2, "lon": -66.2, "attributes": {"hydrologic_unit_code": "21010004"}},
+        "HCL_b": {"claim_id": "HCL_b", "lat": 18.1, "lon": -66.1, "attributes": {"hydrologic_unit_code": "210100050102"}},
+    }
+    assert usgs_site_huc(feature, claims) == "210100050102"  # the anchor claim, though not first by id
+    claims["HCL_b"]["attributes"] = {"hydrologic_unit_code": None}
+    assert usgs_site_huc(feature, claims) == "21010004"
+    assert usgs_site_huc({"lat": None, "lon": None, "claim_ids": []}, claims) is None
+    assert [usgs_huc_level(c) for c in ("210100050102", "2101000501", "21010005", "210100", "2101")] == [10, 10, 8, None, None]
 
 
 def _hydro_with_check(tmp_path: Path, rows: list[dict], **header: object) -> Path:

@@ -21,6 +21,8 @@ Those placements use simplified HUC10 polygons. :func:`load_boundary_check` read
 ``huc10_boundary_check.json``, which ``scripts/check_hydro_huc10_boundaries.py`` writes after
 re-checking every placement against the full-resolution WBD. It re-hashes each input the check
 read, so :attr:`BoundaryCheck.current` says whether the check still describes the inventory.
+:func:`usgs_site_huc` reads the HUC USGS publishes for a site, which the check compares with the
+placement and the API filters on.
 """
 from __future__ import annotations
 
@@ -60,6 +62,38 @@ BOUNDARY_STATES: tuple[str, ...] = (
 )
 #: A placed feature the ledger does not list, read while one of its inputs has changed since.
 NOT_CHECKED = "NOT_CHECKED"
+#: What the check finds when it compares the HUC USGS publishes for a site with the site's
+#: placement, at the level USGS published (HUC10, or HUC8 for an 8-digit code). ``agrees``:
+#: the code names a HUC the site is placed in. ``retired_code``: USGS's own current code
+#: table no longer holds the code, so it is not compared. Otherwise the code is current and
+#: names another HUC, and the full-resolution distance from the site to it is weighed against
+#: the coordinates' published accuracy. The USGS HUC never places a feature or decides a state.
+USGS_HUC_VERDICTS: tuple[str, ...] = ("agrees", "within_accuracy", "beyond_accuracy", "no_accuracy", "retired_code")
+#: The verdicts of a current code that names another HUC.
+USGS_HUC_DIFFERS: tuple[str, ...] = ("within_accuracy", "beyond_accuracy", "no_accuracy")
+#: ``source_key`` of the USGS monitoring-location claims, which carry ``hydrologic_unit_code``.
+USGS_SITE_SOURCE = "usgs_monitoring_locations"
+
+
+def usgs_site_huc(feature: dict[str, Any], claims: dict[str, dict[str, Any]]) -> str | None:
+    """The HUC USGS publishes for a feature's site, or ``None`` when no USGS claim carries one.
+
+    ``claims`` maps claim id to claim. The claim that supplied the feature's coordinates is
+    read first; otherwise the feature's claims in id order.
+    """
+    own = [claims[cid] for cid in sorted(feature.get("claim_ids", [])) if cid in claims]
+    own.sort(key=lambda c: (not (c.get("lat") == feature.get("lat") and c.get("lon") == feature.get("lon")),
+                            str(c.get("claim_id"))))
+    for c in own:
+        code = str((c.get("attributes") or {}).get("hydrologic_unit_code") or "")
+        if code:
+            return code
+    return None
+
+
+def usgs_huc_level(code: str) -> int | None:
+    """The level a USGS-published HUC is compared at: 10 or 8 digits, ``None`` when shorter."""
+    return 10 if len(code) >= 10 else 8 if len(code) >= 8 else None
 
 
 def usgs_gauge_feature_id(site: str) -> str:
@@ -263,6 +297,9 @@ __all__ = [
     "INVENTORY_FILES",
     "NOT_CHECKED",
     "SOURCE_SYSTEM",
+    "USGS_HUC_DIFFERS",
+    "USGS_HUC_VERDICTS",
+    "USGS_SITE_SOURCE",
     "WATERSHED_FACILITY_SECTORS",
     "BoundaryCheck",
     "InventoryFile",
@@ -276,4 +313,6 @@ __all__ = [
     "load_watershed_index",
     "resolve_data_path",
     "usgs_gauge_feature_id",
+    "usgs_huc_level",
+    "usgs_site_huc",
 ]
