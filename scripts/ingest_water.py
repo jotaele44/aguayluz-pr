@@ -12,7 +12,7 @@ OSM attributes are sparse (name/operator often null) and unverified, so rows are
 emitted with ``review_status=needs_review`` / ``evidence_tier=T3``.
 
 This MERGES into ``data/utility_assets.jsonl``: existing non-water rows (e.g. the
-power assets from ingest_power) are preserved; water/wastewater rows are replaced.
+power assets from ingest_power) and all separately owned rows are preserved; only this producer's OSM water/wastewater rows are replaced.
 Run ``ingest_power`` first, then ``ingest_water``. Source data is machine-local
 (``--src-dir`` to point at it); the materialized JSONL is committed (small, public).
 """
@@ -97,12 +97,25 @@ def _read_jsonl(path: Path) -> list[dict[str, Any]]:
 
 
 def merge(existing: list[dict[str, Any]], water: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Keep existing non-water rows; append water rows; dedup by asset_id (water wins)."""
-    kept = [r for r in existing if r.get("asset_type") not in WATER_TYPES]
-    by_id: dict[str, dict[str, Any]] = {r["asset_id"]: r for r in kept}
+    """Only replace rows owned by this producer; reject foreign or duplicate IDs."""
+    owner_types = {prefix: kind for kind, _subtype, prefix, _label in LAYERS.values()}
+
+    def owned(row: dict[str, Any]) -> bool:
+        prefix, sep, suffix = str(row.get("asset_id", "")).partition("_")
+        return bool(sep and suffix and prefix in owner_types and row.get("asset_type") == owner_types[prefix])
+
+    existing_ids = [r["asset_id"] for r in existing]
+    new_ids = [r["asset_id"] for r in water]
+    if not water or len(set(existing_ids)) != len(existing_ids) or len(set(new_ids)) != len(new_ids):
+        raise ValueError("empty water candidate or duplicate asset IDs")
+    if not all(owned(r) for r in water):
+        raise ValueError("OSM producer cannot replace foreign asset identities")
+    kept = {r["asset_id"]: r for r in existing if not owned(r)}
+    if kept.keys() & set(new_ids):
+        raise ValueError("OSM candidate would overwrite a separately owned identity")
     for r in water:
-        by_id[r["asset_id"]] = r
-    return list(by_id.values())
+        kept[r["asset_id"]] = r
+    return list(kept.values())
 
 
 def main() -> int:
