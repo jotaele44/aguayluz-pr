@@ -175,6 +175,54 @@ const USGS_HUC_FILTER_TEXT = {
 }
 const USGS_HUC_TYPES = new Set(['well', 'spring', 'gauge'])
 const metres = (m) => (m == null ? '' : m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`)
+// How a waterbody's or reservoir's source polygon divides among the full-resolution HUC10s
+// (src/aguayluz/hydro_watershed.py POLYGON_OVERLAP_VERDICTS).
+const OVERLAP_COLUMNS = [
+  ['one_huc10', 'Wholly in one HUC10'], ['spans_point_majority', 'Spans, point’s HUC10 holds most'],
+  ['spans_point_minority', 'Spans, point’s HUC10 holds less'], ['outside_huc10s', 'Outside every HUC10'],
+]
+// GET /hydro/features?overlap= values, offered on the waterbody and reservoir lists.
+const OVERLAP_FILTERS = [
+  ['', 'Any overlap'], ['spans', 'Spans two or more HUC10s'], ['spans_point_minority', 'Point’s HUC10 holds less'],
+  ['one_huc10', 'Wholly in one HUC10'],
+]
+const OVERLAP_FILTER_TEXT = {
+  spans: 'whose source polygon spans two or more HUC10s',
+  spans_point_minority: 'whose source polygon has less of its area in the HUC10 its point was placed in than in another',
+  one_huc10: 'whose source polygon lies wholly in the HUC10 its point was placed in',
+}
+const OVERLAP_TYPES = new Set(['waterbody', 'reservoir'])
+// Ledger key of the frozen polygons, and the location_source of the features placed from them.
+const POLYGON_SOURCE_LABEL = { nhd_waterbodies: 'NHD', nwi_waterbodies: 'NWI' }
+const POLYGON_LOCATION_SOURCE = { usgs_nhd_waterbodies: 'NHD', usfws_nwi: 'NWI' }
+const percent = (share) => `${+(share * 100).toFixed(2)}%`
+const andList = (parts) => (parts.length > 2 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts.join(' and '))
+
+// One sentence on how the feature's source polygon divides among the HUC10s, as the check measured it.
+function overlapSentence(check, feature) {
+  if (!OVERLAP_TYPES.has(feature?.feature_type)) return null
+  const src = POLYGON_SOURCE_LABEL[check.polygon_source] ?? POLYGON_LOCATION_SOURCE[feature.location_source]
+  if (!src) return `Placed from a point${feature.location_source ? ` (${sourceLabel(feature.location_source)})` : ''}, with no source polygon to measure by area.`
+  const shares = check.area_shares ?? []
+  const own = check.full_huc10s ?? (feature.huc10 ? [feature.huc10] : [])
+  const outside = check.outside_share ? `, with ${percent(check.outside_share)} of it outside every HUC10` : ''
+  const reach = check.outside_reach_m != null && own.length ? `, reaching ${metres(check.outside_reach_m)} beyond HUC10 ${own.join(' and ')}` : ''
+  switch (check.overlap) {
+    case 'one_huc10': return `Its ${src} polygon lies wholly in HUC10 ${shares[0]?.[0] ?? own[0] ?? ''}${outside}${reach}.`
+    case 'spans_point_majority':
+    case 'spans_point_minority': {
+      const parts = shares.map(([h, share]) => `${h} (${percent(share)}${own.includes(h) ? ', holding its point' : ''})`)
+      const minority = check.overlap === 'spans_point_minority'
+        ? ' The HUC10 its point was placed in holds less of its area than another; the area is evidence and does not change the placement.' : ''
+      return `Its ${src} polygon spans HUC10s ${andList(parts)}${outside}${reach}.${minority}`
+    }
+    case 'outside_huc10s': return `Its ${src} polygon lies outside every HUC10.`
+    default: return `Its ${src} polygon was not measured by area against the current inventory.`
+  }
+}
+const overlapShort = (o) => (o.overlap === 'one_huc10' ? 'polygon wholly in one HUC10'
+  : o.overlap === 'outside_huc10s' ? 'polygon outside every HUC10'
+    : o.overlap ? `polygon spans ${(o.area_shares ?? []).map(([h, share]) => `${h} ${percent(share)}`).join(', ')}` : 'polygon not checked')
 
 // One sentence on the HUC USGS publishes for a site, as the check weighed it.
 function usgsHucSentence(check) {
@@ -199,12 +247,13 @@ function usgsHucSentence(check) {
 const usgsHucShort = (u) => `USGS HUC ${u.usgs_huc}: ${USGS_HUC_SHORT[u.usgs_verdict] ?? 'not checked'}${u.usgs_distance_m != null ? `, ${metres(u.usgs_distance_m)} away` : ''}`
 
 // What the full-resolution HUC10 check says about one feature (GET /hydro/features/{id} huc10_check).
-function Huc10Check({ check }) {
+function Huc10Check({ check, feature }) {
   if (!check) return null
   const clear = check.state === 'AGREES'
   const measured = check.distance_m != null
   const fullHucs = check.full_huc10s ?? []
   const usgsLine = usgsHucSentence(check)
+  const overlapLine = overlapSentence(check, feature)
   return (
     <div role="note" aria-label="HUC10 boundary check" data-testid="feature-huc10-check"
       className={cn('rounded border p-2 text-[11px]', clear ? 'border-slate-800 bg-slate-950/60 text-slate-300' : 'border-amber-500/30 bg-amber-500/10 text-amber-100/90')}>
@@ -219,6 +268,7 @@ function Huc10Check({ check }) {
               ? `USGS code ${check.accuracy_code}: ${check.accuracy_description ?? ''} (no figure published)`
               : 'The source publishes no coordinate accuracy.'}</li>
           {usgsLine && <li>{usgsLine}</li>}
+          {overlapLine && <li data-testid="feature-overlap">{overlapLine}</li>}
         </ul>
       ) : clear ? (
         <p className="mt-1">Both resolutions agree, and it is farther than {check.band_m} m (and than its published coordinate accuracy) from any other HUC10.</p>
@@ -226,6 +276,7 @@ function Huc10Check({ check }) {
         <p className="mt-1">The inventory changed after the check, so this feature may be new to it.</p>
       )}
       {!measured && usgsLine && <p className="mt-1">{usgsLine}</p>}
+      {!measured && overlapLine && <p className="mt-1" data-testid="feature-overlap">{overlapLine}</p>}
       {check.current === false && <p className="mt-1">Checked against an older inventory; re-run scripts/check_hydro_huc10_boundaries.py.</p>}
       <p className="mt-1 text-slate-400">Checked {String(check.generated_at ?? '').slice(0, 10)} against the full-resolution USGS WBD; simplification band {check.band_m} m. A placement check, not a flow path.</p>
     </div>
@@ -276,6 +327,7 @@ function Huc10CheckSummary({ check }) {
           </tbody>
         </table>
       </div>
+      {Object.keys(check.polygon_overlap ?? {}).length > 0 && <PolygonOverlapSummary check={check} />}
       {check.usgs_huc_verdicts ? <UsgsHucSummary check={check} /> : cross.length > 0 && (
         <p className="text-slate-400">USGS's own published site HUC, compared and never used to place: {cross.map(([type, c]) =>
           `${type.replace(/_/g, ' ')}s ${c.agrees_with_both ?? 0} agree with both, ${c.agrees_with_full ?? 0} with full resolution only, ${c.agrees_with_simplified ?? 0} with the simplified polygons only, ${c.agrees_with_neither ?? 0} with neither, ${c.huc8_only ?? 0} HUC8 only`).join('; ')}.</p>
@@ -286,6 +338,59 @@ function Huc10CheckSummary({ check }) {
         <p className="text-slate-400">All {check.inputs?.length ?? 0} input files match what the check read.</p>
       )}
       <p className="text-slate-400">{check.file?.path} · sha256 {String(check.file?.byte_sha256 ?? '').slice(0, 12)}… · {check.file?.rows} listed features · checked {String(check.generated_at ?? '').slice(0, 10)}. {check.statement}</p>
+    </div>
+  )
+}
+
+// How the waterbodies' and reservoirs' source polygons divide among the HUC10s (summary huc10_check.polygon_overlap).
+function PolygonOverlapSummary({ check }) {
+  const byType = Object.entries(check.polygon_overlap ?? {})
+  const nhd = check.polygon_sources?.nhd_waterbodies
+  const nwi = check.polygon_sources?.nwi_waterbodies
+  const all = byType.reduce((acc, [, o]) => {
+    acc.polygon += o.polygon ?? 0
+    acc.point_only += o.point_only ?? 0
+    acc.slivers_below_floor += o.slivers_below_floor ?? 0
+    Object.entries(o.verdicts ?? {}).forEach(([k, n]) => { acc.verdicts[k] = (acc.verdicts[k] ?? 0) + n })
+    return acc
+  }, { polygon: 0, point_only: 0, slivers_below_floor: 0, verdicts: {} })
+  const pages = (source) => `${source.pages?.length ?? 0} pages (first sha256 ${String(source.pages?.[0]?.byte_sha256 ?? '').slice(0, 12)}…), ${source.polygons} polygons`
+  return (
+    <div className="space-y-2" data-testid="polygon-overlap-check">
+      <div className="font-medium text-slate-300">Polygon overlap</div>
+      <p className="text-slate-400">
+        Waterbodies and reservoirs placed from an NHD or NWI polygon were placed by one representative point. Each full-resolution source polygon is
+        intersected with every full-resolution HUC10, a share counting from {check.polygon_area_floor_m2} m². The area is evidence and never changes a placement or a state.
+      </p>
+      <p className="text-slate-400">
+        {nhd && `NHD waterbodies: ${pages(nhd)}, ${nhd.matches_surface_receipt ? 'the bytes the surface receipt pinned' : 'not the pinned pages'}. `}
+        {nwi && `NWI ponds and lakes (${nwi.where}): ${pages(nwi)}. ${nwi.identity ?? ''} `}
+        Every claim's point is reproduced from its polygon.
+      </p>
+      <div {...scrollRegion('Polygon overlap table')} className="overflow-x-auto">
+        <table className="w-full min-w-[720px] text-left" aria-label="Polygon overlap">
+          <thead className="text-[11px] uppercase tracking-wide text-slate-400">
+            <tr className="border-b border-slate-800">
+              <th className="py-2 pr-3 font-medium">Feature type</th><th className="py-2 pr-3 text-right font-medium">Polygons</th>
+              <th className="py-2 pr-3 text-right font-medium">Placed from a point</th>
+              {OVERLAP_COLUMNS.map(([k, label]) => <th key={k} className="py-2 pr-3 text-right font-medium">{label}</th>)}
+              <th className="py-2 pr-3 text-right font-medium">Slivers under {check.polygon_area_floor_m2} m²</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...byType, ['all', all]].map(([type, o]) => (
+              <tr key={type} className="border-b border-slate-900">
+                <th scope="row" className="py-1.5 pr-3 font-medium text-slate-200">{type === 'all' ? 'All waterbodies and reservoirs' : type.replace(/_/g, ' ')}</th>
+                <td className="py-1.5 pr-3 text-right text-slate-300">{o.polygon ?? 0}</td>
+                <td className="py-1.5 pr-3 text-right text-slate-300">{o.point_only ?? 0}</td>
+                {OVERLAP_COLUMNS.map(([k]) => <td key={k} className="py-1.5 pr-3 text-right text-slate-300">{o.verdicts?.[k] ?? 0}</td>)}
+                <td className="py-1.5 pr-3 text-right text-slate-300">{o.slivers_below_floor ?? 0}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-slate-400">The HUC10 overlap filter on Surface water → Waterbodies and Reservoirs lists the features behind each count.</p>
     </div>
   )
 }
@@ -357,7 +462,7 @@ function FeatureDetail({ id, onClose }) {
               {data.feature.monitoring && <Badge className={cn('mt-1', STATE_TONE[data.feature.monitoring.state])}>{STATE_LABEL[data.feature.monitoring.state]}{data.feature.monitoring.last_observed_date ? ` · ${data.feature.monitoring.last_observed_date}` : ''}</Badge>}
               {data.feature.feature_type === 'aquifer' && <p className="mt-1 text-[11px] text-slate-400">Wells: {data.member_wells.authoritative} assigned by a USGS aquifer code, {data.member_wells.polygon_only} only inside the mapped outline.</p>}
             </div>
-            <Huc10Check check={data.huc10_check} />
+            <Huc10Check check={data.huc10_check} feature={data.feature} />
             <div>
               <div className="mb-1 font-medium text-slate-300">What each source says ({data.claims.length})</div>
               <ul className="space-y-1">
@@ -440,12 +545,15 @@ function WellTable({ onSelect, type = 'well', label = 'Wells' }) {
   const [q, setQ] = useState('')
   const [source, setSource] = useState('')
   const [usgsHuc, setUsgsHuc] = useState('')
+  const [overlap, setOverlap] = useState('')
   const [offset, setOffset] = useState(0)
   const summaryQuery = useHydroSummary()
   const usgsFilter = USGS_HUC_TYPES.has(type) && Boolean(summaryQuery.data?.huc10_check?.usgs_huc_verdicts)
   const usgsParam = usgsFilter && usgsHuc ? usgsHuc : undefined
-  const params = useMemo(() => ({ type, q: q || undefined, source: source || undefined, usgs_huc: usgsParam, limit: PAGE, offset }),
-    [type, q, source, usgsParam, offset])
+  const overlapFilter = OVERLAP_TYPES.has(type) && Object.keys(summaryQuery.data?.huc10_check?.polygon_overlap ?? {}).length > 0
+  const overlapParam = overlapFilter && overlap ? overlap : undefined
+  const params = useMemo(() => ({ type, q: q || undefined, source: source || undefined, usgs_huc: usgsParam, overlap: overlapParam, limit: PAGE, offset }),
+    [type, q, source, usgsParam, overlapParam, offset])
   const query = useHydroFeatures(params)
   const items = query.data?.items ?? []
   const total = query.data?.total ?? 0
@@ -467,6 +575,20 @@ function WellTable({ onSelect, type = 'well', label = 'Wells' }) {
             <Button key={key || 'any'} size="sm" variant="outline" aria-pressed={usgsHuc === key} onClick={() => { setUsgsHuc(key); setOffset(0) }} className={cn('h-7 border-slate-700 bg-slate-950 text-xs', usgsHuc === key ? 'border-sky-500/60 text-sky-200' : 'text-slate-400')}>{text}</Button>
           ))}
         </div>
+      )}
+      {overlapFilter && (
+        <div role="group" aria-label="HUC10 overlap" className="mb-3 flex flex-wrap items-center gap-1">
+          <span className="mr-1 text-[11px] text-slate-400">Source polygon by HUC10:</span>
+          {OVERLAP_FILTERS.map(([key, text]) => (
+            <Button key={key || 'any'} size="sm" variant="outline" aria-pressed={overlap === key} onClick={() => { setOverlap(key); setOffset(0) }} className={cn('h-7 border-slate-700 bg-slate-950 text-xs', overlap === key ? 'border-sky-500/60 text-sky-200' : 'text-slate-400')}>{text}</Button>
+          ))}
+        </div>
+      )}
+      {overlapParam && (
+        <p role="note" data-testid="overlap-filter-note" className="mb-2 text-[11px] text-slate-400">
+          {label} {OVERLAP_FILTER_TEXT[overlapParam]}, from the HUC10 boundary check. Features placed from a point have no polygon and are not listed.
+          {query.data?.huc10_check_current === false ? ' The check is older than the inventory, so a polygon it does not list is not shown as wholly in one HUC10.' : ''}
+        </p>
       )}
       {usgsParam && (
         <p role="note" data-testid="usgs-huc-filter-note" className="mb-2 text-[11px] text-slate-400">
@@ -493,7 +615,7 @@ function WellTable({ onSelect, type = 'well', label = 'Wells' }) {
                   </th>
                   <td className="py-1.5 pr-3 text-slate-400">{f.sources.map(sourceLabel).join(' + ')}</td>
                   <td className="py-1.5 pr-3 text-slate-300">{detailFor(f) || '—'}</td>
-                  <td className="py-1.5 pr-3 text-slate-400">{f.located === false ? 'not published by the source' : f.lat != null ? `${f.lat}, ${f.lon}` : 'polygon'}{f.huc10 ? ` · HUC10 ${f.huc10}` : ''}{f.usgs_huc_check ? ` · ${usgsHucShort(f.usgs_huc_check)}` : ''}</td>
+                  <td className="py-1.5 pr-3 text-slate-400">{f.located === false ? 'not published by the source' : f.lat != null ? `${f.lat}, ${f.lon}` : 'polygon'}{f.huc10 ? ` · HUC10 ${f.huc10}` : ''}{f.usgs_huc_check ? ` · ${usgsHucShort(f.usgs_huc_check)}` : ''}{f.overlap_check ? ` · ${overlapShort(f.overlap_check)}` : ''}</td>
                   {type === 'well' && <td className="py-1.5 pr-3">{f.monitoring && <Badge className={STATE_TONE[f.monitoring.state]}>{STATE_LABEL[f.monitoring.state]}</Badge>}</td>}
                 </tr>
               ))}

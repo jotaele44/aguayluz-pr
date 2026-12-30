@@ -21,12 +21,16 @@ from aguayluz.hydro_watershed import (
     BOUNDARY_STATES,
     INVENTORY_FILES,
     NOT_CHECKED,
+    OVERLAP_TYPES,
+    POLYGON_OVERLAP_VERDICTS,
+    POLYGON_SOURCES,
     SOURCE_SYSTEM,
     USGS_HUC_DIFFERS,
     USGS_HUC_VERDICTS,
     boundary_phrase,
     load_boundary_check,
     load_watershed_index,
+    polygon_source,
     usgs_gauge_feature_id,
     usgs_huc_level,
     usgs_site_huc,
@@ -112,10 +116,11 @@ def test_the_committed_boundary_check_is_internally_consistent():
             assert settled == (state == "DIFFERS_SETTLED")
         if state == "AGREES_NEAR_BOUNDARY":
             assert distance <= max(band, accuracy or 0)
-        if state == "AGREES":  # listed only because USGS's own HUC does not agree
+        if state == "AGREES":  # listed only because USGS's own HUC or the polygon's area says more
             # Raw distance > threshold; stored to 0.1 m, so ≥ (the threshold is on that grid).
             assert distance >= max(band, accuracy or 0)
-            assert row["usgs_verdict"] in ("retired_code", *USGS_HUC_DIFFERS)
+            spans = row.get("overlap") not in (None, "one_huc10") or bool(row.get("outside_share"))
+            assert row["usgs_verdict"] in ("retired_code", *USGS_HUC_DIFFERS) or spans
         verdict, level, to_usgs = row["usgs_verdict"], row["usgs_level"], row["usgs_distance_m"]
         assert verdict is None or verdict in USGS_HUC_VERDICTS
         assert (verdict is None) == (level is None)
@@ -155,6 +160,56 @@ def test_the_committed_boundary_check_is_internally_consistent():
     table = doc["sources"]["usgs_hydrologic_unit_codes"]
     assert table["evidence_tier"] == "T1" and table["matches_wbd_huc10_and_huc8"] is True
     assert table["codes_by_digits"]["10"] == len(doc["hausdorff_m_by_huc10"])
+
+
+def test_the_committed_polygon_overlap_closes_and_every_row_agrees_with_its_shares():
+    doc = json.loads((COMMITTED / BOUNDARY_CHECK_FILE).read_text())
+    overlap, floor = doc["polygon_overlap"], doc["polygon_area_floor_m2"]
+    assert set(overlap) == set(OVERLAP_TYPES) and floor == 0.01
+    listed: Counter[tuple[str, str]] = Counter()
+    for row in doc["rows"]:
+        if "overlap" not in row:
+            continue
+        verdict, shares, own = row["overlap"], row["area_shares"], set(row["full_huc10s"])
+        assert row["feature_type"] in OVERLAP_TYPES and row["polygon_source"] in POLYGON_SOURCES.values()
+        assert verdict in POLYGON_OVERLAP_VERDICTS and row["area_m2"] > 0
+        listed[(row["feature_type"], verdict)] += 1
+        assert abs(sum(s for _, s in shares) + row["outside_share"] - 1) < 1e-3  # 4-dp shares
+        assert [s for _, s in shares] == sorted((s for _, s in shares), reverse=True)
+        if verdict == "one_huc10":
+            assert len(shares) == 1 and shares[0][0] in own
+        elif verdict == "outside_huc10s":
+            assert shares == [] and row["outside_share"] == 1.0
+        else:
+            point_holds_most = shares[0][0] in own
+            assert point_holds_most == (verdict == "spans_point_majority")
+        if verdict.startswith("spans"):
+            assert len(shares) >= 2 and row["outside_reach_m"] is not None
+    for kind, o in overlap.items():
+        assert o["polygon"] + o["point_only"] == doc["counts"]["by_type"][kind]["located"]
+        assert sum(o["verdicts"].values()) == o["polygon"]
+        for verdict in POLYGON_OVERLAP_VERDICTS[1:]:  # every verdict but one_huc10 is listed row by row
+            assert o["verdicts"].get(verdict, 0) == listed[(kind, verdict)]
+    for key in POLYGON_SOURCES.values():
+        source = doc["sources"][key]
+        assert source["evidence_tier"] == "T1" and source["polygons"] == source["claims"] == source["points_reproduced"]
+        assert source["features_checked"] + source["claims_without_feature"] == source["polygons"]
+        assert all(len(p["byte_sha256"]) == 64 for p in source["pages"])
+    assert doc["sources"]["nhd_waterbodies"]["matches_surface_receipt"] is True
+    receipt = json.loads((COMMITTED / "ingest_surface_receipt.json").read_text())
+    pins = [m["byte_sha256"] for m in receipt["manifestations"] if m["source_key"] == "usgs_nhd_waterbodies"]
+    assert [p["byte_sha256"] for p in doc["sources"]["nhd_waterbodies"]["pages"]] == pins
+    polygon_features = sum(doc["sources"][k]["features_checked"] for k in POLYGON_SOURCES.values())
+    assert polygon_features == sum(o["polygon"] for o in overlap.values())
+
+
+def test_polygon_source_names_the_polygons_a_feature_was_placed_from():
+    pond = {"feature_type": "waterbody", "lat": 18.0, "location_source": "usfws_nwi"}
+    assert polygon_source(pond) == "nwi_waterbodies"
+    assert polygon_source({**pond, "feature_type": "reservoir", "location_source": "usgs_nhd_waterbodies"}) == "nhd_waterbodies"
+    assert polygon_source({**pond, "location_source": "usgs_gnis_names"}) is None  # placed from a point
+    assert polygon_source({**pond, "lat": None}) is None  # not located
+    assert polygon_source({**pond, "feature_type": "wetland"}) is None  # wetlands are never placed in a HUC10
 
 
 def test_the_usgs_site_huc_is_read_from_the_claim_that_placed_the_site():

@@ -259,6 +259,10 @@ How it works:
   unless that table holds the same 6 HUC8s and 29 HUC10s as the WBD layer, or if the page
   returned fewer codes than USGS says matched. See
   [USGS-published site HUCs](#usgs-published-site-hucs).
+- **Polygons are also measured by area.** A waterbody or reservoir placed from an NHD or NWI
+  polygon was placed by one point, so the check also intersects the full-resolution polygon
+  with every HUC10. The area never changes a placement or a state. See
+  [Polygon features by overlap](#polygon-features-by-overlap).
 
 | State | Meaning |
 |---|---|
@@ -268,19 +272,23 @@ How it works:
 | `DIFFERS_UNRESOLVED` | The resolutions differ, and the accuracy is unpublished or not finer than the distance |
 | `ON_SHARED_EDGE`, `FULL_ONLY`, `SIMPLIFIED_ONLY`, `OUTSIDE_BOTH` | Inside two full-resolution polygons, placed by one resolution only, or by neither |
 
-The ledger lists every feature that is not `AGREES`, plus every site whose USGS HUC verdict is
-not `agrees`. It also records:
+The ledger lists every feature that is not `AGREES`, every site whose USGS HUC verdict is not
+`agrees`, and every polygon that is not wholly in one HUC10. It also records:
 
 - the counts per type and state;
 - the USGS verdict counts per type and level, which close against the sites USGS coded;
 - each retired code and where its sites lie;
-- the three frozen sources: the WBD layer, USGS's accuracy codes and USGS's hydrologic-unit codes;
+- the polygon-overlap counts per type, which close against the located waterbodies and
+  reservoirs;
+- the five frozen sources: the WBD layer, USGS's accuracy codes, USGS's hydrologic-unit codes,
+  the NHD waterbody pages and the NWI pond and lake pages;
 - each input file with its SHA-256: the simplified polygons, the surface receipt, the USGS
-  site claims and every features file that has a placed row.
+  site claims, the NHD waterbody and NWI claims, and every features file that has a placed row
+  (19 files).
 
-Result of the 2026-12-29 re-run, made after the NHD flow-direction rebuild changed the surface
-receipt's bytes. Every placement state and count is the same as on 2026-12-15, and every USGS
-verdict is the same as when the verdicts were added on 2026-12-28:
+Result of the 2026-12-30 re-run, which added the polygon overlap. Every placement state and
+count is the same as on 2026-12-15, and every USGS verdict is the same as when the verdicts were
+added on 2026-12-28:
 
 | | Located | Agrees | Near a boundary | Differs, unresolved | Other |
 |---|---|---|---|---|---|
@@ -361,6 +369,79 @@ Two wells carry only the region code `2101`. The counts close against the HUC10 
   - **Older boundaries.** The 1:250,000 USGS hydrologic-unit dataset stops at 22.9°N and does
     not cover Puerto Rico.
 
+### Polygon features by overlap
+
+Waterbodies and reservoirs from NHD or NWI were placed by their polygon's
+`representative_point()` (`scripts/ingest_hydro_nhd.py`, `scripts/ingest_hydro_wetlands.py`).
+The check also measures the polygon itself: how much of its area lies in each full-resolution
+HUC10. The area is evidence. It never changes a placement, a state, an alert note or an edge.
+
+The polygons come from two sources, each with its own identity test:
+
+- **NHD waterbodies.** `usgs_nhd_waterbodies` is fetched page by page, as the NHD ingest
+  fetches it. The check fails unless the page hashes, in order, equal the five pins in
+  `data/hydro/ingest_surface_receipt.json` (9.6 MB).
+- **NWI ponds and lakes.** `usfws_nwi` is queried with its configured URL narrowed to
+  `WETLAND_TYPE IN ('Freshwater Pond','Lake')`, the types the config maps to `waterbody`: four
+  pages, 2.4 MB. The receipt pins only the full NWI query (37 pages, about 194 MB), not this
+  narrow one, so these pages are frozen by their own SHA-256.
+- **For both:**
+  - The check fails unless the polygon ids equal the claims' ids exactly: 3,869 NHD and 1,673 NWI.
+  - It also fails unless every claim's point is reproduced from its polygon by
+    `representative_point()` at the claims' 6-decimal rounding. For NWI the point is taken
+    after `buffer(0)` where the polygon is invalid, as its ingest did.
+  - Three NHD polygons intersect themselves. They are repaired with `make_valid` for the area,
+    which keeps all of it; `buffer(0)` can drop a lobe.
+- **Only full-resolution geometry.** The committed simplified waterbody polygons differ from the
+  full ones by a median of 17.9 m and up to 53.5 m. That is more than their stated 0.0003°, so they
+  are not used.
+
+| Verdict | Meaning |
+|---|---|
+| `one_huc10` | One HUC10 holds all of the polygon, and it is the HUC10 its point was placed in |
+| `spans_point_majority` | Two or more HUC10s hold some of it, and the point's HUC10 holds the most |
+| `spans_point_minority` | The point's HUC10 does not hold the most |
+| `outside_huc10s` | No HUC10 holds any of it |
+
+How the area is measured:
+
+- A share counts only from 0.01 m², below what the claims' 6-decimal coordinates (about 0.1 m)
+  can resolve. Smaller intersections are counted as slivers.
+- Area is measured on the same local projection as the distances.
+- `outside_reach_m` is how far the polygon's farthest vertex beyond the point's HUC10 lies from
+  that HUC10.
+- A listed polygon's row carries `overlap`, `area_shares`, `outside_share`, `outside_reach_m`,
+  `area_m2` and `polygon_source`.
+- `polygon_overlap` holds the counts per type. The check fails unless polygons plus point-placed
+  features equal the located count, and the verdicts sum to the polygons.
+
+Result of the 2026-12-30 run:
+
+| | Located | Polygons | Placed from a point | Wholly in one HUC10 | Spans, point's HUC10 holds most | Point's HUC10 holds less | Outside every HUC10 |
+|---|---|---|---|---|---|---|---|
+| Waterbodies | 4,949 | 4,889 (3,216 NHD, 1,673 NWI) | 60 | 4,767 | 122 | 0 | 0 |
+| Reservoirs | 806 | 653 (NHD) | 153 | 644 | 9 | 0 | 0 |
+
+- **The area agrees with the point for every polygon.** No polygon has its point in the HUC10
+  that holds less of it. None lies outside every HUC10, and none has any area outside one.
+- **The spans are slivers.** 131 polygons reach into a second HUC10:
+  - The farthest vertex beyond the point's HUC10 is a median of 0.1 m from it (90th percentile
+    4.0 m, maximum 23.6 m). Every one is inside the 41.9 m band.
+  - The second HUC10 holds a median of 0.01 % of the area.
+  - One more polygon, `WATERBODY:GNIS:1610095`, touches a second HUC10 by less than 0.01 m² and
+    is counted as a sliver.
+- **The 11 polygon features that differ.** 11 waterbodies and reservoirs are
+  `DIFFERS_UNRESOLVED` by their point. They are one unnamed NHD swamp/marsh,
+  `WATERBODY:NHD:26388753`, and five pairs. Each pair is an NHD reservoir and an NWI pond with
+  the same representative point and the same area to 0.1 m². The inventory keeps each pair as two
+  features, and three of the five are joined by a `CANDIDATE_SAME_FEATURE` link. For all 11, the
+  HUC10 the full-resolution layer places the point in holds most of the area:
+  - 6 lie wholly in it;
+  - 5 span, with 52.6–99.93 % in it.
+
+  The area favours the full-resolution placement over the simplified one. The state stays
+  point-based: this is reported, not applied.
+
 Where it is shown:
 
 - The **Hydro Inventory** feature detail has a "HUC10 boundary check" note giving:
@@ -369,16 +450,22 @@ Where it is shown:
   - the distance;
   - the accuracy, or that none is published;
   - USGS's HUC and its verdict: the distance against the stated accuracy, or for a retired
-    code, where the site lies.
+    code, where the site lies;
+  - for a waterbody or reservoir, how its NHD or NWI polygon divides among the HUC10s, or that
+    it was placed from a point and has no polygon to measure.
 - **Sources & coverage** shows:
   - the source hash and pin match;
   - the band;
   - the counts;
+  - the polygon-overlap counts by type, with both polygon sources' page hashes;
   - the USGS verdicts by type and level, with the code table's hash and the retired codes;
   - any input that changed since the check.
 - A **USGS HUC filter** on the Wells, Springs and Gauges lists, from
   `GET /hydro/features?usgs_huc=`, lists the sites behind each verdict count. Its options are
   Differs, Beyond accuracy, Within accuracy, No accuracy published, Retired code and Agrees.
+- A **HUC10 overlap filter** on the Waterbodies and Reservoirs lists, from
+  `GET /hydro/features?overlap=`, lists the features behind each overlap count. Its options are
+  Spans two or more HUC10s, Point's HUC10 holds less, and Wholly in one HUC10.
 - The river-rise links on **NWS Hydromet** mark each gauge and facility that is not clear of
   every other HUC10.
 - New `SAME_WATERSHED` edges record the verdict as `spatial_state`
@@ -394,10 +481,12 @@ When any input changes, the check is **stale**:
 - the API reports `current: false` and names the changed files;
 - a feature the ledger does not list reads `NOT_CHECKED`, because it may be new;
 - the USGS HUC filter no longer lists an unlisted site as agreeing, and says why;
+- the HUC10 overlap filter no longer lists an unlisted polygon as wholly in one HUC10, and says
+  why;
 - the river-rise ingest stops recording `spatial_state` until the check is re-run.
 
 ```bash
-python scripts/check_hydro_huc10_boundaries.py --fetch    # needs shapely; fetches WBD HUC10 and USGS's accuracy and HUC code tables
+python scripts/check_hydro_huc10_boundaries.py --fetch    # needs shapely; fetches WBD HUC10, USGS's accuracy and HUC code tables, and the NHD waterbody and NWI pond pages (about 12 MB)
 python scripts/check_hydro_huc10_boundaries.py --verify   # offline: do the inputs still match what the check read?
 ```
 
@@ -498,7 +587,7 @@ That is a property of the server, not of the wells, and the page says so.
 | Claims, features, links, conflicts, receipts (committed) | `data/hydro/` |
 | Aquifer polygons, WGS84 (committed) | `data/geo/pr_aquifers.geojson` |
 | Stream, waterbody, watershed and wetland geometry (committed) | `data/geo/streams/`, `data/geo/pr_waterbodies.geojson`, `data/geo/pr_watersheds.geojson`, `data/geo/wetlands/` |
-| API | `server/backend/hydro_inventory_api.py`: `/hydro/aquifer-series`, `/hydro/points.geojson`, `/hydro/geo/{name}.geojson`, `/hydro/stream-tiles`, `/hydro/inventory/summary`, `/hydro/features`, `/hydro/features/{id}`, `/hydro/aquifer-wells`, `/hydro/conflicts`, `/hydro/candidates`, `/hydro/aquifers.geojson`, `/hydro/huc10-check`. The summary and each placed feature's detail carry `huc10_check`; it is `null` when no check is committed. `/hydro/huc10-check?ids=A,B` (1 to 100 ids, else 422) returns `check` (path, SHA-256, date, band, `current`; `null` with no check) and `verdicts`, each the feature detail's `huc10_check` or `null` for an id the inventory does not hold or place. The summary's `huc10_check` also carries `usgs_huc_verdicts`, `usgs_retired_codes` and `usgs_huc_codes` (the code table's provenance), and a placed feature's `huc10_check` carries `usgs_huc`, `usgs_level`, `usgs_verdict` and `usgs_distance_m`. `/hydro/features?usgs_huc=` (`agrees`, `differs`, `within_accuracy`, `beyond_accuracy`, `no_accuracy` or `retired_code`, else 422; 422 with no check committed) lists the placed features with that verdict, each with `usgs_huc_check`, and reports `huc10_check_current`; `differs` is any of the three distance verdicts |
+| API | `server/backend/hydro_inventory_api.py`: `/hydro/aquifer-series`, `/hydro/points.geojson`, `/hydro/geo/{name}.geojson`, `/hydro/stream-tiles`, `/hydro/inventory/summary`, `/hydro/features`, `/hydro/features/{id}`, `/hydro/aquifer-wells`, `/hydro/conflicts`, `/hydro/candidates`, `/hydro/aquifers.geojson`, `/hydro/huc10-check`. The summary and each placed feature's detail carry `huc10_check`; it is `null` when no check is committed. `/hydro/huc10-check?ids=A,B` (1 to 100 ids, else 422) returns `check` (path, SHA-256, date, band, `current`; `null` with no check) and `verdicts`, each the feature detail's `huc10_check` or `null` for an id the inventory does not hold or place. The summary's `huc10_check` also carries `usgs_huc_verdicts`, `usgs_retired_codes` and `usgs_huc_codes` (the code table's provenance), and a placed feature's `huc10_check` carries `usgs_huc`, `usgs_level`, `usgs_verdict` and `usgs_distance_m`. `/hydro/features?usgs_huc=` (`agrees`, `differs`, `within_accuracy`, `beyond_accuracy`, `no_accuracy` or `retired_code`, else 422; 422 with no check committed) lists the placed features with that verdict, each with `usgs_huc_check`, and reports `huc10_check_current`; `differs` is any of the three distance verdicts. The summary's `huc10_check` also carries `polygon_overlap`, `polygon_area_floor_m2` and `polygon_sources` (both polygon sources' provenance), and a waterbody's or reservoir's `huc10_check` placed from a polygon carries `overlap`, `area_shares`, `outside_share`, `outside_reach_m`, `area_m2` and `polygon_source` (an unlisted one reads `one_huc10` while the check is current, `null` once it is stale). `/hydro/features?overlap=` (`spans`, `one_huc10`, `spans_point_majority`, `spans_point_minority` or `outside_huc10s`, else 422; 422 with no check committed) lists the features with that verdict, each with `overlap_check`, and reports `huc10_check_current`; `spans` is either spanning verdict |
 | Page | **Hydro Inventory** (`/hydro-inventory`, under Water & Weather): `dashboard/src/pages/HydroInventoryPage.jsx`; the open feature is in the URL, so `/hydro-inventory?feature=<id>` opens its detail (river-rise alerts link their intakes and plants this way) |
 | Watershed consumers (stdlib only) | `src/aguayluz/hydro_watershed.py` reads `features_gauge.jsonl`, `features_intake.jsonl` and `features_treatment_plant.jsonl` for river-rise alert links and the hydromet plane's `SAME_WATERSHED` edges, which cite those files by SHA-256 ([`RIVER_RISE_MONITORING.md`](RIVER_RISE_MONITORING.md#the-same-relationship-on-the-hydromet-plane)). It also reads the boundary check (`load_boundary_check`), re-hashing each input to say whether the check is current, and words a verdict (`boundary_phrase`) for both the edge method and the alert note. `usgs_site_huc` reads the HUC USGS publishes for a site, for both the check and the API's `usgs_huc` filter. Test `tests/test_hydro_watershed.py` |
 | Monitoring | aquifer filter and aquifer depth anomaly (`dashboard/src/components/MonitoringCharts.jsx`, `AquiferSeriesChart.jsx`); on the Groundwater tab; map workspace (`HydroMapWorkspace.jsx`) on the Map & Coverage tab (`dashboard/src/components/monitoring/domains/map.jsx`) |
@@ -541,8 +630,14 @@ every file under the 5,120 KB commit limit. `read_claims` restores full claims.
 - **WBD delineation accuracy.** The boundary check measures simplification error against the
   full-resolution WBD. It does not measure how far the WBD line itself is from the true
   divide, and no figure for that was found.
-- **Polygon features are checked by one point.** Waterbodies, reservoirs and other features
-  with a polygon are placed and checked by their representative point, not by overlap.
+- **Polygon features keep a point-based state.** Waterbodies and reservoirs are placed, and
+  given a state, by their polygon's representative point. The check measures each NHD and NWI
+  polygon's area by HUC10 ([Polygon features by overlap](#polygon-features-by-overlap)), but only
+  as evidence. Two gaps remain:
+  - The 213 placed from a point (GNIS, the repository's utility assets and PRASA facilities)
+    have no polygon to measure.
+  - Neither NHD nor NWI publishes a positional accuracy for a polygon. NWI maps Puerto Rico
+    from 1980s imagery.
 - **USGS-published site HUCs that differ from the placement.**
   - The 225 retired codes are explained: every one sits under HUC8 `21010006`, which USGS's
     own current table no longer holds.
