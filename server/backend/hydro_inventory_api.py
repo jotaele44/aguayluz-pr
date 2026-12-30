@@ -10,6 +10,8 @@ and each placed feature also carry the full-resolution HUC10 boundary check that
 than the inventory says so. ``/hydro/huc10-check`` returns that verdict for several features
 at once, for the intakes and plants a river-rise alert links. The check also weighs the HUC USGS
 publishes for each of its sites; ``/hydro/features?usgs_huc=`` lists the sites behind each verdict.
+It also measures how much of each waterbody's and reservoir's NHD or NWI polygon lies in each
+HUC10; ``/hydro/features?overlap=`` lists the features behind each overlap verdict.
 
 Stdlib + FastAPI only (the GUI-parity CI job boots this backend without the geospatial
 stack). No write path: the ingests are run by a maintainer, never from the page.
@@ -55,6 +57,13 @@ HUC10_CHECK_MAX_IDS = 100
 #: ``/hydro/features?usgs_huc=`` values: a verdict of the check, or ``differs`` for any current
 #: code that names another HUC.
 USGS_HUC_FILTERS: tuple[str, ...] = ("agrees", "differs", *hw.USGS_HUC_DIFFERS, "retired_code")
+#: ``/hydro/features?overlap=`` values: a polygon-overlap verdict of the check, or ``spans`` for a
+#: polygon in two or more HUC10s, whichever of them holds its point.
+OVERLAP_FILTERS: tuple[str, ...] = ("spans", *hw.POLYGON_OVERLAP_VERDICTS)
+OVERLAP_SPANS: tuple[str, ...] = ("spans_point_majority", "spans_point_minority")
+#: The ledger row fields of the polygon-overlap check.
+OVERLAP_FIELDS: tuple[str, ...] = ("overlap", "area_shares", "outside_share", "outside_reach_m", "area_m2",
+                                   "polygon_source")
 
 
 def _now() -> datetime:
@@ -85,6 +94,9 @@ def _huc10_check_summary() -> dict[str, Any] | None:
         "usgs_huc_verdicts": h.get("usgs_huc_verdicts"),
         "usgs_retired_codes": h.get("usgs_retired_codes"),
         "usgs_huc_codes": sources.get("usgs_hydrologic_unit_codes"),
+        "polygon_overlap": h.get("polygon_overlap"),
+        "polygon_area_floor_m2": h.get("polygon_area_floor_m2"),
+        "polygon_sources": {k: sources[k] for k in hw.POLYGON_SOURCES.values() if k in sources},
     }
 
 
@@ -110,6 +122,25 @@ def _usgs_huc_check(feature: dict[str, Any], check: hw.BoundaryCheck,
             "usgs_verdict": "agrees" if level is not None and check.current else None, "usgs_distance_m": None}
 
 
+def _overlap_check(feature: dict[str, Any], check: hw.BoundaryCheck) -> dict[str, Any] | None:
+    """The check's polygon-overlap verdict on a placed feature; ``None`` for one placed from a point.
+
+    A listed feature's verdict is its row's. The ledger lists every polygon not wholly in one
+    HUC10, so an unlisted polygon is ``one_huc10`` while the check is current; once an input
+    changed it may be new to the inventory, and its verdict is ``None`` (not checked). A ledger
+    that froze no polygons of the feature's source measured none: ``None`` too.
+    """
+    key = hw.polygon_source(feature)
+    if key is None:
+        return None
+    row = check.rows.get(feature["feature_id"])
+    if row is not None and row.get("overlap"):
+        return {k: row.get(k) for k in OVERLAP_FIELDS}
+    measured = key in (check.header.get("sources") or {})
+    return {**dict.fromkeys(OVERLAP_FIELDS), "polygon_source": key,
+            "overlap": "one_huc10" if measured and check.current else None}
+
+
 def _feature_huc10_check(feature: dict[str, Any]) -> dict[str, Any] | None:
     """The check's verdict on one feature; ``None`` when unplaced or when there is no check."""
     check = _STORE.huc10_check(DATA_DIR)
@@ -118,6 +149,7 @@ def _feature_huc10_check(feature: dict[str, Any]) -> dict[str, Any] | None:
     verdict = dict(check.boundary(feature["feature_id"]))
     if feature["feature_id"] not in check.rows:
         verdict.update(_usgs_huc_check(feature, check, _claims()) or {})
+    verdict.update(_overlap_check(feature, check) or {})
     codes = ((check.header.get("sources") or {}).get("coordinate_accuracy_codes") or {}).get("codes") or {}
     if verdict.get("accuracy_code"):
         verdict["accuracy_description"] = (codes.get(verdict["accuracy_code"]) or {}).get("description")
@@ -190,6 +222,7 @@ def hydro_features(
     q: str | None = None,
     source: str | None = None,
     usgs_huc: str | None = None,
+    overlap: str | None = None,
     limit: int = Query(200, ge=1, le=10000),
     offset: int = Query(0, ge=0),
 ) -> JSONResponse:
@@ -198,9 +231,12 @@ def hydro_features(
         raise HTTPException(status_code=422, detail=f"type must be one of {', '.join(hi.FEATURE_TYPES)}")
     if usgs_huc and usgs_huc not in USGS_HUC_FILTERS:
         raise HTTPException(status_code=422, detail=f"usgs_huc must be one of {', '.join(USGS_HUC_FILTERS)}")
-    check = _STORE.huc10_check(DATA_DIR) if usgs_huc else None
-    if usgs_huc and check is None:
-        raise HTTPException(status_code=422, detail="usgs_huc needs the HUC10 boundary check, and none is committed")
+    if overlap and overlap not in OVERLAP_FILTERS:
+        raise HTTPException(status_code=422, detail=f"overlap must be one of {', '.join(OVERLAP_FILTERS)}")
+    check = _STORE.huc10_check(DATA_DIR) if usgs_huc or overlap else None
+    for name, value in (("usgs_huc", usgs_huc), ("overlap", overlap)):
+        if value and check is None:
+            raise HTTPException(status_code=422, detail=f"{name} needs the HUC10 boundary check, and none is committed")
     items = data["features"]
     if type:
         items = [f for f in items if f["feature_type"] == type]
@@ -226,11 +262,21 @@ def hydro_features(
             if found and found["usgs_verdict"] in wanted:
                 usgs_checks[f["feature_id"]] = found
         items = [f for f in items if f["feature_id"] in usgs_checks]
+    overlap_checks: dict[str, dict[str, Any]] = {}
+    if overlap and check is not None:
+        wanted_overlap = OVERLAP_SPANS if overlap == "spans" else (overlap,)
+        for f in items:
+            measured = _overlap_check(f, check)
+            if measured and measured["overlap"] in wanted_overlap:
+                overlap_checks[f["feature_id"]] = measured
+        items = [f for f in items if f["feature_id"] in overlap_checks]
     last_obs = _STORE.last_observations(DATA_DIR)
     rows = [_row(f, last_obs) for f in items]
     for r in rows:
         if r["feature_id"] in usgs_checks:
             r["usgs_huc_check"] = usgs_checks[r["feature_id"]]
+        if r["feature_id"] in overlap_checks:
+            r["overlap_check"] = overlap_checks[r["feature_id"]]
     if state:
         if state not in hi.MONITORING_STATES:
             raise HTTPException(status_code=422, detail=f"state must be one of {', '.join(hi.MONITORING_STATES)}")

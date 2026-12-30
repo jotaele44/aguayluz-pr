@@ -22,7 +22,9 @@ Those placements use simplified HUC10 polygons. :func:`load_boundary_check` read
 re-checking every placement against the full-resolution WBD. It re-hashes each input the check
 read, so :attr:`BoundaryCheck.current` says whether the check still describes the inventory.
 :func:`usgs_site_huc` reads the HUC USGS publishes for a site, which the check compares with the
-placement and the API filters on.
+placement and the API filters on. :func:`polygon_source` says which full-resolution polygon source
+a waterbody or reservoir was placed from, so the check and the API agree on which features carry a
+polygon-overlap verdict.
 """
 from __future__ import annotations
 
@@ -73,6 +75,26 @@ USGS_HUC_VERDICTS: tuple[str, ...] = ("agrees", "within_accuracy", "beyond_accur
 USGS_HUC_DIFFERS: tuple[str, ...] = ("within_accuracy", "beyond_accuracy", "no_accuracy")
 #: ``source_key`` of the USGS monitoring-location claims, which carry ``hydrologic_unit_code``.
 USGS_SITE_SOURCE = "usgs_monitoring_locations"
+#: Feature types whose features can carry a source polygon.
+OVERLAP_TYPES: tuple[str, ...] = ("waterbody", "reservoir")
+#: ``location_source`` of a feature placed by a polygon's representative point → the ledger's
+#: key for the frozen full-resolution polygons it is checked against.
+POLYGON_SOURCES: dict[str, str] = {"usgs_nhd_waterbodies": "nhd_waterbodies", "usfws_nwi": "nwi_waterbodies"}
+#: What the check finds when it measures how much of a feature's source polygon lies in each
+#: full-resolution HUC10. ``one_huc10``: one HUC10 holds all of it (or all of it but what lies
+#: outside every HUC10), and that HUC10 holds the representative point the feature was placed by.
+#: ``spans_point_majority``: two or more HUC10s hold some, and the point's HUC10 holds the most.
+#: ``spans_point_minority``: the point's HUC10 does not hold the most. ``outside_huc10s``: no
+#: HUC10 holds any. A share counts only from 0.01 m². The area is evidence, never a placement.
+POLYGON_OVERLAP_VERDICTS: tuple[str, ...] = ("one_huc10", "spans_point_majority", "spans_point_minority",
+                                             "outside_huc10s")
+
+
+def polygon_source(feature: dict[str, Any]) -> str | None:
+    """The ledger key of the polygon source a located feature was placed from, ``None`` for a point."""
+    if feature.get("lat") is None or feature.get("feature_type") not in OVERLAP_TYPES:
+        return None
+    return POLYGON_SOURCES.get(str(feature.get("location_source") or ""))
 
 
 def usgs_site_huc(feature: dict[str, Any], claims: dict[str, dict[str, Any]]) -> str | None:
@@ -296,6 +318,9 @@ __all__ = [
     "BOUNDARY_STATES",
     "INVENTORY_FILES",
     "NOT_CHECKED",
+    "OVERLAP_TYPES",
+    "POLYGON_OVERLAP_VERDICTS",
+    "POLYGON_SOURCES",
     "SOURCE_SYSTEM",
     "USGS_HUC_DIFFERS",
     "USGS_HUC_VERDICTS",
@@ -311,6 +336,7 @@ __all__ = [
     "file_sha256",
     "load_boundary_check",
     "load_watershed_index",
+    "polygon_source",
     "resolve_data_path",
     "usgs_gauge_feature_id",
     "usgs_huc_level",

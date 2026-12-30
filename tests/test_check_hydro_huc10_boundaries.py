@@ -327,3 +327,168 @@ def test_accuracy_radii_follow_the_usgs_descriptions():
     assert radii["B"]["radius_m"] is None and radii["U"]["radius_m"] is None
     with pytest.raises(check.CheckError):
         check.accuracy_radii({"features": []})
+
+
+# Polygon features, as the NHD and NWI ingests place them: by representative_point().
+# pid → (source, feature type, ring, simplified huc10 the inventory carries)
+POLYGONS = {
+    "NHD-A": ("nhd", "waterbody", [(-66.17, 18.07), (-66.16, 18.07), (-66.16, 18.08), (-66.17, 18.08)], WEST),
+    # ~91 % in WEST, its point too, ~238 m from EAST: AGREES, listed for the span only.
+    "NHD-B": ("nhd", "reservoir", [(-66.105, 18.02), (-66.0995, 18.02), (-66.0995, 18.025), (-66.105, 18.025)], WEST),
+    # 10 % of it south of WEST, outside every HUC10.
+    "NHD-E": ("nhd", "waterbody", [(-66.15, 17.999), (-66.14, 17.999), (-66.14, 18.009), (-66.15, 18.009)], WEST),
+    # A strip whose midline puts its point in WEST, joined to a block in EAST that holds most of its area.
+    "C0000000-0000-0000-0000-00000000000C": ("nwi", "waterbody", [
+        (-66.108, 18.034), (-66.099, 18.034), (-66.099, 18.030), (-66.095, 18.030), (-66.095, 18.040),
+        (-66.099, 18.040), (-66.099, 18.036), (-66.108, 18.036)], WEST),
+    "D0000000-0000-0000-0000-00000000000D": ("nwi", "waterbody", [  # offshore
+        (-65.51, 18.49), (-65.50, 18.49), (-65.50, 18.50), (-65.51, 18.50)], None),
+}
+
+
+def _page(features: list[dict]) -> bytes:
+    return json.dumps({"type": "FeatureCollection", "features": features}).encode()
+
+
+def add_polygons(data: Path, src: Path) -> dict[str, dict]:
+    """Add NHD and NWI polygon features, their claims and pages, and the receipt's NHD pins."""
+    from shapely.geometry import Polygon
+
+    hydro = data / hi.HYDRO_DIR
+    nhd = [_polygon([*ring, ring[0]], permanent_identifier=pid, ftype="436" if kind == "reservoir" else "390")
+           for pid, (s, kind, ring, _) in POLYGONS.items() if s == "nhd"]
+    nwi = [_polygon([*ring, ring[0]], GlobalID="{" + pid + "}", WETLAND_TYPE="Freshwater Pond")
+           for pid, (s, kind, ring, _) in POLYGONS.items() if s == "nwi"]
+    nhd_pages = [_page(nhd), _page([])]  # the NHD run ends on an empty page, which the receipt pins
+    for i, payload in enumerate(nhd_pages):
+        (src / "nhd_wb").mkdir(exist_ok=True)
+        (src / "nhd_wb" / f"page_{i:03d}.json").write_bytes(payload)
+    (src / "nwi_wb").mkdir(exist_ok=True)
+    (src / "nwi_wb" / "page_000000.json").write_bytes(_page(nwi))
+    receipt_path = hydro / "ingest_surface_receipt.json"
+    receipt = json.loads(receipt_path.read_text())
+    receipt["manifestations"] += [{"source_key": "usgs_nhd_waterbodies", "url": "nhd", "bytes": len(p),
+                                   "byte_sha256": hashlib.sha256(p).hexdigest()} for p in nhd_pages]
+    receipt_path.write_text(json.dumps(receipt))
+    claims: dict[str, list] = {"nhd": [], "nwi": []}
+    features: dict[str, list] = {"waterbody": [], "reservoir": []}
+    out = {}
+    for pid, (s, kind, ring, huc10) in POLYGONS.items():
+        pt = Polygon(ring).representative_point()
+        c = hi.claim(source_key="usgs_nhd_waterbodies" if s == "nhd" else "usfws_nwi",
+                     authority="USGS_NHD" if s == "nhd" else "USFWS_NWI", feature_type=kind, source_feature_id=pid,
+                     name_raw=None, evidence_tier="T1", manifestation_sha256="0" * 64, retrieved_utc=NOW,
+                     lat=pt.y, lon=pt.x, attributes={"wetland_type": "Freshwater Pond"} if s == "nwi" else {})
+        claims[s].append(c)
+        fid = f"{kind.upper()}:{s.upper()}:{pid}"
+        out[pid] = f = {"feature_id": fid, "feature_type": kind, "lat": c["lat"], "lon": c["lon"],
+                        "location_source": c["source_key"], "claim_ids": [c["claim_id"]], **({"huc10": huc10} if huc10 else {})}
+        features[kind].append(f)
+    # A wetland claim of another NWI type: not a waterbody, so never checked here.
+    claims["nwi"].append(hi.claim(source_key="usfws_nwi", authority="USFWS_NWI", feature_type="wetland",
+                                  source_feature_id="E0000000-0000-0000-0000-00000000000E", name_raw=None,
+                                  evidence_tier="T1", manifestation_sha256="0" * 64, retrieved_utc=NOW, lat=18.05,
+                                  lon=-66.15, attributes={"wetland_type": "Freshwater Emergent Wetland"}))
+    features["reservoir"].append({"feature_id": "RESERVOIR:REPO:R1", "feature_type": "reservoir", "lat": 18.06,
+                                  "lon": -66.15, "huc10": WEST, "location_source": "repo_utility_assets", "claim_ids": []})
+    hi.write_claims(hydro / "claims_nhd_waterbodies.jsonl", claims["nhd"])
+    hi.write_claims(hydro / "claims_nwi.jsonl", claims["nwi"])
+    for kind, rows in features.items():
+        hi.write_jsonl(hydro / f"features_{kind}.jsonl", rows)
+    return out
+
+
+def test_each_polygon_feature_gets_one_overlap_verdict_and_the_counts_close(tmp_path):
+    data, src = make_inventory(tmp_path)
+    feats = add_polygons(data, src)
+    # The fixture's points land where the comments say, or the verdicts below test nothing.
+    assert feats["NHD-B"]["lon"] < -66.10 and feats["C0000000-0000-0000-0000-00000000000C"]["lon"] < -66.10
+    assert run(data, src) == 0
+    out = ledger(data)
+    rows = {r["feature_id"]: r for r in out["rows"]}
+    a, b, e = (rows.get(feats[k]["feature_id"]) for k in ("NHD-A", "NHD-B", "NHD-E"))
+    c, d = rows[feats["C0000000-0000-0000-0000-00000000000C"]["feature_id"]], rows[feats["D0000000-0000-0000-0000-00000000000D"]["feature_id"]]
+    assert a is None  # wholly in one HUC10 and AGREES: nothing to list
+    assert b["state"] == "AGREES" and b["overlap"] == "spans_point_majority" and b["polygon_source"] == "nhd_waterbodies"
+    assert [k for k, _ in b["area_shares"]] == [WEST, EAST] and 0.90 < b["area_shares"][0][1] < 0.92
+    assert abs(sum(s for _, s in b["area_shares"]) - 1) < 1e-3 and 50 < b["outside_reach_m"] < 55
+    assert c["overlap"] == "spans_point_minority" and c["full_huc10s"] == [WEST] and c["polygon_source"] == "nwi_waterbodies"
+    assert [k for k, _ in c["area_shares"]] == [EAST, WEST] and 0.70 < c["area_shares"][0][1] < 0.75
+    assert d["state"] == "OUTSIDE_BOTH" and d["overlap"] == "outside_huc10s" and d["area_shares"] == []
+    assert d["outside_share"] == 1.0 and d["outside_reach_m"] is None
+    assert e["state"] == "AGREES" and e["overlap"] == "one_huc10" and 0.09 < e["outside_share"] < 0.11
+    assert 100 < e["outside_reach_m"] < 120 and e["area_shares"][0][0] == WEST
+    assert "RESERVOIR:REPO:R1" not in rows  # placed from a point: no polygon to measure
+    assert out["polygon_overlap"] == {
+        "reservoir": {"polygon": 1, "point_only": 1, "verdicts": {"spans_point_majority": 1},
+                      "slivers_below_floor": 0, "with_outside_share": 0},
+        "waterbody": {"polygon": 4, "point_only": 0,
+                      "verdicts": {"one_huc10": 2, "spans_point_minority": 1, "outside_huc10s": 1},
+                      "slivers_below_floor": 0, "with_outside_share": 2},
+    }
+    assert out["counts"]["by_type"]["waterbody"]["located"] == 4 and out["counts"]["by_type"]["reservoir"]["located"] == 2
+    nhd, nwi = out["sources"]["nhd_waterbodies"], out["sources"]["nwi_waterbodies"]
+    assert nhd["matches_surface_receipt"] and nhd["polygons"] == nhd["features_checked"] == 3 and len(nhd["pages"]) == 2
+    assert nwi["polygons"] == nwi["claims"] == nwi["points_reproduced"] == 2  # the wetland claim is not a waterbody
+    assert nwi["where"] == "WETLAND_TYPE IN ('Freshwater Pond','Lake')" and "Freshwater%20Pond" in nwi["url"]
+    assert {nhd["evidence_tier"], nwi["evidence_tier"]} == {"T1"} and out["polygon_area_floor_m2"] == check.AREA_FLOOR_M2
+    paths = [i["path"] for i in out["inputs"]]
+    assert paths[2:5] == ["data/hydro/claims_usgs_sites.jsonl", "data/hydro/claims_nhd_waterbodies.jsonl",
+                          "data/hydro/claims_nwi.jsonl"]
+    assert "data/hydro/features_waterbody.jsonl" in paths and "data/hydro/features_reservoir.jsonl" in paths
+    # The states stay point-based: the overlap never moves a placement.
+    assert c["state"] == "AGREES" and c["simplified_huc10"] == WEST
+
+
+def test_polygon_sources_that_do_not_match_their_pins_or_claims_fail_closed(tmp_path, capsys):
+    data, src = make_inventory(tmp_path)
+    add_polygons(data, src)
+    page = src / "nhd_wb" / "page_000.json"
+    original = page.read_bytes()
+    page.write_bytes(original + b"\n")  # not the bytes the receipt pinned
+    assert run(data, src) == 1
+    assert "do not hash to the surface receipt's pins" in capsys.readouterr().err
+    page.write_bytes(original)
+    nwi = src / "nwi_wb" / "page_000000.json"
+    doc = json.loads(nwi.read_text())
+    doc["features"].append(_polygon([(-66.17, 18.01), (-66.16, 18.01), (-66.16, 18.02), (-66.17, 18.01)],
+                                    GlobalID="{F0000000-0000-0000-0000-00000000000F}"))
+    nwi.write_text(json.dumps(doc))  # a polygon no claim was made from
+    assert run(data, src) == 1
+    assert "1 source-only, 0 claims-only" in capsys.readouterr().err
+    doc["features"] = doc["features"][:-1]
+    ring = doc["features"][0]["geometry"]["coordinates"][0]
+    doc["features"][0]["geometry"]["coordinates"][0] = [[x + 0.001, y] for x, y in ring]  # the polygon moved
+    nwi.write_text(json.dumps(doc))
+    assert run(data, src) == 1
+    assert "representative point" in capsys.readouterr().err
+    for path in (src / "nwi_wb").glob("*.json"):
+        path.unlink()  # its claims are there, its pages are not
+    assert run(data, src) == 1
+    assert "no nwi_waterbodies pages were given" in capsys.readouterr().err
+    assert not (data / hi.HYDRO_DIR / hw.BOUNDARY_CHECK_FILE).exists()
+
+
+def test_a_polygon_feature_without_its_one_claim_fails_closed(tmp_path, capsys):
+    data, src = make_inventory(tmp_path)
+    add_polygons(data, src)
+    path = data / hi.HYDRO_DIR / "features_waterbody.jsonl"
+    rows = hi.read_jsonl(path)
+    rows[0]["claim_ids"] = []
+    hi.write_jsonl(path, rows)
+    assert run(data, src) == 1
+    assert "expected one nhd_waterbodies claim, found 0" in capsys.readouterr().err
+    rows[0]["claim_ids"] = rows[1]["claim_ids"]  # two features placed from one polygon
+    rows[0]["lat"], rows[0]["lon"] = rows[1]["lat"], rows[1]["lon"]
+    hi.write_jsonl(path, rows)
+    assert run(data, src) == 1
+    assert "placed two features" in capsys.readouterr().err
+
+
+def test_an_invalid_polygon_is_repaired_without_losing_area():
+    from shapely.geometry import Polygon
+
+    bowtie = Polygon([(0, 0), (2, 2), (2, 0), (0, 2)])
+    assert not bowtie.is_valid and bowtie.buffer(0).area == 1.0  # buffer(0) drops a lobe
+    fixed = check._polygonal(bowtie)
+    assert fixed.is_valid and fixed.area == 2.0

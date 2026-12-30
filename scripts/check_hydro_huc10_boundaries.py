@@ -29,20 +29,30 @@ current code that names another HUC is measured: the full-resolution distance fr
 that HUC, against the coordinates' published accuracy (``within_accuracy``,
 ``beyond_accuracy``, ``no_accuracy``).
 
+Waterbodies and reservoirs placed from a polygon (NHD or NWI) were placed by its
+``representative_point()``, so the check also measures the polygon itself: it reads the
+full-resolution polygons the claims were made from (NHD pages whose SHA-256 must equal the
+surface receipt's pins; NWI ponds and lakes, which no receipt pins, so every polygon id must
+equal a claim's and every claim's point must be reproduced from its polygon), and intersects
+each with the full-resolution HUC10s: ``one_huc10``, ``spans_point_majority``,
+``spans_point_minority`` or ``outside_huc10s``. The area never changes a placement or a state.
+
 The check changes no placement. It writes ``data/hydro/huc10_boundary_check.json``: the
 frozen sources, the input files by SHA-256, counts by type and state that close against
-the located total, the USGS verdict counts that close against the sites USGS coded, and one
-row per feature that is not ``AGREES`` or whose USGS-published HUC does not agree. It fails
-closed when the source differs from the pin, the two layers or USGS's code table hold
-different HUC10s or HUC8s, a count does not close, or a placement differs farther from a
-boundary than the band allows.
+the located total, the USGS verdict counts that close against the sites USGS coded, the
+polygon-overlap counts that close against the located waterbodies and reservoirs, and one
+row per feature that is not ``AGREES``, whose USGS-published HUC does not agree, or whose
+polygon is not wholly in one HUC10. It fails closed when a source differs from its pin or
+its claims, the two layers or USGS's code table hold different HUC10s or HUC8s, a count
+does not close, or a placement differs farther from a boundary than the band allows.
 
 Needs shapely. ``--verify`` needs nothing extra: it re-hashes the inputs and exits 1 when
 the committed ledger no longer matches them.
 
     python scripts/check_hydro_huc10_boundaries.py --fetch
     python scripts/check_hydro_huc10_boundaries.py --src-dir /path/to/raw
-        # wbd/huc10.json, coordinate_accuracy_codes.json, hydrologic_unit_codes.json
+        # wbd/huc10.json, coordinate_accuracy_codes.json, hydrologic_unit_codes.json,
+        # nhd_wb/page_*.json, nwi_wb/page_*.json
     python scripts/check_hydro_huc10_boundaries.py --verify
 """
 from __future__ import annotations
@@ -57,6 +67,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 REPO = Path(__file__).resolve().parent.parent
 if str(REPO / "src") not in sys.path:
@@ -78,6 +89,21 @@ ACCURACY_CODES_URL = ("https://api.waterdata.usgs.gov/ogcapi/v0/collections/coor
 HUC_CODES_URL = ("https://api.waterdata.usgs.gov/ogcapi/v0/collections/hydrologic-unit-codes/items"
                  "?f=json&limit=2000&filter=id%20LIKE%20%272101%25%27&filter-lang=cql-text")
 HUC_CODES_FILE = "hydrologic_unit_codes.json"
+#: The polygon sources waterbodies and reservoirs were placed from: ledger key → the inventory's
+#: source_key, its claims file, the polygon id property, the page size and the --src-dir folder.
+#: NHD pages as ``scripts/ingest_hydro_nhd.py`` fetches them (the surface receipt pins each one);
+#: NWI as ``scripts/ingest_hydro_wetlands.py`` does, narrowed to the types mapped to waterbody.
+NHD_WB, NWI_WB = "nhd_waterbodies", "nwi_waterbodies"
+POLYGON_SOURCE_SPECS: dict[str, dict[str, Any]] = {
+    NHD_WB: {"source_key": "usgs_nhd_waterbodies", "claims": "claims_nhd_waterbodies.jsonl",
+             "id_field": "permanent_identifier", "page": 1000, "dir": "nhd_wb"},
+    NWI_WB: {"source_key": "usfws_nwi", "claims": "claims_nwi.jsonl", "id_field": "globalid", "page": 500,
+             "dir": "nwi_wb"},
+}
+NWI_SMALLEST_PAGE = 4
+#: An intersection counts toward a HUC10's share only from this area, far below what the
+#: claims' 6-decimal coordinates (~0.1 m) can resolve; smaller ones are counted as slivers.
+AREA_FLOOR_M2 = 0.01
 #: Metres per degree on a local equirectangular projection at Puerto Rico's mid-latitude.
 #: Over the island's 17.9–18.6°N the scale error stays under 0.3 %.
 LAT0 = 18.2
@@ -171,6 +197,110 @@ def huc_code_table(doc: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return out
 
 
+def polygon_source_urls(config_dir: Path) -> dict[str, dict[str, Any]]:
+    """Each polygon source's query URL from the sources config, never hard-coded.
+
+    The NWI query is narrowed to the wetland types the config maps to ``waterbody``, so it
+    returns the ponds and lakes the inventory placed and nothing else.
+    """
+    config = json.loads((config_dir / hi.SOURCES_CONFIG).read_text(encoding="utf-8"))
+    live = {s["source_key"]: s for s in config["live_sources"]}
+    nhd = live[POLYGON_SOURCE_SPECS[NHD_WB]["source_key"]]
+    nwi = live[POLYGON_SOURCE_SPECS[NWI_WB]["source_key"]]
+    types = sorted(t for t, kind in nwi["type_map"].items() if kind == "waterbody")
+    if not types or "where=1%3D1" not in nwi["url"]:
+        raise CheckError("the NWI source config maps no type to waterbody, or its URL has no where=1%3D1 to narrow")
+    where = "WETLAND_TYPE IN (" + ",".join(f"'{t}'" for t in types) + ")"
+    return {NHD_WB: {"url": nhd["url"], "where": None, "types": None},
+            NWI_WB: {"url": nwi["url"].replace("where=1%3D1", "where=" + quote(where, safe="")), "where": where,
+                     "types": types}}
+
+
+def nhd_waterbody_pins(data_dir: Path) -> list[str]:
+    """The surface receipt's byte SHA-256 of every NHD waterbody page, in fetch order."""
+    receipt = json.loads((data_dir / hi.HYDRO_DIR / SURFACE_RECEIPT).read_text(encoding="utf-8"))
+    return [str(m["byte_sha256"]) for m in receipt.get("manifestations", [])
+            if m.get("source_key") == POLYGON_SOURCE_SPECS[NHD_WB]["source_key"]]
+
+
+def fetch_polygon_pages(key: str, url: str) -> list[bytes]:
+    """Page a polygon source as its ingest does. NHD keeps the empty page that ends the run,
+    as the receipt pins it; NWI splits a page the server cannot render and keeps no empty page."""
+    spec = POLYGON_SOURCE_SPECS[key]
+    out: list[bytes] = []
+
+    def one(offset: int, count: int) -> int:
+        try:
+            payload = _get(f"{url}&resultOffset={offset}&resultRecordCount={count}")
+        except CheckError:
+            if key != NWI_WB or count <= NWI_SMALLEST_PAGE:
+                raise
+            step = max(NWI_SMALLEST_PAGE, count // 5)
+            return sum(one(o, min(step, offset + count - o)) for o in range(offset, offset + count, step))
+        n = len(json.loads(payload).get("features") or [])
+        if n or key == NHD_WB:
+            out.append(payload)
+        return n
+
+    offset = 0
+    while one(offset, spec["page"]):
+        offset += spec["page"]
+    return out
+
+
+def _polygonal(geom: Any) -> Any:
+    """A valid polygonal geometry with all of an invalid polygon's area (``make_valid``, not
+    ``buffer(0)``, which can drop a self-intersecting polygon's lobes)."""
+    import shapely
+
+    if geom.is_valid:
+        return geom
+    parts = [p for p in shapely.get_parts(shapely.make_valid(geom)) if p.geom_type in ("Polygon", "MultiPolygon")]
+    return shapely.union_all(parts)
+
+
+def polygon_layer(key: str, pages: list[bytes], claims: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Each claimed polygon in metres, after the identity tests; and the source's summary.
+
+    Fails closed unless the polygon ids equal the claims' ids exactly and every claim's point is
+    reproduced from its polygon by ``representative_point()`` at the claims' 6-decimal rounding:
+    NHD from the polygon as served, NWI after ``buffer(0)`` when invalid, as each ingest did.
+    """
+    from shapely.geometry import shape
+
+    spec = POLYGON_SOURCE_SPECS[key]
+    raw: dict[str, Any] = {}
+    for payload in pages:
+        for f in json.loads(payload).get("features") or []:
+            props = {k.lower(): v for k, v in (f.get("properties") or {}).items()}
+            pid = str(props.get(spec["id_field"]) or "")
+            pid = pid.strip("{}") if key == NWI_WB else pid  # as each ingest keys its claims
+            if not pid or not f.get("geometry"):
+                raise CheckError(f"{key}: a polygon has no {spec['id_field']} or no geometry")
+            raw.setdefault(pid, f["geometry"])  # the ingests keep a repeated id's first polygon
+    by_id = {str(c["source_feature_id"]): c for c in claims}
+    if set(raw) != set(by_id):
+        raise CheckError(f"{key}: the polygon ids and the claims differ: {len(set(raw) - set(by_id))} source-only, "
+                         f"{len(set(by_id) - set(raw))} claims-only")
+    layer, repaired = {}, 0
+    for pid in sorted(raw):
+        geom = shape(raw[pid])
+        anchor = geom.buffer(0) if key == NWI_WB and not geom.is_valid else geom
+        pt = anchor.representative_point()
+        claim = by_id[pid]
+        if (round(pt.y, 6), round(pt.x, 6)) != (claim["lat"], claim["lon"]):
+            raise CheckError(f"{key} {pid}: its polygon's representative point ({pt.y:.7f}, {pt.x:.7f}) is not the "
+                             f"claim's ({claim['lat']}, {claim['lon']}): the polygon changed since the ingest")
+        if not geom.is_valid:
+            repaired += 1
+        layer[pid] = _metres(_polygonal(geom))
+    summary = {"pages": [{"byte_sha256": hashlib.sha256(p).hexdigest(), "bytes": len(p),
+                          "features": len(json.loads(p).get("features") or [])} for p in pages],
+               "polygons": len(raw), "claims": len(by_id), "points_reproduced": len(by_id),
+               "repaired_geometries": repaired, "page_size": spec["page"], "evidence_tier": "T1"}
+    return layer, summary
+
+
 def _metres(geom: Any) -> Any:
     import numpy as np
     import shapely
@@ -226,14 +356,59 @@ def _anchor_accuracy(feature: dict[str, Any], claims: dict[str, dict[str, Any]])
     return None
 
 
+def polygon_claims(hydro: Path, key: str, config_dir: Path) -> list[dict[str, Any]] | None:
+    """The claims a polygon source's features were placed from; ``None`` when the file is absent."""
+    path = hydro / POLYGON_SOURCE_SPECS[key]["claims"]
+    if not path.is_file():
+        return None
+    source_key = POLYGON_SOURCE_SPECS[key]["source_key"]
+    claims = [c for c in hi.read_claims(path) if c.get("source_key") == source_key]
+    if key == NWI_WB:
+        types = set(polygon_source_urls(config_dir)[NWI_WB]["types"])
+        claims = [c for c in claims if (c.get("attributes") or {}).get("wetland_type") in types]
+    return claims
+
+
 def check(*, data_dir: Path, config_dir: Path, wbd_payload: bytes, codes_payload: bytes, codes_url: str,
-          huc_codes_payload: bytes, huc_codes_url: str, now: str) -> dict[str, Any]:
-    """Re-place every feature at full resolution and build the ledger. Pure apart from reads."""
+          huc_codes_payload: bytes, huc_codes_url: str, now: str,
+          polygon_payloads: dict[str, list[bytes]] | None = None) -> dict[str, Any]:
+    """Re-place every feature at full resolution and build the ledger. Pure apart from reads.
+
+    ``polygon_payloads`` holds each polygon source's pages; a source is checked when its claims
+    file exists, and then its pages are required.
+    """
     import shapely
     from shapely.geometry import Point
     from shapely.strtree import STRtree
 
     hydro = data_dir / hi.HYDRO_DIR
+    polygon_urls = polygon_source_urls(config_dir)
+    layers: dict[str, dict[str, Any]] = {}
+    polygon_sources: dict[str, dict[str, Any]] = {}
+    anchors: dict[str, dict[str, tuple[str, Any, Any]]] = {}  # ledger key → claim id → (polygon id, lat, lon)
+    used: dict[str, dict[str, str]] = {key: {} for key in POLYGON_SOURCE_SPECS}  # polygon id → feature id
+    claim_files: list[Path] = []
+    for key in POLYGON_SOURCE_SPECS:
+        claims_ = polygon_claims(hydro, key, config_dir)
+        if claims_ is None:
+            continue
+        pages = (polygon_payloads or {}).get(key)
+        if not pages:
+            raise CheckError(f"{POLYGON_SOURCE_SPECS[key]['claims']} is present but no {key} pages were given")
+        digests = [hashlib.sha256(p).hexdigest() for p in pages]
+        if key == NHD_WB and digests != nhd_waterbody_pins(data_dir):
+            raise CheckError(f"the {len(pages)} NHD waterbody pages do not hash to the surface receipt's pins: the "
+                             "layer changed since the inventory placed its waterbodies; re-run scripts/ingest_hydro_nhd.py")
+        layers[key], summary = polygon_layer(key, pages, claims_)
+        polygon_sources[key] = {"url": polygon_urls[key]["url"], **summary}
+        if key == NHD_WB:
+            polygon_sources[key]["matches_surface_receipt"] = True
+        else:
+            polygon_sources[key]["where"] = polygon_urls[key]["where"]
+            polygon_sources[key]["identity"] = ("No receipt pins this query: the polygon ids equal the claims' "
+                                                "GlobalIDs and every claim's point is reproduced from its polygon.")
+        anchors[key] = {str(c["claim_id"]): (str(c["source_feature_id"]), c["lat"], c["lon"]) for c in claims_}
+        claim_files.append(hydro / POLYGON_SOURCE_SPECS[key]["claims"])
     pin = wbd_pin(data_dir, config_dir)
     digest = hashlib.sha256(wbd_payload).hexdigest()
     if digest != pin["byte_sha256"]:
@@ -279,6 +454,59 @@ def check(*, data_dir: Path, config_dir: Path, wbd_payload: bytes, codes_payload
                 return near[0]
         return None
 
+    def overlap_of(f: dict[str, Any], inside: list[str]) -> tuple[dict[str, Any], int] | None:
+        """How the feature's source polygon divides among the full-resolution HUC10s, and the
+        number of slivers under the area floor; ``None`` for a feature placed from a point."""
+        key = hw.polygon_source(f)
+        if key is None:
+            return None
+        if key not in layers:
+            raise CheckError(f"{f['feature_id']}: placed from {key} polygons, but "
+                             f"{POLYGON_SOURCE_SPECS[key]['claims']} is absent")
+        own_claims = [anchors[key][cid] for cid in f.get("claim_ids", []) if cid in anchors[key]]
+        if len(own_claims) != 1:
+            raise CheckError(f"{f['feature_id']}: expected one {key} claim, found {len(own_claims)}")
+        pid, lat, lon = own_claims[0]
+        if (lat, lon) != (f["lat"], f["lon"]):
+            raise CheckError(f"{f['feature_id']}: its coordinates are not its {key} claim's representative point")
+        if pid in used[key]:
+            raise CheckError(f"{key} {pid}: placed two features ({used[key][pid]}, {f['feature_id']})")
+        used[key][pid] = f["feature_id"]
+        poly = layers[key][pid]
+        area = float(poly.area)
+        hits = [int(i) for i in tree.query(poly, predicate="intersects")]
+        within = [i for i in hits if polys[i].contains(poly)]
+        areas: dict[str, float] = {}
+        slivers = 0
+        if within:
+            areas[keys[within[0]]] = area
+        else:
+            for i in hits:
+                part = float(shapely.intersection(poly, polys[i]).area)
+                if part >= AREA_FLOOR_M2:
+                    areas[keys[i]] = part
+                elif part > 0:
+                    slivers += 1
+        outside = max(area - sum(areas.values()), 0.0) if not within else 0.0
+        own = set(inside)
+        if not areas:
+            verdict = "outside_huc10s"
+        elif len(areas) == 1 and next(iter(areas)) in own:
+            verdict = "one_huc10"
+        else:
+            top = max(areas.values())
+            verdict = "spans_point_majority" if any(areas.get(k) == top for k in own) else "spans_point_minority"
+        reach: float | None = None
+        if own and (verdict != "one_huc10" or outside >= AREA_FLOOR_M2):
+            own_poly = shapely.union_all([full[k] for k in sorted(own)])
+            beyond = shapely.difference(poly, own_poly)
+            if not beyond.is_empty:
+                reach = round(float(shapely.distance(own_poly, shapely.points(shapely.get_coordinates(beyond))).max()), 1)
+        shares = sorted(((k, round(v / area, 4)) for k, v in areas.items()), key=lambda kv: (-kv[1], kv[0]))
+        return {"overlap": verdict, "area_shares": [list(s) for s in shares],
+                "outside_share": round(outside / area, 4) if outside >= AREA_FLOOR_M2 else 0.0,
+                "outside_reach_m": reach, "area_m2": round(area, 1), "polygon_source": key}, slivers
+
     usgs_claims_path = hydro / USGS_SITE_CLAIMS
     claims = _usgs_claims(usgs_claims_path)
     features, feature_files = _features(hydro)
@@ -286,6 +514,7 @@ def check(*, data_dir: Path, config_dir: Path, wbd_payload: bytes, codes_payload
     cross: dict[str, Counter[str]] = {}
     verdicts: dict[str, dict[str, Counter[str]]] = {}
     retired: dict[str, dict[str, Any]] = {}
+    overlaps: dict[str, Counter[str]] = {}
     rows = []
     for f in sorted(features, key=lambda x: x["feature_id"]):
         kind = f["feature_type"]
@@ -350,7 +579,19 @@ def check(*, data_dir: Path, config_dir: Path, wbd_payload: bytes, codes_payload
                     verdict = ("no_accuracy" if accuracy is None
                                else "within_accuracy" if usgs_distance <= accuracy else "beyond_accuracy")
                 tally[f"huc{level}"][verdict] += 1
-        if state == "AGREES" and verdict in (None, "agrees"):
+        measured = overlap_of(f, inside)
+        overlap = measured[0] if measured else None
+        if kind in hw.OVERLAP_TYPES:
+            tally_o = overlaps.setdefault(kind, Counter())
+            if overlap is None:
+                tally_o["point_only"] += 1
+            else:
+                tally_o["polygon"] += 1
+                tally_o[overlap["overlap"]] += 1
+                tally_o["slivers_below_floor"] += measured[1] if measured else 0
+                tally_o["with_outside_share"] += 1 if overlap["outside_share"] else 0
+        if (state == "AGREES" and verdict in (None, "agrees")
+                and (overlap is None or (overlap["overlap"] == "one_huc10" and not overlap["outside_share"]))):
             continue
         if near is None:
             near = nearest_other(pt, set(inside))
@@ -364,6 +605,8 @@ def check(*, data_dir: Path, config_dir: Path, wbd_payload: bytes, codes_payload
         }
         if state in ("FULL_ONLY", "SIMPLIFIED_ONLY", "OUTSIDE_BOTH"):
             row["outline_m"] = round(float(outline.distance(pt)), 1)
+        if overlap is not None:
+            row.update(overlap)
         rows.append(row)
 
     for kind, c in counts.items():
@@ -380,6 +623,14 @@ def check(*, data_dir: Path, config_dir: Path, wbd_payload: bytes, codes_payload
             raise CheckError(f"{kind}: USGS verdicts do not close against the {sum(cross[kind].values())} coded sites")
     if sum(e["sites"] for e in retired.values()) != sum(v[f"huc{lv}"]["retired_code"] for v in verdicts.values() for lv in (10, 8)):
         raise CheckError("the retired-code summary does not close against the retired_code verdicts")
+    for kind, o in overlaps.items():
+        located = counts.get(kind, Counter())["located"]
+        if o["polygon"] + o["point_only"] != located or sum(o[v] for v in hw.POLYGON_OVERLAP_VERDICTS) != o["polygon"]:
+            raise CheckError(f"{kind}: {o['polygon']} polygon and {o['point_only']} point-only features do not close "
+                             f"against {located} located, or their overlap verdicts do not sum to the polygons")
+    for key in layers:
+        polygon_sources[key]["features_checked"] = len(used[key])
+        polygon_sources[key]["claims_without_feature"] = polygon_sources[key]["polygons"] - len(used[key])
 
     def sha(path: Path) -> dict[str, Any]:
         payload = path.read_bytes()
@@ -391,6 +642,7 @@ def check(*, data_dir: Path, config_dir: Path, wbd_payload: bytes, codes_payload
 
     inputs = [sha(geojson), sha(hydro / SURFACE_RECEIPT)]
     inputs += [sha(usgs_claims_path)] if usgs_claims_path.is_file() else []
+    inputs += [sha(p) for p in claim_files]
     inputs += [sha(p) for p in feature_files]
     return {
         "schema_version": SCHEMA,
@@ -408,7 +660,12 @@ def check(*, data_dir: Path, config_dir: Path, wbd_payload: bytes, codes_payload
                    f"records where the sites carrying each one lie at full resolution, as observed, not as a "
                    f"crosswalk USGS publishes. A current code that names another HUC is measured as the "
                    f"full-resolution distance from the site to that HUC10 (or to the union of the HUC8's HUC10s), "
-                   f"against the published coordinate accuracy."),
+                   f"against the published coordinate accuracy. A waterbody or reservoir placed from an NHD or NWI "
+                   f"polygon is also measured by area: its full-resolution source polygon (NHD pages pinned by the "
+                   f"surface receipt; NWI ponds and lakes identified by GlobalID and by reproducing every claim's "
+                   f"representative point) is intersected with each full-resolution HUC10, a share counting from "
+                   f"{AREA_FLOOR_M2} m², and outside_reach_m is how far its farthest vertex beyond the point's "
+                   f"HUC10 lies from that HUC10. The area is evidence and never changes a placement or a state."),
         "band_m": band,
         "hausdorff_m_by_huc10": hausdorff,
         "sources": {
@@ -422,6 +679,7 @@ def check(*, data_dir: Path, config_dir: Path, wbd_payload: bytes, codes_payload
                 "bytes": len(huc_codes_payload), "codes": len(table),
                 "codes_by_digits": {str(n): c for n, c in sorted(Counter(len(k) for k in table).items())},
                 "matches_wbd_huc10_and_huc8": True, "evidence_tier": "T1"},
+            **polygon_sources,
         },
         "inputs": inputs,
         "counts": {"by_type": {k: dict(sorted(v.items())) for k, v in sorted(counts.items())},
@@ -429,6 +687,11 @@ def check(*, data_dir: Path, config_dir: Path, wbd_payload: bytes, codes_payload
         "usgs_huc_crosscheck": {k: dict(sorted(v.items())) for k, v in sorted(cross.items())},
         "usgs_huc_verdicts": {k: {"huc10": dict(sorted(v["huc10"].items())), "huc8": dict(sorted(v["huc8"].items())),
                                   "region_only": v["region_only"]["sites"]} for k, v in sorted(verdicts.items())},
+        "polygon_area_floor_m2": AREA_FLOOR_M2,
+        "polygon_overlap": {k: {"polygon": o["polygon"], "point_only": o["point_only"],
+                                "verdicts": {v: o[v] for v in hw.POLYGON_OVERLAP_VERDICTS if o[v]},
+                                "slivers_below_floor": o["slivers_below_floor"],
+                                "with_outside_share": o["with_outside_share"]} for k, o in sorted(overlaps.items())},
         "usgs_retired_codes": [{**e, "by_type": dict(sorted(e["by_type"].items())),
                                 "full_huc10s": dict(sorted(e["full_huc10s"].items()))}
                                for _, e in sorted(retired.items())],
@@ -462,8 +725,9 @@ def verify(data_dir: Path) -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--src-dir", type=Path,
-                    help=f"raw sources: wbd/huc10.json, coordinate_accuracy_codes.json and {HUC_CODES_FILE}")
-    ap.add_argument("--fetch", action="store_true", help="fetch the three sources live")
+                    help=f"raw sources: wbd/huc10.json, coordinate_accuracy_codes.json, {HUC_CODES_FILE}, "
+                         "nhd_wb/page_*.json and nwi_wb/page_*.json")
+    ap.add_argument("--fetch", action="store_true", help="fetch the sources live")
     ap.add_argument("--verify", action="store_true", help="only check the committed ledger still matches its inputs")
     ap.add_argument("--data-dir", type=Path, default=DATA_DIR)
     ap.add_argument("--config-dir", type=Path, default=CONFIG_DIR)
@@ -485,9 +749,17 @@ def main(argv: list[str] | None = None) -> int:
             wbd_payload = (args.src_dir / "wbd" / "huc10.json").read_bytes()
             codes_payload = (args.src_dir / "coordinate_accuracy_codes.json").read_bytes()
             huc_codes_payload = (args.src_dir / HUC_CODES_FILE).read_bytes()
+        polygon_payloads: dict[str, list[bytes]] = {}
+        urls = polygon_source_urls(args.config_dir)
+        for key, spec in POLYGON_SOURCE_SPECS.items():
+            if not (args.data_dir / hi.HYDRO_DIR / spec["claims"]).is_file():
+                continue
+            polygon_payloads[key] = (fetch_polygon_pages(key, urls[key]["url"]) if args.fetch else
+                                     [p.read_bytes() for p in sorted((args.src_dir / spec["dir"]).glob("page_*.json"))])
         ledger = check(data_dir=args.data_dir, config_dir=args.config_dir, wbd_payload=wbd_payload,
                        codes_payload=codes_payload, codes_url=ACCURACY_CODES_URL,
-                       huc_codes_payload=huc_codes_payload, huc_codes_url=HUC_CODES_URL, now=now)
+                       huc_codes_payload=huc_codes_payload, huc_codes_url=HUC_CODES_URL, now=now,
+                       polygon_payloads=polygon_payloads)
         text = render(ledger)
         json.loads(text)  # the hand-joined rows must still be one JSON document
         if len(text.encode()) > LEDGER_BUDGET_BYTES:
@@ -498,12 +770,17 @@ def main(argv: list[str] | None = None) -> int:
     hi.atomic_write(args.data_dir / hi.HYDRO_DIR / LEDGER_FILE, text)
     total = ledger["counts"]["total"]
     parts = ", ".join(f"{total.get(s, 0)} {s}" for s in hw.BOUNDARY_STATES if total.get(s))
+    overlap: Counter[str] = Counter()
+    for o in ledger["polygon_overlap"].values():
+        overlap.update(o["verdicts"])
     usgs: Counter[str] = Counter()
     for v in ledger["usgs_huc_verdicts"].values():
         for level in ("huc10", "huc8"):
             usgs.update(v[level])
     print(f"check_hydro_huc10_boundaries: PASS — {total.get('located', 0)} located features: {parts}; "
           f"band {ledger['band_m']} m; USGS HUC: " + ", ".join(f"{usgs[k]} {k}" for k in hw.USGS_HUC_VERDICTS if usgs[k])
+          + "; polygon overlap: " + (", ".join(f"{overlap[k]} {k}" for k in hw.POLYGON_OVERLAP_VERDICTS if overlap[k])
+                                     or "no polygon sources")
           + f"; {len(ledger['rows'])} rows")
     return 0
 
