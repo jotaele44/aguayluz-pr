@@ -114,6 +114,37 @@ test('the USGS HUC filter lists the wells behind a verdict count, and a listed w
   expect(failures, failures.join('\n')).toEqual([])
 })
 
+test('the HUC10 overlap filter lists the waterbodies whose polygon spans two HUC10s, and one words its shares', async ({ page, request }) => {
+  const failures = trackRuntimeFailures(page)
+  const summary = (await (await request.get(`${backendUrl}/hydro/inventory/summary`)).json()).huc10_check
+  const waterbody = summary.polygon_overlap.waterbody
+  const spans = (waterbody.verdicts.spans_point_majority ?? 0) + (waterbody.verdicts.spans_point_minority ?? 0)
+  expect(spans).toBeGreaterThan(0)
+  const live = await (await request.get(`${backendUrl}/hydro/features?type=waterbody&overlap=spans&limit=1`)).json()
+  expect(live.total).toBe(spans) // the list closes against the summary's count
+  const [[firstHuc, firstShare]] = live.items[0].overlap_check.area_shares
+  const percent = `${+(firstShare * 100).toFixed(2)}%`
+  await page.goto('/hydro-inventory', { waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: 'Surface water' }).click()
+  await page.getByRole('button', { name: 'Waterbodies' }).click()
+  await page.getByRole('group', { name: 'HUC10 overlap' }).getByRole('button', { name: 'Spans two or more HUC10s' }).click()
+  await expect(page.getByTestId('overlap-filter-note')).toContainText('whose source polygon spans two or more HUC10s')
+  await expect(page.getByText(`${spans} waterbodies`, { exact: true })).toBeVisible()
+  const row = page.getByTestId('waterbody-row').first()
+  await expect(row).toContainText(`polygon spans ${firstHuc} ${percent}`)
+  await row.getByRole('button').first().click()
+  await expect(page.getByTestId('feature-overlap')).toContainText(`polygon spans HUC10s ${firstHuc} (${percent}`)
+
+  await page.getByRole('button', { name: 'Sources & coverage' }).click()
+  const block = page.getByTestId('polygon-overlap-check')
+  await expect(block).toContainText('the bytes the surface receipt pinned')
+  const cells = block.getByRole('row', { name: /^waterbody/ }).getByRole('cell')
+  await expect(cells).toHaveText([String(waterbody.polygon), String(waterbody.point_only), String(waterbody.verdicts.one_huc10 ?? 0),
+    String(waterbody.verdicts.spans_point_majority ?? 0), String(waterbody.verdicts.spans_point_minority ?? 0),
+    String(waterbody.verdicts.outside_huc10s ?? 0), String(waterbody.slivers_below_floor)])
+  expect(failures, failures.join('\n')).toEqual([])
+})
+
 // Ids copied from data/hydro/ (HUC10 2101000204, gauge USGS 50027600). The alert itself is
 // served by page.route so the tests do not depend on which rises are within retention;
 // /hydro/huc10-check stays live on the committed boundary check unless a test says otherwise.

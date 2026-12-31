@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Download, RefreshCw } from 'lucide-react'
 
 import DroughtMap from '@/components/DroughtMap'
@@ -23,6 +23,7 @@ const CATEGORY_META = {
 }
 
 function formatPercent(value) {
+  if (value == null || value === '') return '—'
   const number = Number(value)
   return Number.isFinite(number) ? `${number.toFixed(number % 1 ? 1 : 0)}%` : '—'
 }
@@ -136,10 +137,11 @@ export default function DroughtPage() {
     for (const query of queries) query.refetch?.()
   }
 
-  const stats = summary?.statistics
+  const stats = summary?.status === 'available' ? summary?.statistics : null
   const change = summary?.change
   const history = (summary?.history || []).slice(-8).reverse()
   const footprintAvailable = summary?.status === 'available' && (footprint?.features?.length || 0) > 0
+  useEffect(() => { if (!footprintAvailable) setSelectedFootprint(null) }, [footprintAvailable])
 
   const latestReservoir = latestDate(reservoirs)
   const latestGauge = latestFeatureTime(gaugeQuery.data, 'valid_time')
@@ -172,7 +174,7 @@ export default function DroughtPage() {
           </button>
           <button
             type="button"
-            onClick={() => mapRef.current?.exportSnapshot?.()}
+            onClick={() => { if (footprintAvailable) mapRef.current?.exportSnapshot?.() }}
             disabled={!footprintAvailable}
             className="inline-flex items-center gap-1.5 rounded border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-xs text-sky-200 hover:bg-sky-500/20 disabled:cursor-not-allowed disabled:opacity-40"
           >
@@ -183,34 +185,35 @@ export default function DroughtPage() {
       </header>
 
       <div className="grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_430px]">
-        <main className="min-h-[560px] p-3 xl:min-h-0">
-          {footprintAvailable ? (
+        <main className="flex min-h-[560px] flex-col gap-2 p-3 xl:min-h-0">
+          {!footprintAvailable && (
+            <div role="status" className="flex shrink-0 gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
+              <AlertTriangle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
+              <div>
+                <div className="text-sm font-semibold text-amber-200">USDM footprint unavailable</div>
+                <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                  AguaYLuz has not promoted a current official vector footprint into this surface. This state is not interpreted as “no drought.” The map, municipio boundaries and the other layers remain available where their own source data permit.
+                </p>
+              </div>
+            </div>
+          )}
+          <div className="relative min-h-[520px] flex-1">
             <DroughtMap
               ref={mapRef}
-              footprint={footprint}
+              footprint={footprintAvailable ? footprint : null}
               municipios={municipioQuery.data}
               assets={assetsQuery.data}
               gauges={gaugeQuery.data}
               alerts={alerts}
               outageEvents={outageEvents}
               rainByGeoid={rainByGeoid}
-              mapDate={summary.map_date}
-              statistics={stats}
+              mapDate={footprintAvailable ? summary.map_date : null}
+              statistics={footprintAvailable ? stats : null}
               selectedMunicipio={selectedMunicipio?.name}
               onMunicipioSelect={setSelectedMunicipio}
               onFootprintSelect={setSelectedFootprint}
             />
-          ) : (
-            <div className="flex h-full min-h-[520px] items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/5 p-8 text-center">
-              <div className="max-w-lg">
-                <AlertTriangle className="mx-auto h-8 w-8 text-amber-300" />
-                <div className="mt-3 text-sm font-semibold text-amber-200">USDM footprint unavailable</div>
-                <p className="mt-2 text-xs leading-relaxed text-slate-400">
-                  AguaYLuz has not promoted a current official vector footprint into this surface. This state is not interpreted as “no drought.”
-                </p>
-              </div>
-            </div>
-          )}
+          </div>
         </main>
 
         <aside className="min-h-0 overflow-y-auto border-l border-slate-800 bg-slate-950 p-3">
@@ -228,7 +231,7 @@ export default function DroughtPage() {
               <p className="mt-2 text-[10px] leading-relaxed text-slate-400">
                 Percentages are cumulative area shares: D2 includes land also classified D3/D4. They are not mutually exclusive bins and must not be summed.
               </p>
-              {selectedFootprint?.category && (
+              {footprintAvailable && selectedFootprint?.category && (
                 <div className="mt-2 rounded border border-sky-500/30 bg-sky-500/5 p-2 text-[11px] text-sky-200">
                   Selected footprint: <strong>{selectedFootprint.category}</strong> · {CATEGORY_META[selectedFootprint.category]?.label}
                 </div>

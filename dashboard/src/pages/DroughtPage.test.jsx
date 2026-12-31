@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { forwardRef, useImperativeHandle } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import DroughtPage from '@/pages/DroughtPage'
+import { useDroughtSummary, useDroughtFootprint } from '@/lib/drought-hooks'
 
 const exportSnapshot = vi.fn()
 const query = (data) => ({ data, isFetching: false, refetch: vi.fn() })
@@ -11,7 +12,7 @@ vi.mock('@/components/DroughtMap', () => ({
   default: forwardRef(function MockDroughtMap(props, ref) {
     useImperativeHandle(ref, () => ({ exportSnapshot }))
     return (
-      <div data-testid="drought-map">
+      <div data-testid="drought-map" data-footprint-features={props.footprint?.features?.length || 0} data-independent-gauges={props.gauges?.features?.length || 0} data-map-date={props.mapDate || ""}>
         <button type="button" onClick={() => props.onMunicipioSelect({ name: 'Lajas', geoid: '72079' })}>
           Select Lajas
         </button>
@@ -109,6 +110,31 @@ describe('DroughtPage', () => {
     expect(screen.getByText(/No authoritative geospatial rationing feed/)).toBeInTheDocument()
     expect(screen.getByText('RAW_UNFROZEN', { exact: false })).toBeInTheDocument()
     expect(screen.getByText('a'.repeat(64))).toBeInTheDocument()
+  })
+
+  it('keeps the real independent map visible when official USDM geometry is unavailable', () => {
+    useDroughtSummary.mockReturnValue(query({status:'unavailable', statistics:{D0:null,D1:0,D2:4}, municipios:[], history:[]}))
+    useDroughtFootprint.mockReturnValue(query({type:'FeatureCollection', features:[]}))
+    try {
+      render(<DroughtPage />)
+      const map=screen.getByTestId('drought-map')
+      expect(map).toBeInTheDocument()
+      expect(map).toHaveAttribute('data-footprint-features','0')
+      expect(map).toHaveAttribute('data-independent-gauges','1')
+      expect(map).toHaveAttribute('data-map-date','')
+      expect(screen.getByText('USDM footprint unavailable')).toBeInTheDocument()
+      expect(screen.getByText(/not interpreted as “no drought/)).toBeInTheDocument()
+      const status=screen.getByRole('heading',{name:'Current USDM status'}).closest('section')
+      expect(within(status).getAllByText('—')).toHaveLength(5)
+      expect(within(status).queryByText('0%')).not.toBeInTheDocument()
+      const exportButton=screen.getByRole('button',{name:'Export PNG'})
+      expect(exportButton).toBeDisabled()
+      fireEvent.click(exportButton)
+      expect(exportSnapshot).not.toHaveBeenCalled()
+    } finally {
+      useDroughtSummary.mockImplementation(()=>query(summary))
+      useDroughtFootprint.mockImplementation(()=>query({type:'FeatureCollection',status:'available',features:[{type:'Feature',properties:{category:'D3'},geometry:{type:'Polygon',coordinates:[]}}]}))
+    }
   })
 
   it('pivots the intelligence rail from map selection and exports a briefing PNG', () => {

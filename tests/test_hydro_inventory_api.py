@@ -270,3 +270,80 @@ def test_huc10_check_takes_one_to_a_hundred_ids(data_dir):
     assert client().get("/hydro/huc10-check", params={"ids": many}).status_code == 422
     most = ",".join(f"PLANT:X:{n}" for n in range(api.HUC10_CHECK_MAX_IDS))
     assert len(client().get("/hydro/huc10-check", params={"ids": most}).json()["verdicts"]) == api.HUC10_CHECK_MAX_IDS
+
+
+SPANNING = "WATERBODY:NHD:26388753"  # DIFFERS_UNRESOLVED by its point; 99.93 % of its area in the full-resolution HUC10
+
+
+def _overlap_total(check: dict, verdicts: tuple[str, ...]) -> int:
+    return sum(o["verdicts"].get(v, 0) for o in check["polygon_overlap"].values() for v in verdicts)
+
+
+def _unlisted_polygon_feature(data_dir) -> dict:
+    listed = {r["feature_id"] for r in json.loads((data_dir / "hydro" / "huc10_boundary_check.json").read_text())["rows"]}
+    rows = hi.read_jsonl(data_dir / "hydro" / "features_waterbody.jsonl")
+    return next(f for f in rows if hw.polygon_source(f) and f["feature_id"] not in listed)
+
+
+def test_summary_carries_the_polygon_overlap_and_its_frozen_sources(data_dir):
+    check = client().get("/hydro/inventory/summary").json()["huc10_check"]
+    overlap, by_type = check["polygon_overlap"], check["counts"]["by_type"]
+    assert set(overlap) == set(hw.OVERLAP_TYPES) and check["polygon_area_floor_m2"] == 0.01
+    for kind, o in overlap.items():  # every located waterbody and reservoir is a polygon or a point
+        assert o["polygon"] + o["point_only"] == by_type[kind]["located"]
+        assert sum(o["verdicts"].values()) == o["polygon"]
+    nhd, nwi = check["polygon_sources"]["nhd_waterbodies"], check["polygon_sources"]["nwi_waterbodies"]
+    assert nhd["matches_surface_receipt"] is True and nhd["evidence_tier"] == nwi["evidence_tier"] == "T1"
+    assert nwi["where"].startswith("WETLAND_TYPE IN (") and nwi["points_reproduced"] == nwi["claims"]
+    assert nhd["features_checked"] + nwi["features_checked"] == sum(o["polygon"] for o in overlap.values())
+
+
+def test_overlap_filter_lists_the_features_behind_each_count(data_dir):
+    check = client().get("/hydro/inventory/summary").json()["huc10_check"]
+    for value in api.OVERLAP_FILTERS:
+        wanted = api.OVERLAP_SPANS if value == "spans" else (value,)
+        body = client().get("/hydro/features", params={"overlap": value, "limit": 10000}).json()
+        assert body["total"] == _overlap_total(check, wanted) and body["huc10_check_current"] is True
+        assert all(r["overlap_check"]["overlap"] in wanted for r in body["items"])
+        assert all(r["feature_type"] in hw.OVERLAP_TYPES for r in body["items"])
+    assert _overlap_total(check, api.OVERLAP_SPANS) > 0 and _overlap_total(check, ("one_huc10",)) > 0
+    spans = client().get("/hydro/features", params={"type": "reservoir", "overlap": "spans", "limit": 10000}).json()
+    assert spans["total"] == check["polygon_overlap"]["reservoir"]["verdicts"].get("spans_point_majority", 0) + \
+        check["polygon_overlap"]["reservoir"]["verdicts"].get("spans_point_minority", 0)
+    found = spans["items"][0]["overlap_check"]
+    assert len(found["area_shares"]) >= 2 and found["outside_reach_m"] is not None
+    assert "overlap_check" not in client().get("/hydro/features", params={"type": "waterbody", "limit": 1}).json()["items"][0]
+
+
+def test_feature_detail_carries_its_polygon_overlap(data_dir):
+    spanning = client().get(f"/hydro/features/{SPANNING}").json()["huc10_check"]
+    assert spanning["state"] == "DIFFERS_UNRESOLVED"  # the area is evidence; the state stays point-based
+    assert spanning["overlap"] == "spans_point_majority" and spanning["polygon_source"] == "nhd_waterbodies"
+    assert spanning["area_shares"] == [["2101000401", 0.9993], ["2101000406", 0.0007]]
+    assert spanning["full_huc10s"] == ["2101000401"] and spanning["outside_reach_m"] < spanning["band_m"]
+    unlisted = _unlisted_polygon_feature(data_dir)
+    verdict = client().get(f"/hydro/features/{unlisted['feature_id']}").json()["huc10_check"]
+    assert verdict["state"] == "AGREES" and verdict["overlap"] == "one_huc10" and verdict["area_shares"] is None
+    assert verdict["polygon_source"] == hw.polygon_source(unlisted)
+    point_only = next(f for f in hi.read_jsonl(data_dir / "hydro" / "features_reservoir.jsonl")
+                      if f.get("lat") is not None and hw.polygon_source(f) is None)
+    assert "overlap" not in client().get(f"/hydro/features/{point_only['feature_id']}").json()["huc10_check"]
+
+
+def test_overlap_filter_refuses_other_values_and_a_missing_check(data_dir):
+    assert client().get("/hydro/features", params={"overlap": "partial"}).status_code == 422
+    (data_dir / "hydro" / "huc10_boundary_check.json").unlink()
+    assert client().get("/hydro/features", params={"overlap": "spans"}).status_code == 422
+
+
+def test_a_stale_check_reads_no_unlisted_polygon_as_wholly_in_one_huc10(data_dir):
+    geo = data_dir / "geo" / "pr_watersheds.geojson"
+    geo.write_text(json.dumps(json.loads(geo.read_text())))
+    rows = json.loads((data_dir / "hydro" / "huc10_boundary_check.json").read_text())["rows"]
+    body = client().get("/hydro/features", params={"overlap": "one_huc10", "limit": 10000}).json()
+    assert body["huc10_check_current"] is False
+    assert body["total"] == sum(1 for r in rows if r.get("overlap") == "one_huc10")
+    spans = client().get("/hydro/features", params={"overlap": "spans", "limit": 10000}).json()
+    assert spans["total"] == sum(1 for r in rows if r.get("overlap") in api.OVERLAP_SPANS) > 0  # rows keep theirs
+    unlisted = _unlisted_polygon_feature(data_dir)
+    assert client().get(f"/hydro/features/{unlisted['feature_id']}").json()["huc10_check"]["overlap"] is None

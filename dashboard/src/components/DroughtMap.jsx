@@ -87,11 +87,12 @@ function latestGaugeTime(gauges) {
   return times.at(-1) || null
 }
 
-function ControlButton({ active, children, onClick }) {
+function ControlButton({ active, children, onClick, disabled = false }) {
   return (
     <button
       type="button"
-      aria-pressed={Boolean(active)}
+      aria-pressed={Boolean(active && !disabled)}
+      disabled={disabled}
       onClick={onClick}
       className={`rounded border px-2 py-1 text-[11px] transition ${
         active
@@ -133,6 +134,7 @@ const DroughtMap = forwardRef(function DroughtMap({
 
   const water = useMemo(() => waterAssetFeatures(assets), [assets])
   const outages = useMemo(() => directOutageFeatures(outageEvents), [outageEvents])
+  const hasFootprint = (footprint?.features?.length || 0) > 0
   const alertGeo = alerts || EMPTY
   const gaugeGeo = gauges || EMPTY
 
@@ -338,14 +340,14 @@ const DroughtMap = forwardRef(function DroughtMap({
     if (!ready || !mapRef.current) return
     const map = mapRef.current
     const visibility = (on) => (on ? 'visible' : 'none')
-    map.setLayoutProperty('drought-footprint-fill', 'visibility', visibility(layers.footprint))
-    map.setLayoutProperty('drought-footprint-line', 'visibility', visibility(layers.footprint))
+    map.setLayoutProperty('drought-footprint-fill', 'visibility', visibility(hasFootprint && layers.footprint))
+    map.setLayoutProperty('drought-footprint-line', 'visibility', visibility(hasFootprint && layers.footprint))
     map.setLayoutProperty('rainfall-fill', 'visibility', visibility(layers.rainfall))
     map.setLayoutProperty('water-assets', 'visibility', visibility(layers.water))
     map.setLayoutProperty('drought-gauges', 'visibility', visibility(layers.gauges))
     map.setLayoutProperty('drought-outages', 'visibility', visibility(layers.outages))
     map.setLayoutProperty('drought-alerts', 'visibility', visibility(layers.alerts))
-  }, [layers, ready])
+  }, [layers, ready, hasFootprint])
 
   useEffect(() => {
     if (!ready || !mapRef.current) return
@@ -365,6 +367,7 @@ const DroughtMap = forwardRef(function DroughtMap({
 
   useImperativeHandle(ref, () => ({
     exportSnapshot() {
+      if (!hasFootprint) return false
       const map = mapRef.current
       if (!map) return false
       const source = map.getCanvas()
@@ -418,11 +421,11 @@ const DroughtMap = forwardRef(function DroughtMap({
       }, 'image/png')
       return true
     },
-  }), [gaugeGeo, mapDate, outages.features.length, statistics, water.features.length])
+  }), [gaugeGeo, mapDate, outages.features.length, statistics, water.features.length, hasFootprint])
 
   return (
     <div className="relative h-full min-h-[520px] w-full overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
-      <div ref={containerRef} className="h-full w-full" data-map-ready={ready ? 'true' : 'false'} />
+      <div ref={containerRef} className="h-full w-full" data-map-ready={ready ? 'true' : 'false'} data-usdm-footprint-feature-count={footprint?.features?.length || 0} />
 
       <div className="absolute left-3 top-3 max-w-[340px] rounded-xl border border-slate-700/70 bg-slate-950/90 p-3 shadow-xl backdrop-blur">
         <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-slate-100">
@@ -441,6 +444,7 @@ const DroughtMap = forwardRef(function DroughtMap({
             <ControlButton
               key={key}
               active={layers[key]}
+              disabled={key === 'footprint' && !hasFootprint}
               onClick={() => setLayers((state) => ({ ...state, [key]: !state[key] }))}
             >
               {label}
@@ -452,7 +456,7 @@ const DroughtMap = forwardRef(function DroughtMap({
         </div>
       </div>
 
-      <div className="absolute bottom-3 left-3 rounded-lg border border-slate-700/70 bg-slate-950/90 px-3 py-2 shadow-xl backdrop-blur">
+      {hasFootprint && (<div className="absolute bottom-3 left-3 rounded-lg border border-slate-700/70 bg-slate-950/90 px-3 py-2 shadow-xl backdrop-blur">
         <div className="mb-1 text-[10px] uppercase tracking-wide text-slate-400">USDM intensity</div>
         <div className="flex flex-wrap gap-x-3 gap-y-1">
           {Object.entries(CATEGORY_COLORS).map(([category, color]) => (
@@ -463,6 +467,8 @@ const DroughtMap = forwardRef(function DroughtMap({
           ))}
         </div>
       </div>
+
+      )}
 
       <div className="absolute bottom-3 right-3 rounded-lg border border-slate-700/70 bg-slate-950/90 px-3 py-2 text-[10px] text-slate-400 shadow-xl backdrop-blur">
         USDM {mapDate || 'unavailable'} · municipios selectable

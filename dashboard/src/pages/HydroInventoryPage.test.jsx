@@ -70,6 +70,20 @@ const SUMMARY = {
     ],
     usgs_huc_codes: { url: 'https://api.waterdata.usgs.gov/ogcapi/v0/collections/hydrologic-unit-codes/items?f=json', byte_sha256: 'c5b530ca4a399a3c337881fba32e3055e91556619556a0a2a9785956b7273aad',
       bytes: 48731, codes: 264, matches_wbd_huc10_and_huc8: true, evidence_tier: 'T1' },
+    polygon_area_floor_m2: 0.01,
+    polygon_overlap: {
+      reservoir: { polygon: 653, point_only: 153, verdicts: { one_huc10: 644, spans_point_majority: 9 }, slivers_below_floor: 0, with_outside_share: 0 },
+      waterbody: { polygon: 4889, point_only: 60, verdicts: { one_huc10: 4767, spans_point_majority: 122 }, slivers_below_floor: 1, with_outside_share: 0 },
+    },
+    polygon_sources: {
+      nhd_waterbodies: { url: 'https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/12/query?where=1%3D1', matches_surface_receipt: true, polygons: 3869, claims: 3869,
+        points_reproduced: 3869, features_checked: 3869, evidence_tier: 'T1',
+        pages: [{ byte_sha256: '99f1a0c8a7e9b537c8dc728f6b75ce6e846545371e61383532653ea08f365883', bytes: 3316844, features: 1000 }, { byte_sha256: 'ed778c73ea51338d6576fb5992b189f2b94d9f3d5e199f46c1af520d6b0b3e6c', bytes: 42, features: 0 }] },
+      nwi_waterbodies: { url: 'https://fwspublicservices.wim.usgs.gov/wetlandsmapservice/rest/services/Wetlands/MapServer/0/query', where: "WETLAND_TYPE IN ('Freshwater Pond','Lake')",
+        identity: "No receipt pins this query: the polygon ids equal the claims' GlobalIDs and every claim's point is reproduced from its polygon.",
+        polygons: 1673, claims: 1673, points_reproduced: 1673, features_checked: 1673, evidence_tier: 'T1',
+        pages: [{ byte_sha256: '9d373d1064db' + '0'.repeat(52), bytes: 826681, features: 500 }] },
+    },
   },
 }
 const AQUIFERS = { total: 2, items: [
@@ -137,6 +151,32 @@ const USGS_ROWS = {
     usgs_huc: '21010004', usgs_agrees: null, usgs_level: 8, usgs_verdict: 'no_accuracy', usgs_distance_m: 11838.1 }),
 }
 const withCheck = (huc10_check) => ({ ...DETAIL, huc10_check })
+// A waterbody or reservoir and its check, as GET /hydro/features/{id} returns them.
+// Copied from data/hydro/features_waterbody.jsonl: an unnamed NHD swamp/marsh.
+const POND = { feature_id: 'WATERBODY:NHD:26388753', feature_type: 'waterbody', sources: ['usgs_nhd_waterbodies'], water_type: 'swamp/marsh', areasqkm: 0.0261,
+  lat: 17.944761, lon: -66.921406, huc10: '2101000406', location_source: 'usgs_nhd_waterbodies', claim_ids: [] }
+const pondCheck = (row) => ({ feature_id: POND.feature_id, feature_type: 'waterbody', state: 'AGREES', polygon_source: 'nhd_waterbodies', ...row, ...CHECKED_AT })
+const withPond = (huc10_check, feature = POND) => ({ ...DETAIL, feature, huc10_check })
+const OVERLAP_ROWS = {
+  // data/hydro/huc10_boundary_check.json: placed in 2101000406 by the simplified polygons, its point in 2101000401 at full resolution.
+  majority: pondCheck({ state: 'DIFFERS_UNRESOLVED', simplified_huc10: '2101000406', full_huc10s: ['2101000401'], distance_m: 0.8, nearest_other_huc10: '2101000406',
+    accuracy_code: null, accuracy_m: null, overlap: 'spans_point_majority', area_shares: [['2101000401', 0.9993], ['2101000406', 0.0007]], outside_share: 0,
+    outside_reach_m: 0.1, area_m2: 26085.9 }),
+  // CONSTRUCTED: the verdicts the committed ledger holds no example of.
+  minority: pondCheck({ simplified_huc10: '2101000406', full_huc10s: ['2101000406'], distance_m: 160.2, nearest_other_huc10: '2101000401', accuracy_code: null, accuracy_m: null,
+    overlap: 'spans_point_minority', area_shares: [['2101000401', 0.7241], ['2101000406', 0.2759]], outside_share: 0, outside_reach_m: 410.5, area_m2: 6400 }),
+  unlisted: pondCheck({ overlap: 'one_huc10', area_shares: null, outside_share: null, outside_reach_m: null, area_m2: null }),
+  coastal: pondCheck({ simplified_huc10: '2101000406', full_huc10s: ['2101000406'], distance_m: 900, nearest_other_huc10: '2101000401', accuracy_code: null, accuracy_m: null,
+    overlap: 'one_huc10', area_shares: [['2101000406', 0.9]], outside_share: 0.1, outside_reach_m: 111.2, area_m2: 1200 }),
+  outside: pondCheck({ state: 'OUTSIDE_BOTH', simplified_huc10: null, full_huc10s: [], distance_m: 8000, nearest_other_huc10: '2101000406', outline_m: 900,
+    accuracy_code: null, accuracy_m: null, overlap: 'outside_huc10s', area_shares: [], outside_share: 1, outside_reach_m: null, area_m2: 500 }),
+  stale: pondCheck({ state: 'NOT_CHECKED', overlap: null, area_shares: null, outside_share: null, outside_reach_m: null, area_m2: null, current: false }),
+}
+const SPANNING = { total: 1, offset: 0, limit: 50, huc10_check_current: true, items: [
+  { feature_id: POND.feature_id, feature_type: 'waterbody', sources: ['usgs_nhd_waterbodies'], water_type: 'swamp/marsh', areasqkm: 0.0261,
+    lat: POND.lat, lon: POND.lon, huc10: '2101000406', located: true,
+    overlap_check: { overlap: 'spans_point_majority', area_shares: [['2101000401', 0.9993], ['2101000406', 0.0007]], outside_share: 0, outside_reach_m: 0.1,
+      area_m2: 26085.9, polygon_source: 'nhd_waterbodies' } }] }
 
 // Shows the router's query string so a test can see what the page put in the URL.
 function SearchProbe() {
@@ -429,6 +469,108 @@ describe('HydroInventoryPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Wells' }))
     await screen.findByText('CABO ROJO I')
     expect(screen.queryByRole('group', { name: 'USGS HUC' })).not.toBeInTheDocument()
+  })
+
+  it('shows how the waterbody and reservoir polygons divide among the HUC10s in Sources & coverage', async () => {
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sources & coverage' }))
+    const block = await screen.findByTestId('polygon-overlap-check')
+    expect(block).toHaveTextContent('a share counting from 0.01 m². The area is evidence and never changes a placement or a state.')
+    expect(block).toHaveTextContent('NHD waterbodies: 2 pages (first sha256 99f1a0c8a7e9…), 3869 polygons, the bytes the surface receipt pinned.')
+    expect(block).toHaveTextContent("NWI ponds and lakes (WETLAND_TYPE IN ('Freshwater Pond','Lake')): 1 pages (first sha256 9d373d1064db…), 1673 polygons. No receipt pins this query")
+    const table = within(block).getByRole('table', { name: 'Polygon overlap' })
+    const cells = (name) => within(within(table).getByRole('row', { name })).getAllByRole('cell').map((c) => c.textContent)
+    expect(cells(/^waterbody/)).toEqual(['4889', '60', '4767', '122', '0', '0', '1'])
+    expect(cells(/^reservoir/)).toEqual(['653', '153', '644', '9', '0', '0', '0'])
+    expect(cells(/^All waterbodies and reservoirs/)).toEqual(['5542', '213', '5411', '131', '0', '0', '1'])
+  })
+
+  it('shows no polygon-overlap table for a check written before it', async () => {
+    const { polygon_overlap: _o, polygon_sources: _s, polygon_area_floor_m2: _f, ...older } = SUMMARY.huc10_check
+    client.getHydroSummary.mockResolvedValue({ ...SUMMARY, huc10_check: older })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sources & coverage' }))
+    await screen.findByTestId('usgs-huc-check')
+    expect(screen.queryByTestId('polygon-overlap-check')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['majority', 'Its NHD polygon spans HUC10s 2101000401 (99.93%, holding its point) and 2101000406 (0.07%), reaching 0.1 m beyond HUC10 2101000401.'],
+    ['minority', 'Its NHD polygon spans HUC10s 2101000401 (72.41%) and 2101000406 (27.59%, holding its point), reaching 410.5 m beyond HUC10 2101000406. The HUC10 its point was placed in holds less of its area than another; the area is evidence and does not change the placement.'],
+    ['unlisted', 'Its NHD polygon lies wholly in HUC10 2101000406.'],
+    ['coastal', 'Its NHD polygon lies wholly in HUC10 2101000406, with 10% of it outside every HUC10, reaching 111.2 m beyond HUC10 2101000406.'],
+    ['outside', 'Its NHD polygon lies outside every HUC10.'],
+    ['stale', 'Its NHD polygon was not measured by area against the current inventory.'],
+  ])('words the %s polygon-overlap verdict in the feature detail', async (key, sentence) => {
+    client.getHydroFeature.mockResolvedValue(withPond(OVERLAP_ROWS[key]))
+    renderPage(`/hydro-inventory?feature=${encodeURIComponent(POND.feature_id)}`)
+    expect(await screen.findByTestId('feature-overlap')).toHaveTextContent(sentence)
+  })
+
+  it('keeps the point-based state beside the overlap, and says a point-placed reservoir has no polygon to measure', async () => {
+    client.getHydroFeature.mockResolvedValue(withPond(OVERLAP_ROWS.majority))
+    const { unmount } = renderPage(`/hydro-inventory?feature=${encodeURIComponent(POND.feature_id)}`)
+    expect(await screen.findByTestId('feature-huc10-check')).toHaveTextContent('HUC10 placement unresolved')
+    unmount()
+    const reservoir = { ...POND, feature_id: 'RESERVOIR:REPO:R1', feature_type: 'reservoir', location_source: 'repo_utility_assets' }
+    client.getHydroFeature.mockResolvedValue(withPond({ feature_id: 'RESERVOIR:REPO:R1', state: 'AGREES', ...CHECKED_AT }, reservoir))
+    renderPage('/hydro-inventory?feature=RESERVOIR%3AREPO%3AR1')
+    expect(await screen.findByTestId('feature-overlap')).toHaveTextContent('Placed from a point (Repository assets), with no source polygon to measure by area.')
+  })
+
+  it('lists the waterbodies behind an overlap count with the HUC10 overlap filter', async () => {
+    client.getHydroFeatures.mockImplementation((params) => Promise.resolve(params.overlap ? SPANNING : params.type === 'stream' ? STREAMS : WELLS))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Surface water' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Waterbodies' }))
+    const group = await screen.findByRole('group', { name: 'HUC10 overlap' })
+    expect(within(group).getByRole('button', { name: 'Any overlap' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(group).getByRole('button', { name: 'Spans two or more HUC10s' }))
+    expect(await screen.findByText('WATERBODY:NHD:26388753')).toBeInTheDocument()
+    expect(client.getHydroFeatures).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'waterbody', overlap: 'spans', offset: 0 }))
+    expect(screen.getByTestId('overlap-filter-note')).toHaveTextContent('Waterbodies whose source polygon spans two or more HUC10s, from the HUC10 boundary check. Features placed from a point have no polygon and are not listed.')
+    expect(screen.getAllByTestId('waterbody-row')[0]).toHaveTextContent('HUC10 2101000406 · polygon spans 2101000401 99.93%, 2101000406 0.07%')
+    fireEvent.click(within(group).getByRole('button', { name: 'Point’s HUC10 holds less' }))
+    await vi.waitFor(() => expect(client.getHydroFeatures).toHaveBeenLastCalledWith(expect.objectContaining({ overlap: 'spans_point_minority' })))
+    fireEvent.click(within(group).getByRole('button', { name: 'Any overlap' }))
+    await vi.waitFor(() => expect(client.getHydroFeatures).toHaveBeenLastCalledWith(expect.objectContaining({ overlap: undefined })))
+  })
+
+  it('offers the HUC10 overlap filter only on waterbodies and reservoirs, and says when the check is older than the inventory', async () => {
+    client.getHydroFeatures.mockImplementation((params) => Promise.resolve(params.overlap ? { ...SPANNING, huc10_check_current: false } : params.type === 'stream' ? STREAMS : WELLS))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Surface water' }))
+    await screen.findByText('Río Grande de Loíza')
+    expect(screen.queryByRole('group', { name: 'HUC10 overlap' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Reservoirs' }))
+    const group = await screen.findByRole('group', { name: 'HUC10 overlap' })
+    fireEvent.click(within(group).getByRole('button', { name: 'Wholly in one HUC10' }))
+    expect(await screen.findByTestId('overlap-filter-note')).toHaveTextContent('Reservoirs whose source polygon lies wholly in the HUC10 its point was placed in, from the HUC10 boundary check. Features placed from a point have no polygon and are not listed. The check is older than the inventory, so a polygon it does not list is not shown as wholly in one HUC10.')
+    fireEvent.click(screen.getByRole('button', { name: 'Gauges' }))
+    await screen.findByRole('group', { name: 'USGS HUC' })
+    expect(screen.queryByRole('group', { name: 'HUC10 overlap' })).not.toBeInTheDocument()
+  })
+
+  it('hides the HUC10 overlap filter when the check measured no polygons', async () => {
+    const { polygon_overlap: _o, ...older } = SUMMARY.huc10_check
+    client.getHydroSummary.mockResolvedValue({ ...SUMMARY, huc10_check: older })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Surface water' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Waterbodies' }))
+    await screen.findByText('CABO ROJO I')
+    expect(screen.queryByRole('group', { name: 'HUC10 overlap' })).not.toBeInTheDocument()
+  })
+
+  it('has no detectable accessibility violations with the overlap filter applied and a polygon detail open', async () => {
+    client.getHydroFeatures.mockImplementation((params) => Promise.resolve(params.overlap ? SPANNING : WELLS))
+    client.getHydroFeature.mockResolvedValue(withPond(OVERLAP_ROWS.minority))
+    const { container } = renderPage(`/hydro-inventory?feature=${encodeURIComponent(POND.feature_id)}`)
+    await screen.findByTestId('feature-overlap')
+    fireEvent.click(await screen.findByRole('button', { name: 'Surface water' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Waterbodies' }))
+    fireEvent.click(within(await screen.findByRole('group', { name: 'HUC10 overlap' })).getByRole('button', { name: 'Spans two or more HUC10s' }))
+    await screen.findByTestId('overlap-filter-note')
+    expect(await axe(container)).toHaveNoViolations()
   })
 
   it('flags inputs that changed after the check', async () => {
