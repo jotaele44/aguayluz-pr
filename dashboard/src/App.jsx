@@ -49,7 +49,11 @@ const PageNotFound = lazy(() => import('./lib/PageNotFound'))
 function App() {
   return (
     <QueryClientProvider client={queryClientInstance}>
-      <Router>
+      {/* Search boxes on several pages take their value from the URL. By default
+          the router commits a new location inside React.startTransition, so a key
+          pressed before that commit lands on the old value and earlier characters
+          are lost. useTransitions={false} commits each navigation synchronously. */}
+      <Router useTransitions={false}>
         <ScrollToTop />
         <Suspense fallback={<PageFallback />}>
           <Routes>
