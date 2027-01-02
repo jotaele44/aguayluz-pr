@@ -108,6 +108,22 @@ describe('MonitoringBoard', () => {
     expect(screen.queryByRole('region', { name: /Second pane/ })).toBeNull()
   })
 
+  it('says so when a linked time is before the other pane\'s range', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
+    open('?tab=rivers&split=incidents')
+    await screen.findByRole('button', { name: /Rio Uno/ })
+    await screen.findByRole('button', { name: /High surf/ })
+    const [short, long] = screen.getAllByRole('slider', { name: 'Time line' })
+    fireEvent.keyDown(long, { key: 'Home' })
+    expect(screen.queryByText(/before this 6h range/)).toBeNull()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Link times' }))
+    fireEvent.keyDown(short, { key: 'Home' })
+    expect(screen.queryByText(/before this \w+ range/)).toBeNull()
+    fireEvent.keyDown(long, { key: 'Home' })
+    expect(screen.getByText(/before this 6h range/)).toHaveTextContent(short.getAttribute('aria-valuetext'))
+    expect(screen.getAllByText(/before this \w+ range/)).toHaveLength(1)
+  })
+
   it.each(MONITORING_DOMAINS.map((d) => d.key))('has no accessibility violations on %s', async (key) => {
     const { container } = open(`?tab=${key}`)
     await screen.findByRole('heading', { level: 2 })

@@ -30,6 +30,16 @@ describe('board status', () => {
     const status = boardStatus([down, ok({ items: [{ state: 'active' }, { state: 'resolved' }] }), down, down, down, ok({ total: 4 })])
     expect(status.incidents).toEqual({ tone: 'alert', label: '5 active' })
   })
+  it('does not call a tab clear while threshold alerts are unknown', () => {
+    const health = ok({ vectors: { 'coastal:coastal_water_level': { metric: 'coastal_water_level', record_count: 3, quality: { freshness: 'fresh' } } } })
+    const status = (alerts, total = 0) => boardStatus([health, alerts, down, down, down, ok({ total })])
+    for (const tab of ['incidents', 'coastal']) {
+      expect(status(down)[tab], tab).toEqual({ tone: 'unreachable', label: 'Alerts unknown' })
+      expect(status(waiting)[tab], tab).toEqual({ tone: 'none', label: 'Checking' })
+      expect(status(ok({ items: [] }))[tab].tone, tab).toBe('ok')
+    }
+    expect(status(down, 4).incidents).toEqual({ tone: 'alert', label: '4 active' })
+  })
   it('never calls an uncertified grid certified', () => {
     expect(boardStatus([down, down, down, down, ok({ release_certified: false, status: 'SOURCE_UNAVAILABLE' }), down]).power).toEqual({ tone: 'unverified', label: 'No source' })
   })

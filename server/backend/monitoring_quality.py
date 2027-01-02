@@ -62,7 +62,8 @@ SERIES_METADATA_REGISTRY: dict[tuple[str, str], dict[str, Any]] = {
     },
     ("coastal", "coastal_water_level"): {
         "kind": "coastal", "unit": "ft", "parameter_codes": ["8665530"],
-        "datum_required": True, "freshness_hours": 6,
+        # One daily maximum per gauge, dated but with no hour, so it reads as midnight UTC.
+        "datum_required": True, "freshness_hours": 48,
         "threshold": {"direction": "above", "value": 4.0, "severity": 4, "provenance": "operator_policy_v1"},
     },
     # ── reference series: inspectable, never alerting ──────────────────────────

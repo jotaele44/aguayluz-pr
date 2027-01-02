@@ -19,6 +19,17 @@ import {
 import { Activity, AlertCircle, Database } from 'lucide-react'
 import { scrollRegion } from '@/lib/scrollRegion';
 
+// The board above these pickers grows when its data arrives. An open menu follows its
+// trigger and locks scrolling, so a trigger pushed out of view takes the menu out of reach.
+function keepOpenMenuInView(trigger) {
+  if (!trigger || typeof IntersectionObserver !== 'function') return undefined
+  const observer = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting && trigger.getAttribute('aria-expanded') === 'true') trigger.scrollIntoView({ block: 'center' })
+  })
+  observer.observe(trigger)
+  return () => observer.disconnect()
+}
+
 const axis = { fill: '#94a3b8', fontSize: 11 }
 // Series whose readings are wells, and so can be filtered by the aquifer the inventory binds them to.
 const GROUNDWATER_KINDS = new Set(['groundwater', 'usgs_field_measurements'])
@@ -171,12 +182,12 @@ export default function MonitoringCharts({ seriesKeys, initialSeries } = {}) {
             ))}
           </div>
           <Select value={seriesKey} onValueChange={(value) => { setSeriesKey(value); setSite(null) }}>
-            <SelectTrigger className="h-8 w-[190px] border-slate-800 bg-slate-950 text-xs" aria-label="Monitoring series"><SelectValue /></SelectTrigger>
+            <SelectTrigger ref={keepOpenMenuInView} className="h-8 w-[190px] border-slate-800 bg-slate-950 text-xs" aria-label="Monitoring series"><SelectValue /></SelectTrigger>
             <SelectContent>{offered.map((item) => <SelectItem key={item.key} value={item.key} className="text-xs">{item.label}</SelectItem>)}</SelectContent>
           </Select>
           {sites.length > 1 && (
             <Select value={activeSite ?? ''} onValueChange={setSite}>
-              <SelectTrigger className="h-8 w-[150px] border-slate-800 bg-slate-950 text-xs" aria-label="Monitoring site"><SelectValue placeholder="Site" /></SelectTrigger>
+              <SelectTrigger ref={keepOpenMenuInView} className="h-8 w-[150px] border-slate-800 bg-slate-950 text-xs" aria-label="Monitoring site"><SelectValue placeholder="Site" /></SelectTrigger>
               <SelectContent>{sites.map((s) => <SelectItem key={s.id} value={s.id} className="text-xs">{s.id} · {s.count}</SelectItem>)}</SelectContent>
             </Select>
           )}
@@ -187,7 +198,7 @@ export default function MonitoringCharts({ seriesKeys, initialSeries } = {}) {
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/60 p-2 text-[11px] text-slate-400" data-testid="aquifer-filter">
           <span className="font-medium text-slate-300">Aquifer</span>
           <Select value={aquifer || 'all'} onValueChange={(value) => { setAquifer(value === 'all' ? '' : value); setSite(null) }}>
-            <SelectTrigger className="h-8 w-[300px] border-slate-800 bg-slate-950 text-xs" aria-label="Aquifer filter"><SelectValue /></SelectTrigger>
+            <SelectTrigger ref={keepOpenMenuInView} className="h-8 w-[300px] border-slate-800 bg-slate-950 text-xs" aria-label="Aquifer filter"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all" className="text-xs">All wells</SelectItem>
               {aquiferOptions.map((f) => <SelectItem key={f.feature_id} value={f.feature_id} className="text-xs">{f.display_name} · {f.member_wells?.AUTHORITATIVE ?? 0} coded</SelectItem>)}
